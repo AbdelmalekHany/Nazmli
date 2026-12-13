@@ -1,30 +1,32 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
+  Brain,
+  Check,
+  Coffee,
+  Flame,
   Pause,
   Play,
   RotateCcw,
+  TimerReset,
   Volume2,
   VolumeX,
-  TimerReset,
-  Coffee,
-  Brain,
-} from "lucide-react";
-import type { Task } from "@/domain/models/tasks";
-import type { FocusSession } from "@/domain/models/batchA";
-import { nazmliDb } from "@/infrastructure/db/nazmliDb";
-import { FocusRepository } from "@/infrastructure/db/batchARepositories";
-import { TaskRepository } from "@/infrastructure/db/taskRepositories";
-import { AppIcon } from "@/ui/design-system/AppIcon";
+} from 'lucide-react';
+import type { Task } from '@/domain/models/tasks';
+import type { FocusSession } from '@/domain/models/batchA';
+import { nazmliDb } from '@/infrastructure/db/nazmliDb';
+import { FocusRepository } from '@/infrastructure/db/batchARepositories';
+import { TaskRepository } from '@/infrastructure/db/taskRepositories';
+import { CustomSelect, FeatureHeading, FormField } from '@/ui/design-system/FeatureChrome';
 
 const focusRepo = new FocusRepository(nazmliDb);
 const taskRepo = new TaskRepository(nazmliDb);
-type Mode = "focus" | "short" | "long";
+type Mode = 'focus' | 'short' | 'long';
 type PlanSegment = { mode: Mode; minutes: number };
 
 export function FocusView() {
   const { t } = useTranslation();
-  const [mode, setMode] = useState<Mode>("focus");
+  const [mode, setMode] = useState<Mode>('focus');
   const [durations, setDurations] = useState({ focus: 25, short: 5, long: 15 });
   const [cycles, setCycles] = useState(4);
   const [totalMinutes, setTotalMinutes] = useState(120);
@@ -33,7 +35,7 @@ export function FocusView() {
   const [planIndex, setPlanIndex] = useState(0);
   const [completedCycles, setCompletedCycles] = useState(0);
   const [tasks, setTasks] = useState<Task[]>([]);
-  const [taskId, setTaskId] = useState("");
+  const [taskId, setTaskId] = useState('');
   const [mute, setMute] = useState(false);
   const [running, setRunning] = useState(false);
   const [remaining, setRemaining] = useState(durations.focus * 60);
@@ -47,23 +49,19 @@ export function FocusView() {
 
   const buildPlan = useMemo(() => {
     const segments: PlanSegment[] = [];
-    let left = Math.max(1, totalMinutes) * 60;
+    let remainingSeconds = Math.max(1, totalMinutes) * 60;
     let focusCount = 0;
-
-    while (left > 0) {
-      const focusSeconds = Math.min(durations.focus * 60, left);
-      segments.push({ mode: "focus", minutes: focusSeconds / 60 });
-      left -= focusSeconds;
-      if (left <= 0) break;
-
-      focusCount += 1;
-      const isLong = focusCount % cycles === 0;
-      const breakMode: Mode = isLong ? "long" : "short";
-      const breakSeconds = Math.min(durations[breakMode] * 60, left);
+    while (remainingSeconds > 0) {
+      const focusSeconds = Math.min(durations.focus * 60, remainingSeconds);
+      segments.push({ mode: 'focus', minutes: focusSeconds / 60 });
+      remainingSeconds -= focusSeconds;
+      if (remainingSeconds <= 0) break;
+      focusCount++;
+      const breakMode: Mode = focusCount % cycles === 0 ? 'long' : 'short';
+      const breakSeconds = Math.min(durations[breakMode] * 60, remainingSeconds);
       segments.push({ mode: breakMode, minutes: breakSeconds / 60 });
-      left -= breakSeconds;
+      remainingSeconds -= breakSeconds;
     }
-
     return segments;
   }, [totalMinutes, durations, cycles]);
 
@@ -80,7 +78,7 @@ export function FocusView() {
     setPlan(buildPlan);
     setPlanIndex(0);
     setCompletedCycles(0);
-    setMode(buildPlan[0]?.mode ?? "focus");
+    setMode(buildPlan[0]?.mode ?? 'focus');
     setRemaining(Math.round((buildPlan[0]?.minutes ?? durations.focus) * 60));
     setRunning(false);
     setSession(null);
@@ -90,23 +88,22 @@ export function FocusView() {
   const chime = () => {
     if (mute) return;
     try {
-      const ctx = new AudioContext();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = 880;
-      gain.gain.setValueAtTime(0.08, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.5);
+      const context = new AudioContext();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.frequency.value = 880;
+      gain.gain.setValueAtTime(0.08, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.5);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.5);
     } catch {
-      /* Audio may be unavailable. */
+      // Audio may be unavailable.
     }
   };
 
   const activePlan = autoPlan ? plan : [{ mode, minutes: durations[mode] }];
-  const activeSegment = activePlan[planIndex] ??
-    activePlan[0] ?? { mode, minutes: durations[mode] };
+  const activeSegment = activePlan[planIndex] ?? activePlan[0] ?? { mode, minutes: durations[mode] };
   const segmentSeconds = Math.max(1, Math.round(activeSegment.minutes * 60));
   const progress = Math.max(0, Math.min(1, remaining / segmentSeconds));
   const circumference = 2 * Math.PI * 108;
@@ -118,11 +115,9 @@ export function FocusView() {
     await focusRepo.finish(session, elapsed, completed);
     setSession(null);
     chime();
-
-    if (completed && activeSegment.mode === "focus") {
+    if (completed && activeSegment.mode === 'focus') {
       setCompletedCycles((current) => current + 1);
     }
-
     const nextIndex = planIndex + 1;
     if (autoPlan && nextIndex < plan.length) {
       const next = plan[nextIndex];
@@ -141,16 +136,13 @@ export function FocusView() {
   useEffect(() => {
     if (!running || endRef.current === null) return;
     const tick = () => {
-      const left = Math.max(
-        0,
-        Math.ceil((endRef.current! - Date.now()) / 1000),
-      );
-      setRemaining(left);
-      if (left === 0) void finishRef.current(true);
+      const timeLeft = Math.max(0, Math.ceil((endRef.current! - Date.now()) / 1000));
+      setRemaining(timeLeft);
+      if (timeLeft === 0) void finishRef.current(true);
     };
     tick();
-    const id = window.setInterval(tick, 250);
-    return () => window.clearInterval(id);
+    const intervalId = window.setInterval(tick, 250);
+    return () => window.clearInterval(intervalId);
   }, [running, planIndex, session]);
 
   const start = async () => {
@@ -172,363 +164,182 @@ export function FocusView() {
 
   const pause = () => {
     if (endRef.current !== null) {
-      setRemaining(
-        Math.max(0, Math.ceil((endRef.current - Date.now()) / 1000)),
-      );
+      setRemaining(Math.max(0, Math.ceil((endRef.current - Date.now()) / 1000)));
     }
     setRunning(false);
   };
-
   const reset = () => {
     setRunning(false);
     setSession(null);
     endRef.current = null;
     setRemaining(segmentSeconds);
   };
-
-  const changeMode = (next: Mode) => {
+  const changeMode = (nextMode: Mode) => {
     setAutoPlan(false);
     setPlanIndex(0);
-    setMode(next);
+    setMode(nextMode);
     setRunning(false);
     setSession(null);
     endRef.current = null;
-    setRemaining(durations[next] * 60);
+    setRemaining(durations[nextMode] * 60);
   };
-
   const enablePlan = () => {
     setAutoPlan(true);
     setPlan(buildPlan);
     setPlanIndex(0);
     setCompletedCycles(0);
-    setMode(buildPlan[0]?.mode ?? "focus");
+    setMode(buildPlan[0]?.mode ?? 'focus');
     setRemaining(Math.round((buildPlan[0]?.minutes ?? durations.focus) * 60));
   };
 
   finishRef.current = finish;
-
-  const mm = Math.floor(remaining / 60);
-  const ss = remaining % 60;
-  const focusSegments = plan.filter(
-    (segment) => segment.mode === "focus",
-  ).length;
+  const minutes = Math.floor(remaining / 60);
+  const seconds = remaining % 60;
+  const focusSegments = autoPlan
+    ? plan.filter((segment) => segment.mode === 'focus').length
+    : 1;
+  const modeOptions: Mode[] = ['focus', 'short', 'long'];
 
   return (
-    <div className="nz-focus-view grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <section className="nz-card p-6 text-center">
-        <div className="flex justify-center gap-2">
-          {(["focus", "short", "long"] as Mode[]).map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => changeMode(item)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold ${!autoPlan && mode === item ? "bg-[var(--nz-accent-primary)] text-[var(--nz-on-accent)]" : "bg-[var(--nz-bg-elevated)] text-[var(--nz-text-muted)]"}`}
-            >
-              {t(`focus.modes.${item}`)}
-            </button>
-          ))}
-        </div>
+    <div className="nz-focus-view space-y-6">
+      <FeatureHeading
+        icon={Brain}
+        title={t('sections.focus.title')}
+        description={t('sections.focus.subtitle')}
+      >
+        <span className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-bold ${running ? 'bg-[var(--nz-status-success-bg)] text-[var(--nz-status-success-text)]' : 'bg-[var(--nz-bg-card-muted)] text-[var(--nz-text-muted)]'}`}>
+          <span className={`h-2 w-2 rounded-full ${running ? 'animate-pulse bg-[var(--nz-status-success-text)]' : 'bg-[var(--nz-text-muted)]'}`} />
+          {running ? t('focus.pause') : t('focus.start')}
+        </span>
+      </FeatureHeading>
 
-        {autoPlan && (
-          <div className="mx-auto mt-4 flex max-w-sm items-center justify-center gap-2 rounded-[var(--nz-radius-pill)] bg-[var(--nz-accent-soft)] px-3 py-2 text-xs font-semibold text-[var(--nz-accent-primary)]">
-            <AppIcon
-              icon={activeSegment.mode === "focus" ? Brain : Coffee}
-              className="h-4 w-4"
-            />
-            {t(`focus.modes.${activeSegment.mode}`)} · {planIndex + 1}/
-            {plan.length}
-          </div>
-        )}
-
-        <div
-          className="relative mx-auto mt-7 h-56 w-56"
-          role="timer"
-          aria-label={`${mm}:${String(ss).padStart(2, "0")}`}
-        >
-          <svg viewBox="0 0 240 240" className="h-full w-full -rotate-90">
-            <circle
-              cx="120"
-              cy="120"
-              r="108"
-              fill="none"
-              stroke="var(--nz-bg-elevated)"
-              strokeWidth="10"
-            />
-            <circle
-              cx="120"
-              cy="120"
-              r="108"
-              fill="none"
-              stroke="var(--nz-accent-primary)"
-              strokeWidth="10"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={dashOffset}
-              className="transition-[stroke-dashoffset] duration-500"
-            />
-          </svg>
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <div className="font-[var(--nz-font-display)] text-5xl font-bold tabular-nums text-[var(--nz-text-primary)]">
-              {String(mm).padStart(2, "0")}:{String(ss).padStart(2, "0")}
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(19rem,.8fr)]">
+        <section className="nz-focus-stage relative isolate overflow-hidden rounded-[2rem] p-5 text-white shadow-[var(--nz-shadow-md)] sm:p-8">
+          <div className="pointer-events-none absolute -end-24 -top-24 -z-10 h-80 w-80 rounded-full bg-[var(--nz-aurora-1)] opacity-30 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-36 -start-20 -z-10 h-80 w-80 rounded-full bg-[var(--nz-aurora-3)] opacity-25 blur-3xl" />
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10"><Brain className="h-5 w-5" /></span>
+              <div><p className="text-sm font-bold">{t('focus.sessionPlan')}</p><p className="mt-0.5 text-xs text-white/65">{t(`focus.modes.${activeSegment.mode}`)}</p></div>
             </div>
-            <div className="mt-2 text-xs font-semibold text-[var(--nz-text-muted)]">
-              {t(`focus.modes.${activeSegment.mode}`)}
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/85">
+              <span className={`h-2 w-2 rounded-full ${running ? 'animate-pulse bg-[var(--nz-mint)]' : 'bg-white/45'}`} />
+              {running ? t('focus.pause') : t('focus.start')}
+              {autoPlan && <span className="text-white/60">· {planIndex + 1}/{plan.length}</span>}
+            </span>
+          </div>
+
+          <div className="mx-auto mt-4 flex w-fit items-center gap-1 rounded-2xl border border-white/15 bg-black/10 p-1.5 backdrop-blur sm:mt-7">
+            {modeOptions.map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-pressed={!autoPlan && mode === item}
+                onClick={() => changeMode(item)}
+                className={`rounded-xl px-4 py-2.5 text-xs font-bold transition sm:px-5 ${!autoPlan && mode === item ? 'bg-white text-[var(--nz-hero-sky-top)] shadow-lg' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}
+              >
+                {t(`focus.modes.${item}`)}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative mx-auto mt-3 flex h-48 w-48 max-w-full items-center justify-center sm:mt-5 sm:h-[18rem] sm:w-[18rem]">
+            <div className="absolute inset-8 rounded-full bg-white/10 blur-2xl" />
+            <svg viewBox="0 0 240 240" className="relative h-full w-full -rotate-90">
+              <circle cx="120" cy="120" r="108" fill="none" stroke="var(--nz-focus-track)" strokeWidth="8" />
+              <circle cx="120" cy="120" r="108" fill="none" stroke="var(--nz-sun)" strokeWidth="8" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={dashOffset} className="transition-[stroke-dashoffset] duration-500" />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-[10px] font-bold uppercase tracking-[.24em] text-white/65">{t(`focus.modes.${activeSegment.mode}`)}</span>
+              <span className="mt-2 font-[var(--nz-font-display)] text-6xl font-bold leading-none tracking-tight tabular-nums sm:text-7xl" role="timer" aria-label={`${minutes}:${String(seconds).padStart(2, '0')}`}>
+                {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
+              </span>
+              <span className="mt-3 text-xs text-white/60">{Math.round(activeSegment.minutes)} min</span>
             </div>
           </div>
-        </div>
 
-        <div className="mt-6 flex justify-center gap-2">
-          {!running ? (
-            <button
-              type="button"
-              onClick={() => void start()}
-              className="nz-pressable inline-flex h-11 items-center gap-2 rounded-[var(--nz-radius-control)] bg-[linear-gradient(135deg,var(--nz-accent-primary),var(--nz-accent-secondary))] px-5 text-sm font-bold text-[var(--nz-on-accent)] shadow-[var(--nz-glow-accent)]"
-            >
-              <AppIcon icon={Play} className="h-4 w-4" />
-              {session ? t("focus.resume") : t("focus.start")}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={pause}
-              className="nz-pressable inline-flex h-11 items-center gap-2 rounded-[var(--nz-radius-control)] border border-[var(--nz-border-subtle)] px-5 text-sm font-semibold"
-            >
-              <AppIcon icon={Pause} className="h-4 w-4" />
-              {t("focus.pause")}
-            </button>
-          )}
-          <button
-            type="button"
-            aria-label={t("focus.reset")}
-            onClick={reset}
-            className="nz-pressable flex h-11 w-11 items-center justify-center rounded-[var(--nz-radius-control)] border border-[var(--nz-border-subtle)]"
-          >
-            <AppIcon icon={RotateCcw} className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            aria-label={mute ? t("focus.unmute") : t("focus.mute")}
-            onClick={() => setMute((value) => !value)}
-            className="nz-pressable flex h-11 w-11 items-center justify-center rounded-[var(--nz-radius-control)] border border-[var(--nz-border-subtle)]"
-          >
-            {mute ? (
-              <AppIcon icon={VolumeX} className="h-4 w-4" />
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+            {!running ? (
+              <button type="button" onClick={() => void start()} className="nz-primary-button inline-flex h-12 min-w-36 items-center justify-center gap-2 rounded-2xl bg-[var(--nz-sun)] px-6 text-sm font-extrabold text-[var(--nz-on-sun)] shadow-[var(--nz-glow-sun)]">
+                <Play className="h-4 w-4 fill-current" />{session ? t('focus.resume') : t('focus.start')}
+              </button>
             ) : (
-              <AppIcon icon={Volume2} className="h-4 w-4" />
+              <button type="button" onClick={pause} className="inline-flex h-12 min-w-36 items-center justify-center gap-2 rounded-2xl bg-white px-6 text-sm font-extrabold text-[var(--nz-hero-sky-top)] shadow-lg">
+                <Pause className="h-4 w-4 fill-current" />{t('focus.pause')}
+              </button>
             )}
-          </button>
-        </div>
-      </section>
+            <button type="button" aria-label={t('focus.reset')} onClick={reset} className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-white hover:bg-white/20"><RotateCcw className="h-4 w-4" /></button>
+            <button type="button" aria-label={mute ? t('focus.unmute') : t('focus.mute')} onClick={() => setMute((value) => !value)} className={`flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 ${mute ? 'bg-white text-[var(--nz-hero-sky-top)]' : 'bg-white/10 text-white hover:bg-white/20'}`}>{mute ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}</button>
+          </div>
 
-      <aside className="space-y-4">
-        <section className="nz-card p-4">
-          <h3 className="text-sm font-semibold">{t("focus.linkTask")}</h3>
-          <select
-            aria-label={t("focus.linkTask")}
-            value={taskId}
-            onChange={(event) => setTaskId(event.target.value)}
-            disabled={running || !!session}
-            className="mt-3 w-full rounded-[var(--nz-radius-control)] px-3 py-2 text-sm"
-          >
-            <option value="">{t("focus.noTask")}</option>
-            {tasks
-              .filter((task) => !task.completed && !task.archived)
-              .map((task) => (
-                <option key={task.id} value={task.id}>
-                  {task.title}
-                </option>
+          {autoPlan && (
+            <div className="mx-auto mt-7 hidden max-w-lg flex-wrap items-center justify-center gap-2 border-t border-white/15 pt-5 sm:flex">
+              {plan.map((segment, index) => (
+                <span key={`${segment.mode}-${index}`} className={`inline-flex h-8 items-center gap-1.5 rounded-xl px-2.5 text-[11px] font-bold ${index === planIndex ? 'bg-[var(--nz-sun)] text-[var(--nz-on-sun)]' : segment.mode === 'focus' ? 'bg-white/15 text-white' : 'bg-black/15 text-white/70'}`}>
+                  <span>{segment.mode === 'focus' ? <Brain className="h-3 w-3" /> : <Coffee className="h-3 w-3" />}</span>{Math.round(segment.minutes)}
+                </span>
               ))}
-          </select>
+            </div>
+          )}
         </section>
 
-        <section className="nz-card p-4">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-semibold">{t("focus.sessionPlan")}</h3>
-            <button
-              type="button"
-              onClick={enablePlan}
-              className={`rounded-full px-2.5 py-1 text-xs font-semibold ${autoPlan ? "bg-[var(--nz-accent-primary)] text-[var(--nz-on-accent)]" : "bg-[var(--nz-bg-elevated)] text-[var(--nz-text-muted)]"}`}
-            >
-              {t("focus.autoPlan")}
+        <aside className="space-y-4">
+          <section className="rounded-3xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] p-5 shadow-[var(--nz-shadow-sm)]">
+            <div className="mb-4 flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--nz-accent-soft)] text-[var(--nz-accent-primary)]"><TimerReset className="h-5 w-5" /></span>
+              <div><h3 className="font-bold">{t('focus.sessionPlan')}</h3><p className="text-xs text-[var(--nz-text-muted)]">{t('focus.planPreview')}</p></div>
+            </div>
+            <button type="button" aria-pressed={autoPlan} onClick={enablePlan} className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${autoPlan ? 'border-[var(--nz-accent-ring)] bg-[var(--nz-accent-soft)] text-[var(--nz-accent-primary)]' : 'border-[var(--nz-border-subtle)] text-[var(--nz-text-secondary)] hover:bg-[var(--nz-bg-card-muted)]'}`}>
+              <span>{t('focus.autoPlan')}</span><span className={`flex h-5 w-5 items-center justify-center rounded-md ${autoPlan ? 'bg-[var(--nz-accent-primary)] text-[var(--nz-on-accent)]' : 'border border-[var(--nz-border-strong)]'}`}>{autoPlan && <Check className="h-3.5 w-3.5" />}</span>
             </button>
-          </div>
-          {autoPlan && (
-            <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-              <label>
-                {t("focus.totalMinutes")}
-                <input
-                  type="number"
-                  min="30"
-                  max="480"
-                  value={totalMinutes}
-                  disabled={running}
-                  onChange={(event) =>
-                    setTotalMinutes(
-                      Math.max(30, Math.min(480, Number(event.target.value))),
-                    )
-                  }
-                  className="mt-1 w-full rounded-[var(--nz-radius-control)] px-2 py-2"
-                />
-              </label>
-              <label>
-                {t("focus.focusMinutes")}
-                <input
-                  type="number"
-                  min="1"
-                  max="120"
-                  value={durations.focus}
-                  disabled={running}
-                  onChange={(event) =>
-                    setDurations((value) => ({
-                      ...value,
-                      focus: Math.max(1, Number(event.target.value)),
-                    }))
-                  }
-                  className="mt-1 w-full rounded-[var(--nz-radius-control)] px-2 py-2"
-                />
-              </label>
-              <label>
-                {t("focus.shortMinutes")}
-                <input
-                  type="number"
-                  min="1"
-                  max="60"
-                  value={durations.short}
-                  disabled={running}
-                  onChange={(event) =>
-                    setDurations((value) => ({
-                      ...value,
-                      short: Math.max(1, Number(event.target.value)),
-                    }))
-                  }
-                  className="mt-1 w-full rounded-[var(--nz-radius-control)] px-2 py-2"
-                />
-              </label>
-              <label>
-                {t("focus.longMinutes")}
-                <input
-                  type="number"
-                  min="1"
-                  max="90"
-                  value={durations.long}
-                  disabled={running}
-                  onChange={(event) =>
-                    setDurations((value) => ({
-                      ...value,
-                      long: Math.max(1, Number(event.target.value)),
-                    }))
-                  }
-                  className="mt-1 w-full rounded-[var(--nz-radius-control)] px-2 py-2"
-                />
-              </label>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <FormField label={t('focus.totalMinutes')}><input type="number" min="30" max="480" value={totalMinutes} disabled={running} onChange={(event) => setTotalMinutes(Math.max(30, Math.min(480, Number(event.target.value))))} className="w-full" /></FormField>
+              <FormField label={t('focus.focusMinutes')}><input type="number" min="1" max="120" value={durations.focus} disabled={running} onChange={(event) => setDurations((value) => ({ ...value, focus: Math.max(1, Number(event.target.value)) }))} className="w-full" /></FormField>
+              <FormField label={t('focus.shortMinutes')}><input type="number" min="1" max="60" value={durations.short} disabled={running} onChange={(event) => setDurations((value) => ({ ...value, short: Math.max(1, Number(event.target.value)) }))} className="w-full" /></FormField>
+              <FormField label={t('focus.longMinutes')}><input type="number" min="1" max="90" value={durations.long} disabled={running} onChange={(event) => setDurations((value) => ({ ...value, long: Math.max(1, Number(event.target.value)) }))} className="w-full" /></FormField>
+              {!autoPlan && <FormField label={t('focus.cycleCount')}><input type="number" min="1" value={cycles} onChange={(event) => setCycles(Math.max(1, Number(event.target.value)))} className="w-full" /></FormField>}
             </div>
-          )}
-          {!autoPlan && (
-            <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-              <label>
-                {t("focus.focusMinutes")}
-                <input
-                  type="number"
-                  min="1"
-                  value={durations.focus}
-                  onChange={(event) =>
-                    setDurations((value) => ({
-                      ...value,
-                      focus: Math.max(1, Number(event.target.value)),
-                    }))
-                  }
-                  className="mt-1 w-full rounded-[var(--nz-radius-control)] px-2 py-2"
-                />
-              </label>
-              <label>
-                {t("focus.shortMinutes")}
-                <input
-                  type="number"
-                  min="1"
-                  value={durations.short}
-                  onChange={(event) =>
-                    setDurations((value) => ({
-                      ...value,
-                      short: Math.max(1, Number(event.target.value)),
-                    }))
-                  }
-                  className="mt-1 w-full rounded-[var(--nz-radius-control)] px-2 py-2"
-                />
-              </label>
-              <label>
-                {t("focus.longMinutes")}
-                <input
-                  type="number"
-                  min="1"
-                  value={durations.long}
-                  onChange={(event) =>
-                    setDurations((value) => ({
-                      ...value,
-                      long: Math.max(1, Number(event.target.value)),
-                    }))
-                  }
-                  className="mt-1 w-full rounded-[var(--nz-radius-control)] px-2 py-2"
-                />
-              </label>
-              <label>
-                {t("focus.cycleCount")}
-                <input
-                  type="number"
-                  min="1"
-                  value={cycles}
-                  onChange={(event) =>
-                    setCycles(Math.max(1, Number(event.target.value)))
-                  }
-                  className="mt-1 w-full rounded-[var(--nz-radius-control)] px-2 py-2"
-                />
-              </label>
+            <div className="mt-4 flex items-center justify-between rounded-xl bg-[var(--nz-bg-card-muted)] px-3.5 py-3">
+              <span className="text-xs text-[var(--nz-text-muted)]">{t('focus.completedFocus')}</span>
+              <span className="flex items-center gap-1.5 text-sm font-bold tabular-nums"><Flame className="h-4 w-4 text-[var(--nz-status-warning-text)]" />{completedCycles} / {focusSegments}</span>
             </div>
-          )}
-
-          {autoPlan && (
-            <div className="mt-4 border-t border-[var(--nz-border-subtle)] pt-3">
-              <div className="mb-2 flex items-center justify-between text-xs">
-                <span className="text-[var(--nz-text-muted)]">
-                  {t("focus.planPreview")}
-                </span>
-                <span className="font-bold tabular-nums">
-                  {focusSegments} {t("focus.focusSessions")}
-                </span>
-              </div>
-              <div className="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
+            {autoPlan && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
                 {plan.map((segment, index) => (
-                  <span
-                    key={`${segment.mode}-${index}`}
-                    title={t(`focus.modes.${segment.mode}`)}
-                    className={`flex h-8 items-center gap-1 rounded-[var(--nz-radius-pill)] px-2 text-[11px] font-semibold ${index === planIndex ? "bg-[var(--nz-accent-primary)] text-[var(--nz-on-accent)]" : segment.mode === "focus" ? "bg-[var(--nz-accent-soft)] text-[var(--nz-accent-primary)]" : "bg-[var(--nz-status-warning-bg)] text-[var(--nz-status-warning-text)]"}`}
-                  >
-                    <span>{segment.mode === "focus" ? "F" : "B"}</span>
-                    <span className="tabular-nums">
-                      {Math.round(segment.minutes)}
-                    </span>
+                  <span key={`${segment.mode}-${index}`} className={`inline-flex h-7 items-center gap-1 rounded-lg px-2 text-[10px] font-bold ${index === planIndex ? 'bg-[var(--nz-accent-primary)] text-[var(--nz-on-accent)]' : 'bg-[var(--nz-bg-card-muted)] text-[var(--nz-text-muted)]'}`}>
+                    {segment.mode === 'focus' ? <Brain className="h-3 w-3" /> : <Coffee className="h-3 w-3" />}{Math.round(segment.minutes)}
                   </span>
                 ))}
               </div>
-              <p className="mt-3 text-xs text-[var(--nz-text-muted)]">
-                {completedCycles} {t("focus.completedFocus")}
-              </p>
-            </div>
-          )}
-        </section>
+            )}
+          </section>
 
-        <section className="nz-card p-4">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <AppIcon
-              icon={TimerReset}
-              className="h-4 w-4 text-[var(--nz-accent-primary)]"
-            />
-            {t("focus.autoAdvance")}
-          </div>
-          <p className="mt-2 text-xs leading-relaxed text-[var(--nz-text-muted)]">
-            {t("focus.autoAdvanceHint")}
-          </p>
-        </section>
-      </aside>
+          <section className="rounded-3xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] p-5 shadow-[var(--nz-shadow-sm)]">
+            <div className="mb-4 flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--nz-status-success-bg)] text-[var(--nz-status-success-text)]"><Check className="h-5 w-5" /></span>
+              <div><h3 className="font-bold">{t('focus.linkTask')}</h3><p className="text-xs text-[var(--nz-text-muted)]">{t('focus.noTask')}</p></div>
+            </div>
+            <FormField label={t('focus.linkTask')}>
+              <CustomSelect
+                ariaLabel={t('focus.linkTask')}
+                value={taskId}
+                onChange={setTaskId}
+                disabled={running || !!session}
+                className="w-full"
+                options={[
+                  { value: '', label: t('focus.noTask') },
+                  ...tasks.filter((task) => !task.completed && !task.archived).map((task) => ({ value: task.id, label: task.title })),
+                ]}
+              />
+            </FormField>
+          </section>
+
+          <section className="flex gap-3 rounded-3xl border border-[var(--nz-status-warning-border)] bg-[var(--nz-status-warning-bg)] p-4">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--nz-bg-surface)] text-[var(--nz-status-warning-text)]"><Coffee className="h-4 w-4" /></span>
+            <div><h3 className="text-sm font-bold text-[var(--nz-status-warning-text)]">{t('focus.autoAdvance')}</h3><p className="mt-1 text-xs leading-relaxed text-[var(--nz-status-warning-text)]">{t('focus.autoAdvanceHint')}</p></div>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }

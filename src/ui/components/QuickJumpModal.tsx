@@ -129,7 +129,7 @@ export function QuickJumpModal({
             }}
             placeholder={t('quickJump.placeholder')}
             aria-label={t('quickJump.placeholder')}
-            className="w-full bg-transparent text-sm text-[var(--nz-text-primary)] placeholder:text-[var(--nz-text-muted)] focus:outline-none"
+            className="nz-command-input w-full bg-transparent text-sm text-[var(--nz-text-primary)] placeholder:text-[var(--nz-text-muted)] focus:outline-none"
           />
           <button
             type="button"

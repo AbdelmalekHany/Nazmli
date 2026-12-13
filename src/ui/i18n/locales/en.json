@@ -222,6 +222,20 @@
       "restoreError": "Could not restore the backup."
     }
   },
+  "controls": {
+    "noOptions": "No options available",
+    "chooseDate": "Choose a date",
+    "chooseTime": "Choose a time",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "clear": "Clear",
+    "today": "Today",
+    "hour": "Hour",
+    "minute": "Minute",
+    "done": "Done",
+    "date": "date",
+    "time": "time"
+  },
   "tasks": {
     "title": "Tasks",
     "description": "Create, organize, complete, and track your tasks.",
@@ -348,6 +362,8 @@
     "title": "Habit Tracker",
     "description": "Build consistency with a calm, non-punitive weekly view.",
     "today": "Today",
+    "previousWeek": "Previous week",
+    "nextWeek": "Next week",
     "name": "Habit name",
     "list": "Named list",
     "add": "Add habit",
@@ -356,7 +372,8 @@
     "consistency": "Consistency",
     "days": "days",
     "delete": "Delete",
-    "empty": "No habits yet."
+    "empty": "No habits yet.",
+    "emptyHint": "Add one small routine and start building your rhythm."
   },
   "dashboard": {
     "greeting": {
@@ -395,8 +412,11 @@
     "title": "Notes",
     "description": "Quick notes connected to tasks and goals.",
     "add": "Add note",
+    "newNote": "New note",
+    "linked": "Linked",
     "search": "Search notes",
     "empty": "No notes match your search.",
+    "emptyAll": "Capture an idea, keep a useful detail, or link a note to one of your goals.",
     "emptyBody": "No content",
     "delete": "Delete",
     "edit": "Edit note",
@@ -420,6 +440,7 @@
     "delete": "Delete",
     "target": "Target",
     "progress": "Progress",
+    "completed": "Completed goals",
     "milestone": "New milestone",
     "addMilestone": "Add milestone",
     "linkedTasks": "Linked tasks",
