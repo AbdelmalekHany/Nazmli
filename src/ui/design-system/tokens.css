@@ -83,8 +83,17 @@
   --nz-hero-star: #ffffff;
   --nz-focus-track: rgba(255, 255, 255, 0.16);
   --nz-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --nz-duration-fast: 140ms;
-  --nz-duration-glide: 220ms;
+  --nz-ease-enter: cubic-bezier(0.16, 1.1, 0.3, 1);
+  --nz-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --nz-ease-ambient: cubic-bezier(0.45, 0, 0.55, 1);
+  --nz-duration-fast: 180ms;
+  --nz-duration-glide: 320ms;
+  --nz-duration-enter: 420ms;
+  --nz-duration-exit: 180ms;
+  --nz-duration-ambient: 12s;
+  --nz-duration-idle: 5s;
+  --nz-duration-pulse: 2400ms;
+  --nz-duration-stagger: 42ms;
 }
 
 [data-theme="dark"] {
@@ -186,14 +195,18 @@ button {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition:
-    transform var(--nz-duration-fast) var(--nz-ease-out),
-    background-color var(--nz-duration-fast),
-    border-color var(--nz-duration-fast),
-    color var(--nz-duration-fast),
-    box-shadow var(--nz-duration-fast);
+    transform var(--nz-duration-fast) var(--nz-ease-enter),
+    color var(--nz-duration-fast) ease,
+    background-color var(--nz-duration-fast) ease,
+    border-color var(--nz-duration-fast) ease,
+    box-shadow var(--nz-duration-fast) ease,
+    opacity var(--nz-duration-fast) ease;
 }
-button:not(:disabled):active {
-  transform: scale(0.985);
+:where(button:not(:disabled):hover) {
+  transform: translateY(-1px);
+}
+:where(button:not(:disabled):active) {
+  transform: scale(0.96);
 }
 button:focus-visible,
 input:focus-visible,
@@ -213,9 +226,11 @@ select:focus-visible,
   border-radius: var(--nz-radius-control);
   box-shadow: var(--nz-shadow-xs);
   transition:
-    background-color var(--nz-duration-fast),
-    border-color var(--nz-duration-fast),
-    box-shadow var(--nz-duration-fast);
+    transform var(--nz-duration-fast) var(--nz-ease-enter),
+    background-color var(--nz-duration-fast) ease,
+    border-color var(--nz-duration-fast) ease,
+    box-shadow var(--nz-duration-fast) ease,
+    color var(--nz-duration-fast) ease;
 }
 textarea {
   min-height: 6rem;
@@ -337,10 +352,11 @@ select option {
   text-align: start;
   box-shadow: var(--nz-shadow-xs);
   transition:
-    background-color var(--nz-duration-fast),
-    border-color var(--nz-duration-fast),
-    box-shadow var(--nz-duration-fast),
-    transform var(--nz-duration-fast) var(--nz-ease-out);
+    transform var(--nz-duration-fast) var(--nz-ease-enter),
+    background-color var(--nz-duration-fast) ease,
+    border-color var(--nz-duration-fast) ease,
+    box-shadow var(--nz-duration-fast) ease,
+    color var(--nz-duration-fast) ease;
 }
 .nz-select-trigger:hover,
 .nz-picker-trigger:hover {
@@ -361,15 +377,21 @@ select option {
   background: var(--nz-bg-surface);
   color: var(--nz-text-primary);
   box-shadow: var(--nz-shadow-pop);
-  animation: nz-popover-enter 150ms var(--nz-ease-out) both;
+  animation: nz-popover-enter var(--nz-duration-fast) var(--nz-ease-enter) both;
   transform-origin: top center;
+  transition:
+    opacity var(--nz-duration-exit) var(--nz-ease-exit),
+    transform var(--nz-duration-exit) var(--nz-ease-exit);
+}
+.nz-popover-panel.is-closing {
+  animation: nz-popover-exit var(--nz-duration-exit) var(--nz-ease-exit) both;
 }
 .nz-select-option {
   color: var(--nz-text-secondary);
   transition:
-    background-color var(--nz-duration-fast),
-    color var(--nz-duration-fast),
-    transform var(--nz-duration-fast) var(--nz-ease-out);
+    transform var(--nz-duration-fast) var(--nz-ease-enter),
+    background-color var(--nz-duration-fast) ease,
+    color var(--nz-duration-fast) ease;
 }
 .nz-select-option:hover,
 .nz-select-option.is-active,
@@ -391,9 +413,10 @@ select option {
   border-radius: 0.7rem;
   color: var(--nz-text-secondary);
   transition:
-    background-color var(--nz-duration-fast),
-    color var(--nz-duration-fast),
-    transform var(--nz-duration-fast) var(--nz-ease-out);
+    background-color var(--nz-duration-fast) ease,
+    color var(--nz-duration-fast) ease,
+    border-color var(--nz-duration-fast) ease,
+    transform var(--nz-duration-fast) var(--nz-ease-enter);
 }
 .nz-calendar-nav:hover {
   background: var(--nz-accent-soft);
@@ -413,9 +436,10 @@ select option {
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
   transition:
-    background-color var(--nz-duration-fast),
-    color var(--nz-duration-fast),
-    transform var(--nz-duration-fast) var(--nz-ease-out);
+    background-color var(--nz-duration-fast) ease,
+    color var(--nz-duration-fast) ease,
+    transform var(--nz-duration-fast) var(--nz-ease-enter),
+    box-shadow var(--nz-duration-fast) ease;
 }
 .nz-calendar-day:hover,
 .nz-calendar-day.is-active,
@@ -451,18 +475,22 @@ select option {
   color: var(--nz-accent-primary);
 }
 .nz-habit-row {
-  transition: background-color var(--nz-duration-fast);
+  transition:
+    transform var(--nz-duration-fast) var(--nz-ease-enter),
+    background-color var(--nz-duration-fast) ease,
+    box-shadow var(--nz-duration-fast) ease;
 }
 .nz-habit-row:hover {
-  background: color-mix(in srgb, var(--nz-accent-soft) 42%, transparent);
+  transform: translateY(-2px);
+  box-shadow: var(--nz-shadow-xs);
 }
 .nz-habit-day {
   transition:
-    background-color var(--nz-duration-fast),
-    border-color var(--nz-duration-fast),
-    color var(--nz-duration-fast),
-    transform var(--nz-duration-fast) var(--nz-ease-out),
-    box-shadow var(--nz-duration-fast);
+    transform var(--nz-duration-fast) var(--nz-ease-enter),
+    background-color var(--nz-duration-fast) ease,
+    border-color var(--nz-duration-fast) ease,
+    color var(--nz-duration-fast) ease,
+    box-shadow var(--nz-duration-fast) ease;
 }
 .nz-habit-day:hover:not(:disabled) {
   transform: scale(1.08);
@@ -486,6 +514,16 @@ select option {
     opacity: 0;
     transform: translateY(-4px) scale(0.985);
   }
+  @keyframes nz-popover-exit {
+    from {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.985);
+    }
+  }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -493,12 +531,16 @@ select option {
 }
 @keyframes nz-check-in {
   from {
-    opacity: 0.7;
-    transform: scale(0.82);
+    opacity: 0.5;
+    transform: scale(0.72) rotate(-8deg);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1.12) rotate(3deg);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: scale(1) rotate(0);
   }
 }
 button:disabled:hover {
@@ -582,12 +624,15 @@ main h3 {
   box-shadow: var(--nz-shadow-card);
   backdrop-filter: blur(16px);
   transition:
-    border-color var(--nz-duration-fast),
-    box-shadow var(--nz-duration-fast),
-    transform var(--nz-duration-fast) var(--nz-ease-out);
+    transform var(--nz-duration-glide) var(--nz-ease-enter),
+    border-color var(--nz-duration-fast) ease,
+    box-shadow var(--nz-duration-glide) var(--nz-ease-enter),
+    background-color var(--nz-duration-glide) ease;
 }
 .nz-card:hover {
-  border-color: color-mix(in srgb, var(--nz-accent-primary) 24%, var(--nz-border-subtle));
+  transform: translateY(-3px) scale(1.005);
+  border-color: var(--nz-accent-ring);
+  box-shadow: var(--nz-shadow-md);
 }
 
 .nz-feature-heading h2 {
@@ -600,7 +645,7 @@ main h3 {
 .nz-dialog-backdrop {
   background: rgb(8 10 32 / 0.58);
   backdrop-filter: blur(8px);
-  animation: nz-backdrop-enter 180ms ease-out both;
+  animation: nz-backdrop-enter var(--nz-duration-glide) var(--nz-ease-enter) both;
 }
 .nz-dialog-panel {
   display: flex;
@@ -611,22 +656,29 @@ main h3 {
   border-radius: calc(var(--nz-radius-card) + 4px);
   background: var(--nz-bg-surface);
   box-shadow: var(--nz-shadow-pop);
-  animation: nz-panel-enter 240ms var(--nz-ease-out) both;
+  animation: nz-panel-enter var(--nz-duration-enter) var(--nz-ease-enter) both;
+  transform-origin: center top;
+  transition:
+    transform var(--nz-duration-exit) var(--nz-ease-exit),
+    opacity var(--nz-duration-exit) ease,
+    box-shadow var(--nz-duration-glide) ease;
 }
 .nz-dialog-panel > header {
   background: linear-gradient(115deg, var(--nz-accent-soft), transparent 72%);
 }
 .nz-dialog-panel.is-closing {
-  animation: nz-panel-exit 150ms ease-in both;
+  animation: nz-panel-exit var(--nz-duration-exit) var(--nz-ease-exit) both;
 }
 .nz-dialog-backdrop.is-closing {
-  animation: nz-backdrop-exit 150ms ease-in both;
+  animation: nz-backdrop-exit var(--nz-duration-exit) var(--nz-ease-exit) both;
   pointer-events: none;
 }
 .nz-form-section {
   transition:
     border-color var(--nz-duration-fast),
-    background-color var(--nz-duration-fast);
+    background-color var(--nz-duration-fast),
+    box-shadow var(--nz-duration-fast) ease,
+    transform var(--nz-duration-fast) var(--nz-ease-enter);
 }
 .nz-form-section:focus-within {
   border-color: color-mix(in srgb, var(--nz-accent-primary) 32%, var(--nz-border-subtle));
@@ -648,13 +700,13 @@ main h3 {
 }
 .nz-primary-button {
   transition:
-    transform var(--nz-duration-fast) var(--nz-ease-out),
-    box-shadow var(--nz-duration-fast),
-    filter var(--nz-duration-fast);
+    transform var(--nz-duration-fast) var(--nz-ease-enter),
+    background-color var(--nz-duration-fast) ease,
+    color var(--nz-duration-fast) ease,
+    box-shadow var(--nz-duration-fast) ease;
 }
 .nz-primary-button:hover {
-  transform: translateY(-1px);
-  filter: saturate(1.08);
+  transform: translateY(-2px) scale(1.02);
   box-shadow: var(--nz-glow-accent);
 }
 .nz-focus-stage {
@@ -666,15 +718,63 @@ main h3 {
 .nz-goal-card:focus-within,
 .nz-note-card:focus-within {
   border-color: var(--nz-accent-ring);
+  box-shadow: var(--nz-shadow-md);
+}
+.nz-task-card,
+.nz-goal-card,
+.nz-note-card {
+  transition:
+    transform var(--nz-duration-glide) var(--nz-ease-enter),
+    background-color var(--nz-duration-fast) ease,
+    border-color var(--nz-duration-fast) ease,
+    box-shadow var(--nz-duration-glide) var(--nz-ease-enter),
+    color var(--nz-duration-fast) ease;
+}
+.nz-task-card:hover,
+.nz-goal-card:hover,
+.nz-note-card:hover {
+  transform: translateY(-3px) scale(1.01);
+  border-color: var(--nz-accent-ring);
+  box-shadow: var(--nz-shadow-md);
 }
 .nz-empty-state {
+  position: relative;
+  overflow: hidden;
   background-image: radial-gradient(circle at 50% 20%, var(--nz-accent-soft), transparent 45%);
 }
+.nz-empty-state::before {
+  position: absolute;
+  z-index: 0;
+  inset: -20%;
+  content: "";
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, var(--nz-accent-soft), transparent 48%);
+  opacity: 0.4;
+  animation: nz-empty-glow 8s var(--nz-ease-ambient) infinite alternate;
+}
+.nz-empty-state > * {
+  position: relative;
+  z-index: 1;
+}
 .nz-panel-enter {
-  animation: nz-panel-enter 220ms var(--nz-ease-out) both;
+  animation: nz-panel-enter var(--nz-duration-enter) var(--nz-ease-enter) both;
 }
 .nz-backdrop-enter {
-  animation: nz-backdrop-enter 180ms ease-out both;
+  animation: nz-backdrop-enter var(--nz-duration-glide) var(--nz-ease-enter) both;
+}
+.nz-panel-enter.is-closing,
+.nz-dialog-panel.is-closing {
+  animation: nz-panel-exit var(--nz-duration-exit) var(--nz-ease-exit) both;
+}
+.nz-backdrop-enter.is-closing {
+  animation: nz-backdrop-exit var(--nz-duration-exit) var(--nz-ease-exit) both;
+  pointer-events: none;
+}
+.nz-drawer-enter {
+  animation: nz-drawer-enter var(--nz-duration-enter) var(--nz-ease-enter) both;
+}
+.nz-drawer-enter.is-closing {
+  animation: nz-drawer-exit var(--nz-duration-exit) var(--nz-ease-exit) both;
 }
 @keyframes nz-panel-enter {
   from {
@@ -708,6 +808,52 @@ main h3 {
   from {
     opacity: 1;
   }
+  @keyframes nz-drawer-enter {
+    from {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+  @keyframes nz-drawer-exit {
+    from {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateX(24px);
+    }
+  }
+  [dir="rtl"] .nz-drawer-enter {
+    animation-name: nz-drawer-enter-rtl;
+  }
+  [dir="rtl"] .nz-drawer-enter.is-closing {
+    animation-name: nz-drawer-exit-rtl;
+  }
+  @keyframes nz-drawer-enter-rtl {
+    from {
+      opacity: 0;
+      transform: translateX(-24px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+  @keyframes nz-drawer-exit-rtl {
+    from {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateX(-24px);
+    }
+  }
   to {
     opacity: 0;
   }
@@ -717,7 +863,7 @@ main h3 {
   border-radius: var(--nz-radius-card);
   background: var(--nz-bg-surface);
   box-shadow: var(--nz-shadow-pop);
-  animation: nz-panel-enter 220ms var(--nz-ease-out) both;
+  animation: nz-panel-enter var(--nz-duration-enter) var(--nz-ease-enter) both;
 }
 .nz-page-frame {
   max-width: 1640px;
@@ -725,7 +871,7 @@ main h3 {
   padding: 22px 28px 130px;
 }
 .nz-floating-dock {
-  animation: nz-dock-in 0.8s cubic-bezier(0.2, 0.9, 0.25, 1.1) 0.25s both;
+  animation: nz-dock-in 620ms var(--nz-ease-enter) 180ms both;
 }
 @keyframes nz-dock-in {
   from {
@@ -739,37 +885,96 @@ main h3 {
 }
 
 .nz-view-enter {
-  animation: nz-view-enter 180ms var(--nz-ease-out) both;
+  animation: nz-view-enter var(--nz-duration-enter) var(--nz-ease-enter) both;
 }
 @keyframes nz-view-enter {
   from {
     opacity: 0;
     transform: translateY(6px);
   }
-  .nz-task-card,
-  .nz-goal-card,
-  .nz-note-card {
-    animation: nz-card-enter 240ms var(--nz-ease-out) both;
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
-  .nz-task-card:nth-child(2),
-  .nz-goal-card:nth-child(2),
-  .nz-note-card:nth-child(2) {
-    animation-delay: 35ms;
-  }
-  .nz-task-card:nth-child(3),
-  .nz-goal-card:nth-child(3),
-  .nz-note-card:nth-child(3) {
-    animation-delay: 70ms;
-  }
-  @keyframes nz-card-enter {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
+}
+.nz-view-enter .nz-card,
+.nz-view-enter .nz-task-card,
+.nz-view-enter .nz-goal-card,
+.nz-view-enter .nz-note-card,
+.nz-view-enter .nz-empty-state,
+.nz-view-enter .nz-calendar-cell {
+  animation: nz-card-enter 300ms var(--nz-ease-enter) backwards;
+}
+.nz-view-enter .nz-card:nth-child(2),
+.nz-view-enter .nz-task-card:nth-child(2),
+.nz-view-enter .nz-goal-card:nth-child(2),
+.nz-view-enter .nz-note-card:nth-child(2),
+.nz-view-enter .nz-empty-state:nth-child(2),
+.nz-view-enter .nz-calendar-cell:nth-child(2) {
+  animation-delay: var(--nz-duration-stagger);
+}
+.nz-view-enter .nz-card:nth-child(3),
+.nz-view-enter .nz-task-card:nth-child(3),
+.nz-view-enter .nz-goal-card:nth-child(3),
+.nz-view-enter .nz-note-card:nth-child(3),
+.nz-view-enter .nz-empty-state:nth-child(3),
+.nz-view-enter .nz-calendar-cell:nth-child(3) {
+  animation-delay: calc(var(--nz-duration-stagger) * 2);
+}
+.nz-view-enter .nz-card:nth-child(4),
+.nz-view-enter .nz-task-card:nth-child(4),
+.nz-view-enter .nz-goal-card:nth-child(4),
+.nz-view-enter .nz-note-card:nth-child(4),
+.nz-view-enter .nz-empty-state:nth-child(4),
+.nz-view-enter .nz-calendar-cell:nth-child(4) {
+  animation-delay: calc(var(--nz-duration-stagger) * 3);
+}
+.nz-view-enter .nz-calendar-cell:nth-child(n + 5):nth-child(-n + 11) {
+  animation-delay: calc(var(--nz-duration-stagger) * 4);
+}
+.nz-view-enter .nz-calendar-cell:nth-child(n + 12):nth-child(-n + 18) {
+  animation-delay: calc(var(--nz-duration-stagger) * 5);
+}
+.nz-view-enter .nz-calendar-cell:nth-child(n + 19):nth-child(-n + 25) {
+  animation-delay: calc(var(--nz-duration-stagger) * 6);
+}
+.nz-view-enter .nz-calendar-cell:nth-child(n + 26):nth-child(-n + 32) {
+  animation-delay: calc(var(--nz-duration-stagger) * 7);
+}
+.nz-view-enter .nz-calendar-cell:nth-child(n + 33):nth-child(-n + 39) {
+  animation-delay: calc(var(--nz-duration-stagger) * 8);
+}
+.nz-view-enter .nz-calendar-cell:nth-child(n + 40) {
+  animation-delay: calc(var(--nz-duration-stagger) * 9);
+}
+.nz-view-enter .nz-card:nth-child(5),
+.nz-view-enter .nz-task-card:nth-child(5),
+.nz-view-enter .nz-goal-card:nth-child(5),
+.nz-view-enter .nz-note-card:nth-child(5) {
+  animation-delay: calc(var(--nz-duration-stagger) * 4);
+}
+.nz-view-enter .nz-card:nth-child(6),
+.nz-view-enter .nz-task-card:nth-child(6),
+.nz-view-enter .nz-goal-card:nth-child(6),
+.nz-view-enter .nz-note-card:nth-child(6) {
+  animation-delay: calc(var(--nz-duration-stagger) * 5);
+}
+.nz-view-enter .nz-card:nth-child(7),
+.nz-view-enter .nz-task-card:nth-child(7),
+.nz-view-enter .nz-goal-card:nth-child(7),
+.nz-view-enter .nz-note-card:nth-child(7) {
+  animation-delay: calc(var(--nz-duration-stagger) * 6);
+}
+.nz-view-enter .nz-card:nth-child(8),
+.nz-view-enter .nz-task-card:nth-child(8),
+.nz-view-enter .nz-goal-card:nth-child(8),
+.nz-view-enter .nz-note-card:nth-child(8) {
+  animation-delay: calc(var(--nz-duration-stagger) * 7);
+}
+@keyframes nz-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -778,19 +983,151 @@ main h3 {
 }
 .nz-pressable {
   transition:
-    transform var(--nz-duration-fast) var(--nz-ease-out),
-    background-color var(--nz-duration-fast),
-    border-color var(--nz-duration-fast),
-    color var(--nz-duration-fast);
+    transform var(--nz-duration-fast) var(--nz-ease-enter),
+    color var(--nz-duration-fast) ease,
+    background-color var(--nz-duration-fast) ease,
+    border-color var(--nz-duration-fast) ease,
+    box-shadow var(--nz-duration-fast) ease,
+    opacity var(--nz-duration-fast) ease;
+}
+.nz-pressable:hover:not(:disabled) {
+  transform: translateY(-1px);
 }
 .nz-pressable:active {
-  transform: scale(0.982);
+  transform: scale(0.96);
 }
 .nz-glide-pill {
   transition:
-    transform var(--nz-duration-glide) var(--nz-ease-out),
-    width var(--nz-duration-glide) var(--nz-ease-out),
-    opacity var(--nz-duration-fast);
+    transform var(--nz-duration-glide) var(--nz-ease-enter),
+    width var(--nz-duration-glide) var(--nz-ease-enter),
+    opacity var(--nz-duration-fast) linear;
+}
+
+.nz-hero::before {
+  position: absolute;
+  z-index: 1;
+  inset: -35%;
+  content: "";
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 30% 35%, rgb(255 255 255 / 0.16), transparent 35%),
+    radial-gradient(ellipse at 75% 65%, rgb(255 178 30 / 0.14), transparent 32%);
+  opacity: 0.55;
+  animation: nz-hero-glow var(--nz-duration-ambient) var(--nz-ease-ambient) infinite alternate;
+}
+.nz-hero > * {
+  z-index: 2;
+}
+.nz-hero > .absolute:first-child {
+  z-index: 0;
+}
+.nz-focus-stage::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 42%, rgb(255 255 255 / 0.12), transparent 54%);
+  animation: nz-hero-glow var(--nz-duration-ambient) var(--nz-ease-ambient) infinite alternate;
+}
+.nz-focus-ring {
+  isolation: isolate;
+}
+.nz-focus-ring circle.nz-timer-progress {
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 0 rgb(255 178 30 / 0.25));
+  transition:
+    stroke-dashoffset 650ms var(--nz-ease-enter),
+    filter var(--nz-duration-glide) ease,
+    transform var(--nz-duration-glide) var(--nz-ease-ambient);
+  animation: nz-ring-breathe var(--nz-duration-idle) var(--nz-ease-ambient) infinite;
+}
+.nz-focus-halo {
+  animation: nz-focus-breathe var(--nz-duration-ambient) var(--nz-ease-ambient) infinite;
+}
+.nz-live-dot,
+.nz-floating-dock button[aria-label]::before {
+  animation: nz-live-pulse var(--nz-duration-pulse) var(--nz-ease-ambient) infinite;
+}
+.nz-empty-state svg {
+  transform-origin: center;
+  animation: nz-icon-float var(--nz-duration-idle) var(--nz-ease-ambient) infinite;
+}
+.nz-mode-switch {
+  position: relative;
+}
+.nz-mode-switch .nz-mode-indicator {
+  position: absolute;
+  inset-block: 0.375rem;
+  left: 0;
+  border-radius: 0.75rem;
+  background: #fff;
+  box-shadow: 0 8px 18px rgb(21 24 58 / 0.18);
+  pointer-events: none;
+}
+@keyframes nz-empty-glow {
+  from {
+    opacity: 0.22;
+    transform: translate3d(-2%, 1%, 0) scale(0.96);
+  }
+  to {
+    opacity: 0.62;
+    transform: translate3d(2%, -1%, 0) scale(1.04);
+  }
+}
+@keyframes nz-ring-breathe {
+  0%, 100% {
+    transform: scale(0.995);
+    filter: drop-shadow(0 0 2px rgb(255 178 30 / 0.25));
+  }
+  50% {
+    transform: scale(1.02);
+    filter: drop-shadow(0 0 10px rgb(255 178 30 / 0.52));
+  }
+}
+.nz-mode-switch button {
+  position: relative;
+  z-index: 1;
+}
+@keyframes nz-hero-glow {
+  from {
+    opacity: 0.28;
+    transform: translate3d(-1.5%, -1%, 0) scale(0.96);
+  }
+  to {
+    opacity: 0.72;
+    transform: translate3d(1.5%, 1%, 0) scale(1.04);
+  }
+}
+@keyframes nz-focus-breathe {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 0.82;
+    transform: scale(1.06);
+  }
+}
+@keyframes nz-live-pulse {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+@keyframes nz-icon-float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
 }
 [dir="rtl"] .rtl-flip {
   transform: scaleX(-1);
@@ -826,7 +1163,7 @@ main h3 {
   }
 }
 
-.nz-aurora i { position:absolute; border-radius:50%; filter:blur(90px); opacity:var(--nz-aurora-opacity); animation:nz-aurora-drift 28s ease-in-out infinite alternate; }
+.nz-aurora i { position:absolute; border-radius:50%; filter:blur(90px); opacity:var(--nz-aurora-opacity); animation:nz-aurora-drift var(--nz-duration-ambient) var(--nz-ease-ambient) infinite alternate; }
 .nz-aurora i:nth-child(1){ width:520px;height:520px;background:var(--nz-aurora-1); top:-170px;inset-inline-start:-120px }
 .nz-aurora i:nth-child(2){ width:460px;height:460px;background:var(--nz-aurora-2); top:32%;inset-inline-end:-170px;animation-delay:-9s }
 .nz-aurora i:nth-child(3){ width:420px;height:420px;background:var(--nz-aurora-3); bottom:-190px;inset-inline-start:30%;animation-delay:-17s }

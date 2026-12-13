@@ -7,6 +7,7 @@ import {
   type NavSectionId,
 } from '@/domain/models/navigation';
 import { AppIcon } from '@/ui/design-system/AppIcon';
+import { useExitAnimation } from '@/ui/design-system/useExitAnimation';
 
 export interface QuickJumpModalProps {
   open: boolean;
@@ -25,6 +26,7 @@ export function QuickJumpModal({
   const [query, setQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const { closing, close } = useExitAnimation(open, onClose);
 
   const items = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -77,13 +79,13 @@ export function QuickJumpModal({
 
   const handleChoose = (sectionId: NavSectionId) => {
     onSelectSection(sectionId);
-    onClose();
+    close();
   };
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === 'Escape') {
       event.preventDefault();
-      onClose();
+      close();
       return;
     }
     if (event.key === 'ArrowDown' && items.length > 0) {
@@ -111,11 +113,11 @@ export function QuickJumpModal({
       onKeyDown={handleKeyDown}
     >
       <div
-        className="nz-backdrop-enter fixed inset-0 bg-black/45 backdrop-blur-[2px]"
-        onClick={onClose}
+        className={`nz-backdrop-enter fixed inset-0 bg-black/45 backdrop-blur-[2px] ${closing ? 'is-closing' : ''}`}
+        onClick={close}
       />
 
-      <div className="nz-panel-enter relative z-10 w-full max-w-xl overflow-hidden rounded-[var(--nz-radius-card)] border border-[var(--nz-border-strong)] bg-[var(--nz-bg-surface)] shadow-[var(--nz-shadow-md)]">
+      <div className={`nz-panel-enter relative z-10 w-full max-w-xl overflow-hidden rounded-[var(--nz-radius-card)] border border-[var(--nz-border-strong)] bg-[var(--nz-bg-surface)] shadow-[var(--nz-shadow-md)] ${closing ? 'is-closing' : ''}`}>
         <div className="flex items-center gap-3 border-b border-[var(--nz-border-subtle)] px-4 py-3">
           <AppIcon icon={Search} className="h-4 w-4 shrink-0 text-[var(--nz-accent-primary)]" />
           <input
@@ -133,7 +135,7 @@ export function QuickJumpModal({
           />
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label={t('quickJump.close')}
             className="nz-pressable flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--nz-radius-control)] text-[var(--nz-text-muted)] hover:bg-[var(--nz-bg-elevated)] hover:text-[var(--nz-text-primary)]"
           >

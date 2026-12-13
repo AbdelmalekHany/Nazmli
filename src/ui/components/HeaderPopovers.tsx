@@ -11,6 +11,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { NavSectionId } from '@/domain/models/navigation';
 import { AppIcon } from '@/ui/design-system/AppIcon';
+import { useExitAnimation } from '@/ui/design-system/useExitAnimation';
 
 export interface QuickAddModalProps {
   open: boolean;
@@ -20,15 +21,16 @@ export interface QuickAddModalProps {
 
 export function QuickAddModal({ open, onClose, onNavigate }: QuickAddModalProps) {
   const { t } = useTranslation();
+  const { closing, close } = useExitAnimation(open, onClose);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') close();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, close]);
 
   if (!open) return null;
 
@@ -77,10 +79,10 @@ export function QuickAddModal({ open, onClose, onNavigate }: QuickAddModalProps)
       aria-label={t('quickAdd.title')}
     >
       <div
-        className="nz-backdrop-enter fixed inset-0 bg-black/45 backdrop-blur-[2px]"
-        onClick={onClose}
+        className={`nz-backdrop-enter fixed inset-0 bg-black/45 backdrop-blur-[2px] ${closing ? 'is-closing' : ''}`}
+        onClick={close}
       />
-      <div className="nz-panel-enter relative z-10 w-full max-w-md overflow-hidden rounded-[var(--nz-radius-card)] border border-[var(--nz-border-strong)] bg-[var(--nz-bg-surface)] shadow-[var(--nz-shadow-md)]">
+      <div className={`nz-panel-enter relative z-10 w-full max-w-md overflow-hidden rounded-[var(--nz-radius-card)] border border-[var(--nz-border-strong)] bg-[var(--nz-bg-surface)] shadow-[var(--nz-shadow-md)] ${closing ? 'is-closing' : ''}`}>
         <div className="flex items-center justify-between border-b border-[var(--nz-border-subtle)] px-5 py-4">
           <div>
             <h2 className="text-base font-semibold text-[var(--nz-text-primary)]">
@@ -92,7 +94,7 @@ export function QuickAddModal({ open, onClose, onNavigate }: QuickAddModalProps)
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label={t('quickAdd.close')}
             className="nz-pressable flex h-8 w-8 items-center justify-center rounded-[var(--nz-radius-control)] text-[var(--nz-text-muted)] hover:bg-[var(--nz-bg-elevated)] hover:text-[var(--nz-text-primary)]"
           >
@@ -107,7 +109,7 @@ export function QuickAddModal({ open, onClose, onNavigate }: QuickAddModalProps)
               type="button"
               onClick={() => {
                 onNavigate(action.section);
-                onClose();
+                close();
               }}
               className="nz-pressable flex w-full items-center justify-between gap-3 rounded-[var(--nz-radius-control)] border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-card-muted)] px-3.5 py-3 text-start hover:border-[var(--nz-border-strong)] hover:bg-[var(--nz-bg-elevated)]"
             >
@@ -149,15 +151,16 @@ export interface NotificationDrawerProps {
 
 export function NotificationDrawer({ open, onClose }: NotificationDrawerProps) {
   const { t } = useTranslation();
+  const { closing, close } = useExitAnimation(open, onClose);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') close();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, close]);
 
   if (!open) return null;
 
@@ -169,10 +172,10 @@ export function NotificationDrawer({ open, onClose }: NotificationDrawerProps) {
       aria-label={t('notifications.title')}
     >
       <div
-        className="nz-backdrop-enter fixed inset-0 bg-black/40 backdrop-blur-[1px]"
-        onClick={onClose}
+        className={`nz-backdrop-enter fixed inset-0 bg-black/40 backdrop-blur-[1px] ${closing ? 'is-closing' : ''}`}
+        onClick={close}
       />
-      <aside className="nz-panel-enter relative z-10 flex h-full w-96 max-w-[90vw] flex-col border-s border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] shadow-[var(--nz-shadow-md)]">
+      <aside className={`nz-drawer-enter relative z-10 flex h-full w-96 max-w-[90vw] flex-col border-s border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] shadow-[var(--nz-shadow-md)] ${closing ? 'is-closing' : ''}`}>
         <div className="flex items-center justify-between border-b border-[var(--nz-border-subtle)] px-5 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-[var(--nz-radius-control)] bg-[var(--nz-accent-soft)] text-[var(--nz-accent-primary)]">
@@ -189,7 +192,7 @@ export function NotificationDrawer({ open, onClose }: NotificationDrawerProps) {
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={close}
             aria-label={t('notifications.close')}
             className="nz-pressable flex h-8 w-8 items-center justify-center rounded-[var(--nz-radius-control)] text-[var(--nz-text-muted)] hover:bg-[var(--nz-bg-elevated)] hover:text-[var(--nz-text-primary)]"
           >

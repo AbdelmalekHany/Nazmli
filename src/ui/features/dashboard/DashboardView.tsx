@@ -156,7 +156,7 @@ export function DashboardView({
           </div>
           <div className="relative z-10 flex items-start justify-between gap-3">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/15 px-3 py-1.5 text-xs font-semibold backdrop-blur-md">
-              <span className="h-2 w-2 rounded-full bg-[var(--nz-mint)] shadow-[0_0_0_4px_var(--nz-status-success-bg)]" />
+              <span className="nz-live-dot h-2 w-2 rounded-full bg-[var(--nz-mint)] shadow-[0_0_0_4px_var(--nz-status-success-bg)]" />
               {t("dashboard.live")}
             </span>
             <span className="sr-only" />
