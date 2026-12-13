@@ -18,6 +18,7 @@ import { nazmliDb } from '@/infrastructure/db/nazmliDb';
 import { FocusRepository } from '@/infrastructure/db/batchARepositories';
 import { TaskRepository } from '@/infrastructure/db/taskRepositories';
 import { CustomSelect, FeatureHeading, FormField } from '@/ui/design-system/FeatureChrome';
+import { useSlidingIndicator } from '@/ui/design-system/useSlidingIndicator';
 
 const focusRepo = new FocusRepository(nazmliDb);
 const taskRepo = new TaskRepository(nazmliDb);
@@ -42,6 +43,7 @@ export function FocusView() {
   const [session, setSession] = useState<FocusSession | null>(null);
   const endRef = useRef<number | null>(null);
   const finishRef = useRef<(completed: boolean) => Promise<void>>(async () => {});
+  const modeIndicator = useSlidingIndicator(!autoPlan ? mode : null, [autoPlan, mode]);
 
   useEffect(() => {
     void taskRepo.getAll().then(setTasks);
@@ -208,7 +210,7 @@ export function FocusView() {
         description={t('sections.focus.subtitle')}
       >
         <span className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-bold ${running ? 'bg-[var(--nz-status-success-bg)] text-[var(--nz-status-success-text)]' : 'bg-[var(--nz-bg-card-muted)] text-[var(--nz-text-muted)]'}`}>
-          <span className={`h-2 w-2 rounded-full ${running ? 'animate-pulse bg-[var(--nz-status-success-text)]' : 'bg-[var(--nz-text-muted)]'}`} />
+          <span className={`h-2 w-2 rounded-full ${running ? 'nz-live-dot bg-[var(--nz-status-success-text)]' : 'bg-[var(--nz-text-muted)]'}`} />
           {running ? t('focus.pause') : t('focus.start')}
         </span>
       </FeatureHeading>
@@ -223,31 +225,42 @@ export function FocusView() {
               <div><p className="text-sm font-bold">{t('focus.sessionPlan')}</p><p className="mt-0.5 text-xs text-white/65">{t(`focus.modes.${activeSegment.mode}`)}</p></div>
             </div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/85">
-              <span className={`h-2 w-2 rounded-full ${running ? 'animate-pulse bg-[var(--nz-mint)]' : 'bg-white/45'}`} />
+              <span className={`h-2 w-2 rounded-full ${running ? 'nz-live-dot bg-[var(--nz-mint)]' : 'bg-white/45'}`} />
               {running ? t('focus.pause') : t('focus.start')}
               {autoPlan && <span className="text-white/60">· {planIndex + 1}/{plan.length}</span>}
             </span>
           </div>
 
-          <div className="mx-auto mt-4 flex w-fit items-center gap-1 rounded-2xl border border-white/15 bg-black/10 p-1.5 backdrop-blur sm:mt-7">
+          <div ref={modeIndicator.containerRef} className="nz-mode-switch mx-auto mt-4 flex w-fit items-center gap-1 rounded-2xl border border-white/15 bg-black/10 p-1.5 backdrop-blur sm:mt-7">
+            {modeIndicator.rect.ready && !autoPlan && (
+              <span
+                aria-hidden="true"
+                className="nz-glide-pill nz-mode-indicator"
+                style={{
+                  width: `${modeIndicator.rect.width}px`,
+                  transform: `translate3d(${modeIndicator.rect.x}px, 0, 0)`,
+                }}
+              />
+            )}
             {modeOptions.map((item) => (
               <button
                 key={item}
+                ref={modeIndicator.setItemRef(item)}
                 type="button"
                 aria-pressed={!autoPlan && mode === item}
                 onClick={() => changeMode(item)}
-                className={`rounded-xl px-4 py-2.5 text-xs font-bold transition sm:px-5 ${!autoPlan && mode === item ? 'bg-white text-[var(--nz-hero-sky-top)] shadow-lg' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}
+                className={`rounded-xl px-4 py-2.5 text-xs font-bold transition sm:px-5 ${!autoPlan && mode === item ? 'text-[var(--nz-hero-sky-top)]' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}
               >
                 {t(`focus.modes.${item}`)}
               </button>
             ))}
           </div>
 
-          <div className="relative mx-auto mt-3 flex h-48 w-48 max-w-full items-center justify-center sm:mt-5 sm:h-[18rem] sm:w-[18rem]">
-            <div className="absolute inset-8 rounded-full bg-white/10 blur-2xl" />
+          <div className="nz-focus-ring relative mx-auto mt-3 flex h-48 w-48 max-w-full items-center justify-center sm:mt-5 sm:h-[18rem] sm:w-[18rem]">
+            <div className="nz-focus-halo absolute inset-8 rounded-full bg-white/10 blur-2xl" />
             <svg viewBox="0 0 240 240" className="relative h-full w-full -rotate-90">
               <circle cx="120" cy="120" r="108" fill="none" stroke="var(--nz-focus-track)" strokeWidth="8" />
-              <circle cx="120" cy="120" r="108" fill="none" stroke="var(--nz-sun)" strokeWidth="8" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={dashOffset} className="transition-[stroke-dashoffset] duration-500" />
+              <circle cx="120" cy="120" r="108" fill="none" stroke="var(--nz-sun)" strokeWidth="8" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={dashOffset} />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-[10px] font-bold uppercase tracking-[.24em] text-white/65">{t(`focus.modes.${activeSegment.mode}`)}</span>
