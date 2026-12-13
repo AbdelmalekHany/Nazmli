@@ -1,0 +1,394 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/figtree";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+@import "@fontsource/jetbrains-mono/500.css";
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --nz-bg-canvas: #eef0f7;
+  --nz-bg-surface: #ffffff;
+  --nz-bg-elevated: #f4f5fb;
+  --nz-bg-card-muted: #f7f8fc;
+  --nz-bg-header: rgba(255, 255, 255, 0.84);
+  --nz-bg-dock: rgba(255, 255, 255, 0.82);
+  --nz-text-primary: #15183a;
+  --nz-text-secondary: #555b7e;
+  --nz-text-muted: #62698b;
+  --nz-border-subtle: rgba(21, 24, 58, 0.09);
+  --nz-border-strong: rgba(21, 24, 58, 0.16);
+  --nz-accent-primary: #3a3fd8;
+  --nz-accent-secondary: #6d5bff;
+  --nz-accent-hover: #3035bd;
+  --nz-accent-soft: rgba(58, 63, 216, 0.12);
+  --nz-accent-ring: rgba(58, 63, 216, 0.28);
+  --nz-accent-contrast: #ffffff;
+  --nz-sun: #ffb21e;
+  --nz-coral: #ff6a55;
+  --nz-mint: #10b981;
+  --nz-on-accent: #ffffff;
+  --nz-on-sun: #3a1d00;
+  --nz-status-info-bg: #eef1ff;
+  --nz-status-info-text: #3340a8;
+  --nz-status-success-bg: #eaf7f1;
+  --nz-status-success-text: #087a55;
+  --nz-status-warning-bg: #fff5df;
+  --nz-status-warning-text: #9a5a00;
+  --nz-status-warning-border: #efbd63;
+  --nz-status-danger-bg: #fff0ed;
+  --nz-status-danger-text: #c43d2d;
+  --nz-shadow-xs: 0 1px 2px rgba(21, 24, 58, 0.04);
+  --nz-shadow-sm: 0 8px 22px rgba(40, 44, 120, 0.08);
+  --nz-shadow-card:
+    0 1px 2px rgba(21, 24, 58, 0.05), 0 14px 34px -14px rgba(40, 44, 120, 0.2);
+  --nz-shadow-md: 0 18px 40px rgba(40, 44, 120, 0.16);
+  --nz-shadow-pop: 0 28px 56px -16px rgba(30, 30, 120, 0.36);
+  --nz-dock-shadow:
+    0 28px 56px -16px rgba(30, 30, 120, 0.4),
+    0 0 0 1px rgba(255, 255, 255, 0.5) inset;
+  --nz-glow-accent: 0 12px 24px -8px rgba(58, 63, 216, 0.48);
+  --nz-glow-sun: 0 12px 26px -8px rgba(255, 178, 30, 0.55);
+  --nz-radius-card: 24px;
+  --nz-radius-inner: 18px;
+  --nz-radius-control: 14px;
+  --nz-radius-small: 10px;
+  --nz-radius-pill: 999px;
+  --nz-font-display:
+    "Bricolage Grotesque Variable", "IBM Plex Sans Arabic", system-ui,
+    sans-serif;
+  --nz-font-ui:
+    "Figtree Variable", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --nz-font-latin: "Figtree Variable", system-ui, sans-serif;
+  --nz-font-arabic:
+    "IBM Plex Sans Arabic", "Figtree Variable", system-ui, sans-serif;
+  --nz-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --nz-aurora-1: #8f8bff;
+  --nz-aurora-2: #ffc46b;
+  --nz-aurora-3: #6fe0c0;
+  --nz-aurora-4: #ff9cae;
+  --nz-aurora-opacity: 0.18;
+  --nz-dots-opacity: 0.07;
+  --nz-grain-opacity: 0.055;
+  --nz-grain-blend: multiply;
+  --nz-hero-sky-top: #23279f;
+  --nz-hero-sky-mid: #4a3fe0;
+  --nz-hero-sky-low: #9a6bff;
+  --nz-hero-sky-horizon: #ffa86a;
+  --nz-hero-city-back: rgba(111, 91, 255, 0.62);
+  --nz-hero-city-front: #30317f;
+  --nz-hero-star: #ffffff;
+  --nz-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --nz-duration-fast: 140ms;
+  --nz-duration-glide: 220ms;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --nz-bg-canvas: #0b0d22;
+  --nz-bg-surface: #14173a;
+  --nz-bg-elevated: #1b1f4a;
+  --nz-bg-card-muted: #171a40;
+  --nz-bg-header: rgba(20, 23, 58, 0.84);
+  --nz-bg-dock: rgba(20, 23, 58, 0.82);
+  --nz-text-primary: #f1f2ff;
+  --nz-text-secondary: #a9aed3;
+  --nz-text-muted: #9298bd;
+  --nz-border-subtle: rgba(255, 255, 255, 0.09);
+  --nz-border-strong: rgba(255, 255, 255, 0.16);
+  --nz-accent-primary: #7c80ff;
+  --nz-accent-secondary: #a18bff;
+  --nz-accent-hover: #9699ff;
+  --nz-accent-soft: rgba(124, 128, 255, 0.18);
+  --nz-accent-ring: rgba(124, 128, 255, 0.34);
+  --nz-accent-contrast: #0b0d22;
+  --nz-sun: #ffc24a;
+  --nz-coral: #ff8470;
+  --nz-mint: #34d399;
+  --nz-on-accent: #0b0d22;
+  --nz-on-sun: #3a1d00;
+  --nz-status-info-bg: rgba(124, 128, 255, 0.14);
+  --nz-status-info-text: #b7baff;
+  --nz-status-success-bg: rgba(52, 211, 153, 0.14);
+  --nz-status-success-text: #75e8bd;
+  --nz-status-warning-bg: rgba(255, 194, 74, 0.14);
+  --nz-status-warning-text: #ffd477;
+  --nz-status-warning-border: rgba(255, 194, 74, 0.36);
+  --nz-status-danger-bg: rgba(255, 132, 112, 0.14);
+  --nz-status-danger-text: #ffaaa0;
+  --nz-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --nz-shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.3);
+  --nz-shadow-card:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 16px 36px -16px rgba(0, 0, 0, 0.7);
+  --nz-shadow-md: 0 18px 40px rgba(0, 0, 0, 0.56);
+  --nz-shadow-pop: 0 28px 56px -16px rgba(0, 0, 0, 0.72);
+  --nz-dock-shadow:
+    0 28px 56px -16px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  --nz-glow-accent: 0 12px 24px -8px rgba(124, 128, 255, 0.42);
+  --nz-glow-sun: 0 12px 26px -8px rgba(255, 194, 74, 0.38);
+  --nz-aurora-opacity: 0.12;
+  --nz-dots-opacity: 0.06;
+  --nz-grain-opacity: 0.05;
+  --nz-grain-blend: screen;
+}
+
+[dir="rtl"] {
+  --nz-font-ui: var(--nz-font-arabic);
+  --nz-font-display:
+    "IBM Plex Sans Arabic", "Figtree Variable", system-ui, sans-serif;
+}
+:lang(ar),
+[dir="rtl"] {
+  letter-spacing: 0;
+}
+[data-text-size="sm"] {
+  font-size: 14px;
+}
+[data-text-size="md"] {
+  font-size: 16px;
+}
+[data-text-size="lg"] {
+  font-size: 18px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--nz-bg-canvas);
+  color: var(--nz-text-primary);
+  font-family: var(--nz-font-ui);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+[dir="rtl"] body {
+  line-height: 1.65;
+}
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+button,
+input,
+textarea,
+select {
+  border-radius: var(--nz-radius-control);
+}
+button {
+  cursor: pointer;
+}
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--nz-accent-primary);
+  outline-offset: 2px;
+}
+input,
+textarea,
+select {
+  background: var(--nz-bg-elevated);
+  color: var(--nz-text-primary);
+  border: 1px solid var(--nz-border-subtle);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--nz-text-muted);
+}
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--nz-accent-primary);
+  box-shadow: 0 0 0 3px var(--nz-accent-ring);
+  outline: none;
+}
+
+main h1,
+main h2,
+main h3 {
+  font-family: var(--nz-font-display);
+  letter-spacing: -0.03em;
+}
+:lang(ar) main h1,
+:lang(ar) main h2,
+:lang(ar) main h3,
+[dir="rtl"] main h1,
+[dir="rtl"] main h2,
+[dir="rtl"] main h3 {
+  letter-spacing: 0;
+}
+main h1 {
+  font-size: clamp(1.9rem, 4vw, 2.75rem);
+  line-height: 1.08;
+  font-weight: 700;
+}
+main h2 {
+  font-size: 1.0625rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+main h3 {
+  font-size: 1.0625rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.nz-app-shell {
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+}
+.nz-app-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 10% 8%, var(--nz-aurora-1), transparent 25rem),
+    radial-gradient(circle at 90% 30%, var(--nz-aurora-2), transparent 24rem),
+    radial-gradient(circle at 50% 100%, var(--nz-aurora-3), transparent 22rem);
+  filter: blur(90px);
+  opacity: var(--nz-aurora-opacity);
+}
+.nz-app-shell::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: var(--nz-dots-opacity);
+  background-image: radial-gradient(
+    circle,
+    var(--nz-text-primary) 1px,
+    transparent 1.2px
+  );
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse at center, black 0%, transparent 72%);
+}
+.nz-topbar {
+  box-shadow: 0 8px 28px rgba(40, 44, 120, 0.055);
+}
+[data-theme="dark"] .nz-topbar {
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+}
+
+.nz-card {
+  background: color-mix(in srgb, var(--nz-bg-surface) 86%, transparent);
+  border: 1px solid var(--nz-border-subtle);
+  border-radius: var(--nz-radius-card);
+  box-shadow: var(--nz-shadow-card);
+  backdrop-filter: blur(16px);
+}
+.nz-card:hover {
+  border-color: var(--nz-accent-ring);
+}
+
+select {
+  appearance: auto;
+  cursor: pointer;
+}
+
+select option {
+  background: var(--nz-bg-surface);
+  color: var(--nz-text-primary);
+}
+.nz-page-frame {
+  max-width: 1640px;
+  margin-inline: auto;
+  padding: 22px 28px 130px;
+}
+.nz-floating-dock {
+  animation: nz-dock-in 0.8s cubic-bezier(0.2, 0.9, 0.25, 1.1) 0.25s both;
+}
+@keyframes nz-dock-in {
+  from {
+    transform: translateY(90px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.nz-view-enter {
+  animation: nz-view-enter 180ms var(--nz-ease-out) both;
+}
+@keyframes nz-view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.nz-pressable {
+  transition:
+    transform var(--nz-duration-fast) var(--nz-ease-out),
+    background-color var(--nz-duration-fast),
+    border-color var(--nz-duration-fast),
+    color var(--nz-duration-fast);
+}
+.nz-pressable:active {
+  transform: scale(0.982);
+}
+.nz-glide-pill {
+  transition:
+    transform var(--nz-duration-glide) var(--nz-ease-out),
+    width var(--nz-duration-glide) var(--nz-ease-out),
+    opacity var(--nz-duration-fast);
+}
+[dir="rtl"] .rtl-flip {
+  transform: scaleX(-1);
+}
+
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (max-width: 820px) {
+  .nz-page-frame {
+    padding: 16px 16px 120px;
+  }
+}
+@media (min-width: 1280px) {
+  main {
+    max-width: 1640px;
+  }
+}
+
+.nz-aurora i { position:absolute; border-radius:50%; filter:blur(90px); opacity:var(--nz-aurora-opacity); animation:nz-aurora-drift 28s ease-in-out infinite alternate; }
+.nz-aurora i:nth-child(1){ width:520px;height:520px;background:var(--nz-aurora-1); top:-170px;inset-inline-start:-120px }
+.nz-aurora i:nth-child(2){ width:460px;height:460px;background:var(--nz-aurora-2); top:32%;inset-inline-end:-170px;animation-delay:-9s }
+.nz-aurora i:nth-child(3){ width:420px;height:420px;background:var(--nz-aurora-3); bottom:-190px;inset-inline-start:30%;animation-delay:-17s }
+.nz-aurora i:nth-child(4){ width:360px;height:360px;background:var(--nz-aurora-4); bottom:12%;inset-inline-end:12%;animation-delay:-22s }
+@keyframes nz-aurora-drift { to { transform:translate(70px,44px) scale(1.14) } }

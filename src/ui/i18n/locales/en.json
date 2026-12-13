@@ -1,0 +1,475 @@
+{
+  "app": {
+    "name": "Nazmli",
+    "nativeName": "نظّملي",
+    "tagline": "Calm structure for your day",
+    "skipToContent": "Skip to main content"
+  },
+  "nav": {
+    "groups": {
+      "core": "Workspace",
+      "growth": "Progress & Focus",
+      "system": "System"
+    },
+    "sections": {
+      "dashboard": "Dashboard",
+      "planner": "Planner",
+      "tasks": "Tasks",
+      "calendar": "Calendar",
+      "habits": "Habits",
+      "focus": "Focus",
+      "goals": "Goals",
+      "rewards": "Rewards",
+      "analytics": "Analytics",
+      "notes": "Notes",
+      "settings": "Settings"
+    },
+    "collapseSidebar": "Collapse sidebar",
+    "expandSidebar": "Expand sidebar",
+    "openMenu": "Open navigation menu",
+    "closeMenu": "Close navigation menu"
+  },
+  "hubs": {
+    "dockLabel": "Primary navigation",
+    "dashboard": "Today",
+    "schedule": "Schedule",
+    "work": "Work",
+    "focusHabits": "Focus & Habits",
+    "progress": "Progress"
+  },
+  "header": {
+    "quickJumpLabel": "Search or jump to...",
+    "quickJumpAria": "Search and quick jump (Ctrl+K)",
+    "quickAdd": "Add",
+    "quickAddAria": "Quick actions (+ Add)",
+    "notificationsAria": "Open notification center",
+    "quickThemeLight": "Switch to dark mode",
+    "quickThemeDark": "Switch to light mode",
+    "quickLanguage": "العربية",
+    "openSettings": "Open settings",
+    "storageBadge": {
+      "persisted": "Storage protected",
+      "not-persisted": "Browser storage",
+      "unsupported": "Local storage"
+    }
+  },
+  "quickJump": {
+    "dialogLabel": "Quick jump navigation",
+    "placeholder": "Jump to a section (Tasks, Planner, Habits, Settings)...",
+    "close": "Close quick jump",
+    "resultsLabel": "Sections",
+    "noResults": "No matching sections found.",
+    "current": "Current",
+    "hintNavigate": "Use arrow keys & Enter to navigate"
+  },
+  "quickAdd": {
+    "title": "Quick Actions",
+    "subtitle": "Preview upcoming capture workflows as each milestone unlocks.",
+    "close": "Close quick actions",
+    "actions": {
+      "task": "New Task",
+      "taskHint": "Create, prioritize, and schedule a task",
+      "nlPlan": "Natural-Language Quick Plan",
+      "nlPlanHint": "Type plans in Arabic or English",
+      "focus": "Start Focus Session",
+      "focusHint": "Begin a Pomodoro work interval",
+      "habit": "Log Daily Habit",
+      "habitHint": "Check in on a daily routine"
+    }
+  },
+  "notifications": {
+    "title": "Notification Center",
+    "subtitle": "Reminders, deadlines & milestone updates",
+    "close": "Close notification center",
+    "emptyTitle": "No notifications yet",
+    "emptyBody": "Centralized task reminders, habit nudges, and achievement alerts will appear here in Phase 4."
+  },
+  "sections": {
+    "dashboard": {
+      "title": "Dashboard",
+      "subtitle": "Your daily productivity overview",
+      "summary": "Planned for Milestone 1E: Today's priorities, daily progress, upcoming deadlines, habits, focus sessions, and active goals."
+    },
+    "planner": {
+      "title": "Intelligent Planner",
+      "subtitle": "Automatic scheduling aligned with your available time",
+      "summary": "Planned for Milestone 1C: Deterministic slot allocation, bilingual natural-language task entry, and explainable scheduling."
+    },
+    "tasks": {
+      "title": "Tasks",
+      "subtitle": "Organize responsibilities, priorities, and deadlines",
+      "summary": "Planned for Milestone 1B: Full task CRUD, categories, tags, filtering, sorting, and quick postpone actions."
+    },
+    "calendar": {
+      "title": "Calendar & Timetable",
+      "subtitle": "Monthly, weekly, daily, and agenda schedules",
+      "summary": "Planned for Milestone 1C: Interactive calendar views, weekly timetable, and schedule conflict highlights."
+    },
+    "habits": {
+      "title": "Habits",
+      "subtitle": "Build steady routines without guilt or streaks pressure",
+      "summary": "Planned for Milestone 1D: Life-area habit lists, daily check-ins, weekly grids, and non-punitive consistency insights."
+    },
+    "focus": {
+      "title": "Focus & Pomodoro",
+      "subtitle": "Structured deep-work intervals linked to your tasks",
+      "summary": "Planned for Milestone 1D: Customizable focus and break timers, task linking, audio chimes, and session tracking."
+    },
+    "goals": {
+      "title": "Goals & Milestones",
+      "subtitle": "Connect everyday actions to meaningful long-term aims",
+      "summary": "Planned for Phase 4: Milestones, linked tasks, and automatic progress tracking."
+    },
+    "rewards": {
+      "title": "Rewards & Progression",
+      "subtitle": "Healthy motivation through unlockable app customization",
+      "summary": "Planned for Phase 2 & 3: Idempotent XP, levels, coins, achievements, challenges, Rewards Shop, and Personal Rewards."
+    },
+    "analytics": {
+      "title": "Analytics",
+      "subtitle": "Clear, non-judgmental productivity insights",
+      "summary": "Planned for Phase 5: Daily, weekly, and monthly reports, focus trends, and estimated vs. actual duration insights."
+    },
+    "notes": {
+      "title": "Notes",
+      "subtitle": "Lightweight notes connected to your tasks and goals",
+      "summary": "Planned for Phase 4: Categorized notes, tags, entity linking, and instant search."
+    },
+    "placeholderBadge": "Milestone {{milestone}}",
+    "placeholderFoundationNote": "Core layout, bilingual RTL shell, theme tokens, and persistent local database foundation are active.",
+    "foundationPanelTitle": "Active Foundation",
+    "foundationItems": {
+      "languageLabel": "Language & Direction",
+      "themeLabel": "Active Theme",
+      "storageLabel": "Persistence",
+      "offlineLabel": "Offline Engine"
+    },
+    "foundationValues": {
+      "ltr": "English (LTR)",
+      "rtl": "Arabic (RTL)",
+      "light": "Light",
+      "dark": "Dark",
+      "offlineReady": "IndexedDB · $0 Local"
+    },
+    "openSettingsCta": "Open Settings to test themes, language & persistence"
+  },
+  "settings": {
+    "title": "Settings",
+    "subtitle": "Customize appearance, language, accessibility, and local data safety",
+    "summary": {
+      "language": "Language",
+      "theme": "Theme",
+      "textSize": "Text scale",
+      "syncState": "Persistence"
+    },
+    "appearance": {
+      "title": "Appearance",
+      "description": "Theme and typography apply instantly across the entire interface.",
+      "themeLabel": "Theme mode",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "themeLightHint": "Clean daylight contrast",
+      "themeDarkHint": "Low-glare slate surfaces",
+      "textSizeLabel": "Text size",
+      "textSample": "Aa · Nazmli",
+      "textSizes": {
+        "sm": "Compact",
+        "md": "Standard",
+        "lg": "Large"
+      },
+      "reducedMotionLabel": "Reduced motion",
+      "reducedMotionHint": "Minimize interface transitions and animations."
+    },
+    "language": {
+      "title": "Language & Layout Direction",
+      "description": "Switch between English (LTR) and Arabic (RTL) without reloading.",
+      "label": "Interface language",
+      "en": "English (LTR)",
+      "enHint": "Left-to-right workspace alignment",
+      "ar": "العربية (RTL)",
+      "arHint": "Right-to-left workspace alignment"
+    },
+    "storage": {
+      "title": "Local Persistence & Browser Storage",
+      "description": "Nazmli stores your data locally inside your browser using IndexedDB at $0 cost.",
+      "statusLabel": "Persistence status",
+      "statuses": {
+        "persisted": "Persistent storage granted — the browser will avoid automatically evicting your data.",
+        "not-persisted": "Standard browser storage — the browser did not grant persistent storage protection yet.",
+        "unsupported": "Persistent storage API is unavailable in this browser environment."
+      },
+      "requestPersist": "Request persistent storage",
+      "warningTitle": "Important browser data notice",
+      "warningBody": "Your data lives locally in this browser's site storage. Clearing browser site data, cookies/storage, or uninstalling the browser profile will permanently erase local data until backup/sync features are added in upcoming milestones."
+    },
+    "reset": {
+      "title": "Reset Preferences",
+      "description": "Restore theme, language, and accessibility settings to their defaults.",
+      "button": "Reset to defaults",
+      "confirmHint": "Defaults restored."
+    },
+    "savedStatus": "Saved locally",
+    "backup": {
+      "title": "JSON Backup & Restore",
+      "description": "Export or restore all local Nazmli data as a validated JSON file.",
+      "export": "Export JSON",
+      "import": "Import JSON",
+      "exportSuccess": "Backup file downloaded.",
+      "exportError": "Could not export local data.",
+      "invalidFile": "Invalid backup file or unsupported Nazmli data schema.",
+      "confirmRestore": "Restore this backup and overwrite the existing local data?",
+      "restoreSuccess": "Backup restored successfully.",
+      "restoreError": "Could not restore the backup."
+    }
+  },
+  "tasks": {
+    "title": "Tasks",
+    "description": "Create, organize, complete, and track your tasks.",
+    "add": "Add task",
+    "search": "Search tasks",
+    "status": "Status",
+    "statusAll": "All statuses",
+    "active": "Active",
+    "completed": "Completed",
+    "priority": "Priority",
+    "priorityAll": "All priorities",
+    "priorities": {
+      "low": "Low",
+      "normal": "Normal",
+      "high": "High",
+      "urgent": "Urgent"
+    },
+    "category": "Category",
+    "categoryAll": "All categories",
+    "categoryName": "Category name",
+    "categories": "Categories",
+    "tag": "Tag",
+    "tagAll": "All tags",
+    "tagName": "Tag name",
+    "tags": "Tags",
+    "sort": "Sort",
+    "sortCreated": "Newest created",
+    "sortPriority": "Priority",
+    "sortScheduled": "Scheduled date",
+    "sortDeadline": "Deadline",
+    "addCategory": "Add category",
+    "addTag": "Add tag",
+    "markComplete": "Mark complete",
+    "markActive": "Mark active",
+    "edit": "Edit task",
+    "delete": "Delete",
+    "confirmDelete": "Delete this task?",
+    "empty": "No tasks match the current filters.",
+    "emptyHint": "Reset the filters or add a new task to get started.",
+    "resetFilters": "Reset filters",
+    "editTask": "Edit task",
+    "newTask": "New task",
+    "close": "Close",
+    "titleLabel": "Task name",
+    "descriptionLabel": "Description or notes",
+    "estimated": "Estimated minutes",
+    "scheduledDate": "Scheduled date",
+    "startTime": "Preferred start time",
+    "deadline": "Deadline",
+    "noCategory": "No category",
+    "subtasks": "Subtasks",
+    "subtaskPlaceholder": "Add a checklist item",
+    "cancel": "Cancel",
+    "save": "Save task"
+  },
+  "schedule": {
+    "title": "Calendar",
+    "plannerTitle": "Schedule",
+    "day": "Day",
+    "week": "Week",
+    "month": "Month",
+    "agenda": "Agenda",
+    "timetable": "Timetable",
+    "today": "Today",
+    "previous": "Previous",
+    "next": "Next",
+    "view": "Calendar view",
+    "noTasks": "No scheduled tasks",
+    "reschedule": "Reschedule task",
+    "date": "Date",
+    "time": "Time",
+    "cancel": "Cancel",
+    "save": "Save",
+    "weekdays": {
+      "0": "Sun",
+      "1": "Mon",
+      "2": "Tue",
+      "3": "Wed",
+      "4": "Thu",
+      "5": "Fri",
+      "6": "Sat"
+    },
+    "kicker": "Date & Time",
+    "items": "scheduled items",
+    "selectedDay": "Selected day",
+    "addTaskOnDay": "Add task on this day",
+    "addTask": "Add task",
+    "editTask": "Edit task",
+    "saveChanges": "Save changes",
+    "cancelEdit": "Cancel edit",
+    "deadline": "Deadline",
+    "minutes": "min"
+  },
+  "focus": {
+    "modes": {
+      "focus": "Focus",
+      "short": "Short break",
+      "long": "Long break"
+    },
+    "start": "Start",
+    "resume": "Resume",
+    "pause": "Pause",
+    "reset": "Reset timer",
+    "mute": "Mute chime",
+    "unmute": "Unmute chime",
+    "linkTask": "Linked task",
+    "noTask": "No task",
+    "settings": "Timer settings",
+    "focusMinutes": "Focus minutes",
+    "shortMinutes": "Short break",
+    "longMinutes": "Long break",
+    "cycleCount": "Sessions before long break",
+    "cycles": "cycles",
+    "sessionPlan": "Session plan",
+    "autoPlan": "Plan automatically",
+    "totalMinutes": "Total time",
+    "planPreview": "Breakdown",
+    "focusSessions": "focus sessions",
+    "completedFocus": "focus sessions completed",
+    "autoAdvance": "Automatic sequence",
+    "autoAdvanceHint": "Nazmli moves to the next focus or break period after each timer ends."
+  },
+  "habits": {
+    "title": "Habit Tracker",
+    "description": "Build consistency with a calm, non-punitive weekly view.",
+    "today": "Today",
+    "name": "Habit name",
+    "list": "Named list",
+    "add": "Add habit",
+    "habit": "Habit",
+    "streak": "Current streak",
+    "consistency": "Consistency",
+    "days": "days",
+    "delete": "Delete",
+    "empty": "No habits yet."
+  },
+  "dashboard": {
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "completedToday": "Completed today",
+    "remaining": "Remaining",
+    "focusToday": "Focus today",
+    "habitsToday": "Habits today",
+    "minutes": "min",
+    "nextUp": "Next up",
+    "nothingNext": "Nothing scheduled next",
+    "quickActions": "Quick actions",
+    "addTask": "Add task",
+    "startFocus": "Start focus",
+    "logHabit": "Log habit",
+    "upcoming": "Upcoming",
+    "todaysHabits": "Today habits",
+    "noHabits": "No habits yet",
+    "live": "Local time",
+    "remainingToday": "Due today",
+    "allDone": "Day complete",
+    "remainingHint": "Tasks still open",
+    "sessions": "sessions",
+    "habitsHint": "Check-ins for today",
+    "nothingScheduled": "Nothing scheduled today",
+    "planDay": "Plan my day",
+    "viewAll": "View all",
+    "createHabit": "Create your first habit",
+    "noUpcoming": "No upcoming deadlines",
+    "sessionsLabel": "focus sessions"
+  },
+  "notes": {
+    "title": "Notes",
+    "description": "Quick notes connected to tasks and goals.",
+    "add": "Add note",
+    "search": "Search notes",
+    "empty": "No notes match your search.",
+    "emptyBody": "No content",
+    "delete": "Delete",
+    "edit": "Edit note",
+    "close": "Close",
+    "noteTitle": "Title",
+    "body": "Note",
+    "category": "Category",
+    "tags": "Tags",
+    "tagsComma": "Tags (comma separated)",
+    "linkTask": "Linked task",
+    "linkGoal": "Linked goal",
+    "noLink": "No link",
+    "cancel": "Cancel",
+    "save": "Save note"
+  },
+  "goals": {
+    "title": "Goals & Milestones",
+    "description": "Turn long-term aims into measurable steps.",
+    "add": "Add goal",
+    "edit": "Edit",
+    "delete": "Delete",
+    "target": "Target",
+    "progress": "Progress",
+    "milestone": "New milestone",
+    "addMilestone": "Add milestone",
+    "linkedTasks": "Linked tasks",
+    "empty": "No goals yet.",
+    "editGoal": "Edit goal",
+    "addGoal": "New goal",
+    "goalTitle": "Goal title",
+    "descriptionLabel": "Description",
+    "targetDate": "Target date",
+    "linkTasks": "Link tasks",
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save goal"
+  },
+  "analytics": {
+    "title": "Analytics",
+    "description": "Real metrics from your local workspace.",
+    "period": "Period",
+    "daily": "Daily",
+    "weekly": "Weekly",
+    "monthly": "Monthly",
+    "completed": "Completed tasks",
+    "plannedMinutes": "Planned minutes",
+    "focusMinutes": "Focus minutes",
+    "habitConsistency": "Habit consistency",
+    "priorityBreakdown": "Priority breakdown",
+    "goalProgress": "Goal progress",
+    "goalsTracked": "goals tracked"
+  },
+  "planner": {
+    "kicker": "Planning workspace",
+    "title": "Planner",
+    "description": "Organize unscheduled work, recover overdue items, and assign capacity.",
+    "minutes": "min",
+    "dailyTarget": "Daily target",
+    "capacity": "Available hours",
+    "backlog": "Backlog",
+    "overdue": "Overdue",
+    "upcoming": "Upcoming",
+    "todayPlan": "Today plan",
+    "planned": "Scheduled",
+    "noOverdue": "Nothing overdue",
+    "emptyBacklog": "No unscheduled items",
+    "emptyUpcoming": "Nothing upcoming",
+    "overlapWarning": "Some tasks share the same date and time. Adjust assignments to avoid overlaps.",
+    "assign": "Assign to schedule",
+    "date": "Date",
+    "time": "Time",
+    "deadline": "Deadline",
+    "cancel": "Cancel",
+    "schedule": "Schedule task"
+  }
+}
