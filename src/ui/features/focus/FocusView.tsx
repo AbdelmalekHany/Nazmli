@@ -260,7 +260,7 @@ export function FocusView() {
             <div className="nz-focus-halo absolute inset-8 rounded-full bg-white/10 blur-2xl" />
             <svg viewBox="0 0 240 240" className="relative h-full w-full -rotate-90">
               <circle cx="120" cy="120" r="108" fill="none" stroke="var(--nz-focus-track)" strokeWidth="8" />
-              <circle cx="120" cy="120" r="108" fill="none" stroke="var(--nz-sun)" strokeWidth="8" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={dashOffset} />
+              <circle cx="120" cy="120" r="108" fill="none" stroke="var(--nz-sun)" strokeWidth="8" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={dashOffset} className="nz-timer-progress" />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-[10px] font-bold uppercase tracking-[.24em] text-white/65">{t(`focus.modes.${activeSegment.mode}`)}</span>

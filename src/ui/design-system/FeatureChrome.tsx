@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useExitAnimation } from '@/ui/design-system/useExitAnimation';
 
 export function FeatureHeading({
   icon: Icon,
@@ -105,7 +106,7 @@ function usePopover(open: boolean, trigger: RefObject<HTMLElement | null>, panel
   return style;
 }
 
-function PopoverPanel({ children, className = '', style, panelRef, id, role = 'listbox', ariaLabel }: {
+function PopoverPanel({ children, className = '', style, panelRef, id, role = 'listbox', ariaLabel, closing = false }: {
   children: ReactNode;
   className?: string;
   style: CSSProperties;
@@ -113,9 +114,10 @@ function PopoverPanel({ children, className = '', style, panelRef, id, role = 'l
   id: string;
   role?: 'listbox' | 'dialog';
   ariaLabel?: string;
+  closing?: boolean;
 }) {
   return createPortal(
-    <div ref={panelRef} id={id} role={role} aria-label={ariaLabel} style={style} className={`nz-popover-panel ${className}`}>
+    <div ref={panelRef} id={id} role={role} aria-label={ariaLabel} style={style} className={`nz-popover-panel ${closing ? 'is-closing' : ''} ${className}`}>
       {children}
     </div>,
     document.body,
@@ -142,11 +144,11 @@ export function CustomSelect({
   const panelRef = useRef<HTMLDivElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
+  const { closing, close } = useExitAnimation(open, () => setOpen(false));
   const [active, setActive] = useState(Math.max(0, options.findIndex((option) => option.value === value)));
   const typeahead = useRef('');
   const typeaheadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const selected = options.find((option) => option.value === value);
-  const close = () => setOpen(false);
   const style = usePopover(open, triggerRef, panelRef, close);
 
   useEffect(() => {
@@ -206,7 +208,8 @@ export function CustomSelect({
         aria-controls={open ? id : undefined}
         onClick={() => {
           setActive(Math.max(0, options.findIndex((option) => option.value === value)));
-          setOpen((current) => !current);
+          if (open) close();
+          else setOpen(true);
         }}
         onKeyDown={handleKeyDown}
         className={`nz-select-trigger ${className}`}
@@ -215,7 +218,7 @@ export function CustomSelect({
         <ChevronDown className={`h-4 w-4 shrink-0 text-[var(--nz-text-muted)] transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <PopoverPanel id={id} panelRef={panelRef} style={style} ariaLabel={ariaLabel} className="max-h-72 overflow-y-auto p-1.5">
+        <PopoverPanel id={id} panelRef={panelRef} style={style} ariaLabel={ariaLabel} closing={closing} className="max-h-72 overflow-y-auto p-1.5">
           {options.map((option, index) => (
             <button
               key={option.value}
@@ -260,12 +263,12 @@ export function DatePicker({ value, onChange, ariaLabel, className = '' }: {
   const panelRef = useRef<HTMLDivElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
+  const { closing, close } = useExitAnimation(open, () => setOpen(false));
   const [month, setMonth] = useState(() => {
     const date = parseDate(value);
     return new Date(date.getFullYear(), date.getMonth(), 1);
   });
   const [activeDate, setActiveDate] = useState(() => parseDate(value));
-  const close = () => setOpen(false);
   const style = usePopover(open, triggerRef, panelRef, close);
   const monthLabel = month.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   const firstOffset = (month.getDay() + 6) % 7;
@@ -330,7 +333,8 @@ export function DatePicker({ value, onChange, ariaLabel, className = '' }: {
         onClick={() => {
           const date = parseDate(value);
           focusDate(date);
-          setOpen((current) => !current);
+          if (open) close();
+          else setOpen(true);
         }}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && open) {
@@ -344,7 +348,7 @@ export function DatePicker({ value, onChange, ariaLabel, className = '' }: {
         <CalendarDays className="h-4 w-4 shrink-0 text-[var(--nz-accent-primary)]" />
       </button>
       {open && (
-        <PopoverPanel id={id} panelRef={panelRef} style={style} ariaLabel={ariaLabel} className="p-3.5" role="dialog">
+        <PopoverPanel id={id} panelRef={panelRef} style={style} ariaLabel={ariaLabel} closing={closing} className="p-3.5" role="dialog">
           <div className="mb-3 flex items-center justify-between gap-2">
             <button type="button" aria-label={t('controls.previousMonth')} onClick={() => setMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))} className="nz-calendar-nav"><ChevronLeft className="h-4 w-4 rtl:rotate-180" /></button>
             <p className="text-sm font-bold text-[var(--nz-text-primary)]">{monthLabel}</p>
@@ -395,8 +399,8 @@ export function TimePicker({ value, onChange, ariaLabel, className = '' }: {
   const panelRef = useRef<HTMLDivElement>(null);
   const id = useId();
   const [open, setOpen] = useState(false);
+  const { closing, close } = useExitAnimation(open, () => setOpen(false));
   const [draft, setDraft] = useState(value || '09:00');
-  const close = () => setOpen(false);
   const style = usePopover(open, triggerRef, panelRef, close);
   const [hour = '09', minute = '00'] = draft.split(':');
   const hours = Array.from({ length: 24 }, (_, index) => ({ value: String(index).padStart(2, '0'), label: new Intl.NumberFormat(locale, { minimumIntegerDigits: 2, useGrouping: false }).format(index) }));
@@ -421,7 +425,10 @@ export function TimePicker({ value, onChange, ariaLabel, className = '' }: {
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          if (open) close();
+          else setOpen(true);
+        }}
         onKeyDown={(event) => {
           if (event.key === 'Escape' && open) {
             event.stopPropagation();
@@ -434,7 +441,7 @@ export function TimePicker({ value, onChange, ariaLabel, className = '' }: {
         <Clock3 className="h-4 w-4 shrink-0 text-[var(--nz-accent-primary)]" />
       </button>
       {open && (
-        <PopoverPanel id={id} panelRef={panelRef} style={style} ariaLabel={ariaLabel} className="p-4" role="dialog">
+        <PopoverPanel id={id} panelRef={panelRef} style={style} ariaLabel={ariaLabel} closing={closing} className="p-4" role="dialog">
           <div className="grid grid-cols-2 gap-3">
             <FormField label={t('controls.hour')}>
               <CustomSelect ariaLabel={t('controls.hour')} value={hour} options={hours} onChange={(next) => update(next, minute)} className="w-full" />
