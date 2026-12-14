@@ -164,7 +164,7 @@ export function QuickJumpModal({
                     aria-selected={isHighlighted}
                     onMouseEnter={() => setHighlightedIndex(index)}
                     onClick={() => handleChoose(item.id)}
-                    className={`nz-pressable flex w-full items-center justify-between gap-3 rounded-[var(--nz-radius-control)] px-3 py-2.5 text-start ${
+                    className={`nz-command-option nz-pressable flex w-full items-center justify-between gap-3 rounded-[var(--nz-radius-control)] px-3 py-2.5 text-start ${
                       isHighlighted
                         ? 'bg-[var(--nz-accent-soft)] text-[var(--nz-text-primary)]'
                         : 'text-[var(--nz-text-secondary)] hover:bg-[var(--nz-bg-elevated)]'

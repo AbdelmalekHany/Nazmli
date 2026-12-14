@@ -114,7 +114,7 @@ export function HabitsView() {
           <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(12rem,.45fr)_auto]">
             <FormField label={t('habits.name')}><input ref={habitNameRef} required value={name} onChange={(event) => setName(event.target.value)} placeholder={t('habits.name')} className="w-full" /></FormField>
             <FormField label={t('habits.list')}><input value={list} onChange={(event) => setList(event.target.value)} placeholder={t('habits.list')} className="w-full" /></FormField>
-            <button type="submit" className="nz-primary-button inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--nz-accent-primary)] px-5 text-sm font-bold text-[var(--nz-on-accent)]">
+            <button type="submit" className="nz-pressable nz-primary-button inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[var(--nz-accent-primary)] px-5 text-sm font-bold text-[var(--nz-on-accent)]">
               <Plus className="h-4 w-4" />{t('habits.add')}
             </button>
           </div>
@@ -136,7 +136,7 @@ export function HabitsView() {
 
         {habits.length > 0 ? (
           <div className="overflow-x-auto">
-            <div className="min-w-[820px]">
+            <div key={dateKey(week[0] ?? new Date())} className="min-w-[820px]">
               <div className="grid grid-cols-[minmax(190px,1fr)_repeat(7,minmax(38px,.32fr))_76px_76px_40px] items-center gap-1 border-b border-[var(--nz-border-subtle)] bg-[var(--nz-bg-card-muted)] px-4 py-3 text-[10px] font-bold uppercase tracking-wide text-[var(--nz-text-muted)]">
                 <span>{t('habits.habit')}</span>
                 {week.map((date) =>                 <span key={dateKey(date)} className={`nz-habit-weekday text-center ${dateKey(date) === todayKey ? 'is-today' : ''}`}><span>{date.toLocaleDateString(undefined, { weekday: 'short' })}</span><span className="mt-1 block text-xs tabular-nums">{date.getDate()}</span></span>)}
