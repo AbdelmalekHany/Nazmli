@@ -195,18 +195,11 @@ button {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition:
-    transform var(--nz-duration-fast) var(--nz-ease-enter),
     color var(--nz-duration-fast) ease,
     background-color var(--nz-duration-fast) ease,
     border-color var(--nz-duration-fast) ease,
     box-shadow var(--nz-duration-fast) ease,
     opacity var(--nz-duration-fast) ease;
-}
-:where(button:not(:disabled):hover) {
-  transform: translateY(-1px);
-}
-:where(button:not(:disabled):active) {
-  transform: scale(0.96);
 }
 button:focus-visible,
 input:focus-visible,
@@ -288,6 +281,11 @@ input[type="radio"] {
   width: 1rem;
   height: 1rem;
   flex: 0 0 auto;
+  transition: transform var(--nz-duration-fast) var(--nz-ease-enter);
+}
+input[type="checkbox"]:active,
+input[type="radio"]:active {
+  transform: scale(0.92);
 }
 input[type="date"],
 input[type="datetime-local"],
@@ -504,6 +502,9 @@ select option {
 .nz-task-check.is-complete {
   animation: nz-check-in 180ms var(--nz-ease-out) both;
 }
+button[role="switch"] > span {
+  transition: transform var(--nz-duration-glide) var(--nz-ease-enter);
+}
 .nz-habit-empty {
   background:
     radial-gradient(ellipse at 18% 50%, var(--nz-accent-soft), transparent 38%),
@@ -514,19 +515,19 @@ select option {
     opacity: 0;
     transform: translateY(-4px) scale(0.985);
   }
-  @keyframes nz-popover-exit {
-    from {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-    to {
-      opacity: 0;
-      transform: translateY(-4px) scale(0.985);
-    }
-  }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+@keyframes nz-popover-exit {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
   }
 }
 @keyframes nz-check-in {
@@ -808,55 +809,55 @@ main h3 {
   from {
     opacity: 1;
   }
-  @keyframes nz-drawer-enter {
-    from {
-      opacity: 0;
-      transform: translateX(24px);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-  @keyframes nz-drawer-exit {
-    from {
-      opacity: 1;
-      transform: translateX(0);
-    }
-    to {
-      opacity: 0;
-      transform: translateX(24px);
-    }
-  }
-  [dir="rtl"] .nz-drawer-enter {
-    animation-name: nz-drawer-enter-rtl;
-  }
-  [dir="rtl"] .nz-drawer-enter.is-closing {
-    animation-name: nz-drawer-exit-rtl;
-  }
-  @keyframes nz-drawer-enter-rtl {
-    from {
-      opacity: 0;
-      transform: translateX(-24px);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-  @keyframes nz-drawer-exit-rtl {
-    from {
-      opacity: 1;
-      transform: translateX(0);
-    }
-    to {
-      opacity: 0;
-      transform: translateX(-24px);
-    }
-  }
   to {
     opacity: 0;
   }
+}
+@keyframes nz-drawer-enter {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes nz-drawer-exit {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes nz-drawer-enter-rtl {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@keyframes nz-drawer-exit-rtl {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+[dir="rtl"] .nz-drawer-enter {
+  animation-name: nz-drawer-enter-rtl;
+}
+[dir="rtl"] .nz-drawer-enter.is-closing {
+  animation-name: nz-drawer-exit-rtl;
 }
 [role="dialog"] > form {
   border: 1px solid var(--nz-border-strong);
@@ -902,6 +903,10 @@ main h3 {
 .nz-view-enter .nz-goal-card,
 .nz-view-enter .nz-note-card,
 .nz-view-enter .nz-empty-state,
+.nz-view-enter .nz-habit-row,
+.nz-view-enter .nz-habit-empty,
+.nz-view-enter .nz-task-summary,
+.nz-view-enter .nz-goal-summary,
 .nz-view-enter .nz-calendar-cell {
   animation: nz-card-enter 300ms var(--nz-ease-enter) backwards;
 }
@@ -910,6 +915,10 @@ main h3 {
 .nz-view-enter .nz-goal-card:nth-child(2),
 .nz-view-enter .nz-note-card:nth-child(2),
 .nz-view-enter .nz-empty-state:nth-child(2),
+.nz-view-enter .nz-habit-row:nth-child(2),
+.nz-view-enter .nz-habit-empty:nth-child(2),
+.nz-view-enter .nz-task-summary:nth-child(2),
+.nz-view-enter .nz-goal-summary:nth-child(2),
 .nz-view-enter .nz-calendar-cell:nth-child(2) {
   animation-delay: var(--nz-duration-stagger);
 }
@@ -918,6 +927,10 @@ main h3 {
 .nz-view-enter .nz-goal-card:nth-child(3),
 .nz-view-enter .nz-note-card:nth-child(3),
 .nz-view-enter .nz-empty-state:nth-child(3),
+.nz-view-enter .nz-habit-row:nth-child(3),
+.nz-view-enter .nz-habit-empty:nth-child(3),
+.nz-view-enter .nz-task-summary:nth-child(3),
+.nz-view-enter .nz-goal-summary:nth-child(3),
 .nz-view-enter .nz-calendar-cell:nth-child(3) {
   animation-delay: calc(var(--nz-duration-stagger) * 2);
 }
@@ -926,6 +939,10 @@ main h3 {
 .nz-view-enter .nz-goal-card:nth-child(4),
 .nz-view-enter .nz-note-card:nth-child(4),
 .nz-view-enter .nz-empty-state:nth-child(4),
+.nz-view-enter .nz-habit-row:nth-child(4),
+.nz-view-enter .nz-habit-empty:nth-child(4),
+.nz-view-enter .nz-task-summary:nth-child(4),
+.nz-view-enter .nz-goal-summary:nth-child(4),
 .nz-view-enter .nz-calendar-cell:nth-child(4) {
   animation-delay: calc(var(--nz-duration-stagger) * 3);
 }
@@ -950,25 +967,45 @@ main h3 {
 .nz-view-enter .nz-card:nth-child(5),
 .nz-view-enter .nz-task-card:nth-child(5),
 .nz-view-enter .nz-goal-card:nth-child(5),
-.nz-view-enter .nz-note-card:nth-child(5) {
+.nz-view-enter .nz-note-card:nth-child(5),
+.nz-view-enter .nz-empty-state:nth-child(5),
+.nz-view-enter .nz-habit-row:nth-child(5),
+.nz-view-enter .nz-habit-empty:nth-child(5),
+.nz-view-enter .nz-task-summary:nth-child(5),
+.nz-view-enter .nz-goal-summary:nth-child(5) {
   animation-delay: calc(var(--nz-duration-stagger) * 4);
 }
 .nz-view-enter .nz-card:nth-child(6),
 .nz-view-enter .nz-task-card:nth-child(6),
 .nz-view-enter .nz-goal-card:nth-child(6),
-.nz-view-enter .nz-note-card:nth-child(6) {
+.nz-view-enter .nz-note-card:nth-child(6),
+.nz-view-enter .nz-empty-state:nth-child(6),
+.nz-view-enter .nz-habit-row:nth-child(6),
+.nz-view-enter .nz-habit-empty:nth-child(6),
+.nz-view-enter .nz-task-summary:nth-child(6),
+.nz-view-enter .nz-goal-summary:nth-child(6) {
   animation-delay: calc(var(--nz-duration-stagger) * 5);
 }
 .nz-view-enter .nz-card:nth-child(7),
 .nz-view-enter .nz-task-card:nth-child(7),
 .nz-view-enter .nz-goal-card:nth-child(7),
-.nz-view-enter .nz-note-card:nth-child(7) {
+.nz-view-enter .nz-note-card:nth-child(7),
+.nz-view-enter .nz-empty-state:nth-child(7),
+.nz-view-enter .nz-habit-row:nth-child(7),
+.nz-view-enter .nz-habit-empty:nth-child(7),
+.nz-view-enter .nz-task-summary:nth-child(7),
+.nz-view-enter .nz-goal-summary:nth-child(7) {
   animation-delay: calc(var(--nz-duration-stagger) * 6);
 }
 .nz-view-enter .nz-card:nth-child(8),
 .nz-view-enter .nz-task-card:nth-child(8),
 .nz-view-enter .nz-goal-card:nth-child(8),
-.nz-view-enter .nz-note-card:nth-child(8) {
+.nz-view-enter .nz-note-card:nth-child(8),
+.nz-view-enter .nz-empty-state:nth-child(8),
+.nz-view-enter .nz-habit-row:nth-child(8),
+.nz-view-enter .nz-habit-empty:nth-child(8),
+.nz-view-enter .nz-task-summary:nth-child(8),
+.nz-view-enter .nz-goal-summary:nth-child(8) {
   animation-delay: calc(var(--nz-duration-stagger) * 7);
 }
 @keyframes nz-card-enter {
@@ -1001,6 +1038,7 @@ main h3 {
     transform var(--nz-duration-glide) var(--nz-ease-enter),
     width var(--nz-duration-glide) var(--nz-ease-enter),
     opacity var(--nz-duration-fast) linear;
+  will-change: transform, width;
 }
 
 .nz-hero::before {
@@ -1066,6 +1104,11 @@ main h3 {
   background: #fff;
   box-shadow: 0 8px 18px rgb(21 24 58 / 0.18);
   pointer-events: none;
+  transition:
+    transform var(--nz-duration-glide) var(--nz-ease-enter),
+    width var(--nz-duration-glide) var(--nz-ease-enter),
+    opacity var(--nz-duration-fast) linear;
+  will-change: transform, width;
 }
 @keyframes nz-empty-glow {
   from {

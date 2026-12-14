@@ -164,7 +164,7 @@ export function GoalsView() {
 
 function GoalSummary({ icon: Icon, label, value }: { icon: typeof Target; label: string; value: number }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] px-4 py-3 shadow-[var(--nz-shadow-xs)]">
+    <div className="nz-goal-summary flex items-center gap-3 rounded-2xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] px-4 py-3 shadow-[var(--nz-shadow-xs)]">
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--nz-accent-soft)] text-[var(--nz-accent-primary)]"><Icon className="h-4 w-4" /></span>
       <div><p className="text-xs font-medium text-[var(--nz-text-muted)]">{label}</p><p className="text-xl font-bold tabular-nums">{value}</p></div>
     </div>
