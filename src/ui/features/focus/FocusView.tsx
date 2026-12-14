@@ -249,7 +249,7 @@ export function FocusView() {
                 type="button"
                 aria-pressed={!autoPlan && mode === item}
                 onClick={() => changeMode(item)}
-                className={`rounded-xl px-4 py-2.5 text-xs font-bold transition sm:px-5 ${!autoPlan && mode === item ? 'text-[var(--nz-hero-sky-top)]' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}
+                className={`nz-pressable rounded-xl px-4 py-2.5 text-xs font-bold transition sm:px-5 ${!autoPlan && mode === item ? 'text-[var(--nz-hero-sky-top)]' : 'text-white/75 hover:bg-white/10 hover:text-white'}`}
               >
                 {t(`focus.modes.${item}`)}
               </button>

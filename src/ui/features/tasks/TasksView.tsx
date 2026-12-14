@@ -291,7 +291,7 @@ function TaskSummary({ icon: Icon, label, value, tone }: { icon: typeof Check; l
       ? 'bg-[var(--nz-status-success-bg)] text-[var(--nz-status-success-text)]'
       : 'bg-[var(--nz-bg-card-muted)] text-[var(--nz-text-secondary)]';
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] px-4 py-3 shadow-[var(--nz-shadow-xs)]">
+    <div className="nz-task-summary flex items-center gap-3 rounded-2xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] px-4 py-3 shadow-[var(--nz-shadow-xs)]">
       <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${toneClass}`}><Icon className="h-4 w-4" /></span>
       <div><p className="text-xs font-medium text-[var(--nz-text-muted)]">{label}</p><p className="mt-0.5 text-xl font-bold tabular-nums text-[var(--nz-text-primary)]">{value}</p></div>
     </div>
