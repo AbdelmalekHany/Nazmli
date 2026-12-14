@@ -130,7 +130,7 @@ export function GoalsView() {
                       aria-label={t('goals.milestone')}
                       className="min-w-0 flex-1"
                     />
-                    <button type="submit" aria-label={t('goals.addMilestone')} title={t('goals.addMilestone')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--nz-accent-soft)] text-[var(--nz-accent-primary)] hover:bg-[var(--nz-accent-ring)]">
+                    <button type="submit" aria-label={t('goals.addMilestone')} title={t('goals.addMilestone')} className="nz-pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--nz-accent-soft)] text-[var(--nz-accent-primary)] hover:bg-[var(--nz-accent-ring)]">
                       <Plus className="h-4 w-4" />
                     </button>
                   </form>
@@ -238,8 +238,8 @@ function GoalDialog({ goal, tasks, onClose, onSaved }: { goal: Goal | null; task
           </section>
         </div>
         <footer className="flex justify-end gap-3 border-t border-[var(--nz-border-subtle)] bg-[var(--nz-bg-card-muted)] px-6 py-4 sm:px-7">
-          <button type="button" onClick={() => closeDialogRef.current()} className="rounded-xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] px-4 py-2.5 text-sm font-semibold">{t('goals.cancel')}</button>
-          <button type="submit" className="rounded-xl bg-[var(--nz-accent-primary)] px-5 py-2.5 text-sm font-bold text-[var(--nz-on-accent)]">{t('goals.save')}</button>
+          <button type="button" onClick={() => closeDialogRef.current()} className="nz-pressable rounded-xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] px-4 py-2.5 text-sm font-semibold">{t('goals.cancel')}</button>
+          <button type="submit" className="nz-pressable rounded-xl bg-[var(--nz-accent-primary)] px-5 py-2.5 text-sm font-bold text-[var(--nz-on-accent)]">{t('goals.save')}</button>
         </footer>
       </form>
     </DialogFrame>

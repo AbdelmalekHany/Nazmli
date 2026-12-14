@@ -77,7 +77,7 @@ export function NotesView() {
       </section>
 
       {visible.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        <div key={search} className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {visible.map((note, index) => {
             const linkedTask = tasks.find((task) => task.id === note.linkedTaskId);
             const linkedGoal = goals.find((goal) => goal.id === note.linkedGoalId);
@@ -181,8 +181,8 @@ function NoteDialog({ note, tasks, goals, onClose, onSaved }: { note: Note | nul
           </div>
         </div>
         <footer className="flex justify-end gap-3 border-t border-[var(--nz-border-subtle)] bg-[var(--nz-bg-card-muted)] px-6 py-4 sm:px-7">
-          <button type="button" onClick={() => closeDialogRef.current()} className="rounded-xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] px-4 py-2.5 text-sm font-semibold">{t('notes.cancel')}</button>
-          <button type="submit" className="rounded-xl bg-[var(--nz-accent-primary)] px-5 py-2.5 text-sm font-bold text-[var(--nz-on-accent)]">{t('notes.save')}</button>
+          <button type="button" onClick={() => closeDialogRef.current()} className="nz-pressable rounded-xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] px-4 py-2.5 text-sm font-semibold">{t('notes.cancel')}</button>
+          <button type="submit" className="nz-pressable rounded-xl bg-[var(--nz-accent-primary)] px-5 py-2.5 text-sm font-bold text-[var(--nz-on-accent)]">{t('notes.save')}</button>
         </footer>
       </form>
     </DialogFrame>

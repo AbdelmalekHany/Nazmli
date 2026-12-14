@@ -93,6 +93,7 @@
   --nz-duration-ambient: 12s;
   --nz-duration-idle: 5s;
   --nz-duration-pulse: 2400ms;
+  --nz-duration-page: 9s;
   --nz-duration-stagger: 42ms;
 }
 
@@ -366,6 +367,10 @@ select option {
   border-color: var(--nz-accent-primary);
   box-shadow: 0 0 0 3px var(--nz-accent-ring);
   outline: none;
+}
+.nz-select-trigger:active,
+.nz-picker-trigger:active {
+  transform: scale(0.985);
 }
 .nz-popover-panel {
   overflow: auto;
@@ -710,6 +715,9 @@ main h3 {
   transform: translateY(-2px) scale(1.02);
   box-shadow: var(--nz-glow-accent);
 }
+.nz-primary-button:active {
+  transform: scale(0.97);
+}
 .nz-focus-stage {
   background:
     radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.1), transparent 38%),
@@ -886,7 +894,22 @@ main h3 {
 }
 
 .nz-view-enter {
+  position: relative;
+  isolation: isolate;
   animation: nz-view-enter var(--nz-duration-enter) var(--nz-ease-enter) both;
+}
+.nz-view-enter::before {
+  position: absolute;
+  z-index: -1;
+  inset: -2rem -1rem;
+  content: "";
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 18% 18%, color-mix(in srgb, var(--nz-accent-primary) 19%, transparent), transparent 44%),
+    radial-gradient(ellipse at 84% 72%, color-mix(in srgb, var(--nz-aurora-3) 18%, transparent), transparent 42%);
+  filter: blur(24px);
+  opacity: 0.38;
+  animation: nz-page-drift var(--nz-duration-page) var(--nz-ease-ambient) infinite alternate;
 }
 @keyframes nz-view-enter {
   from {
@@ -1013,6 +1036,16 @@ main h3 {
     opacity: 0;
     transform: translateY(8px);
   }
+  @keyframes nz-page-drift {
+    from {
+      opacity: 0.24;
+      transform: translate3d(-1.2%, 0.8%, 0) scale(0.97);
+    }
+    to {
+      opacity: 0.62;
+      transform: translate3d(1.2%, -0.8%, 0) scale(1.03);
+    }
+  }
   to {
     opacity: 1;
     transform: translateY(0);
@@ -1032,6 +1065,12 @@ main h3 {
 }
 .nz-pressable:active {
   transform: scale(0.96);
+}
+.nz-command-option {
+  animation: nz-card-enter 280ms var(--nz-ease-enter) both;
+}
+.nz-calendar-task {
+  animation: nz-card-enter 280ms var(--nz-ease-enter) backwards;
 }
 .nz-glide-pill {
   transition:

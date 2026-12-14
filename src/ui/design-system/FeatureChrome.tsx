@@ -563,7 +563,7 @@ export function DialogFrame({
             type="button"
             aria-label={closeLabel}
             onClick={requestClose}
-            className="nz-icon-button flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--nz-text-muted)] hover:bg-[var(--nz-bg-elevated)] hover:text-[var(--nz-text-primary)]"
+            className="nz-pressable flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--nz-text-muted)] hover:bg-[var(--nz-bg-elevated)] hover:text-[var(--nz-text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>

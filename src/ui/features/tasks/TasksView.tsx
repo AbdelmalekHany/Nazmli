@@ -167,7 +167,10 @@ export function TasksView() {
       </section>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_19rem]">
-        <section className="space-y-3">
+        <section
+          key={`${status}-${priority}-${categoryId}-${tagId}-${sort}-${search}`}
+          className="space-y-3"
+        >
           {visible.map((task) => {
             const category = categories.find((item) => item.id === task.categoryId);
             return (
@@ -341,7 +344,7 @@ function CollectionPanel({
       </div>
       <form className="mt-3 flex gap-2" onSubmit={(event) => { event.preventDefault(); void onAdd(); }}>
         <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} className="min-w-0 flex-1" />
-        <button type="submit" aria-label={addLabel} title={addLabel} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--nz-accent-primary)] text-[var(--nz-on-accent)] shadow-[var(--nz-shadow-xs)] hover:bg-[var(--nz-accent-hover)]">
+        <button type="submit" aria-label={addLabel} title={addLabel} className="nz-pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--nz-accent-primary)] text-[var(--nz-on-accent)] shadow-[var(--nz-shadow-xs)] hover:bg-[var(--nz-accent-hover)]">
           <Plus className="h-4 w-4" />
         </button>
       </form>
@@ -451,7 +454,7 @@ function TaskDialog({
             <p className="mb-3 text-xs font-bold uppercase tracking-wide text-[var(--nz-text-muted)]">{t('tasks.subtasks')}</p>
             <div className="flex gap-2">
               <input value={subtaskText} onChange={(event) => setSubtaskText(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addSubtask(); } }} placeholder={t('tasks.subtaskPlaceholder')} className="min-w-0 flex-1 bg-[var(--nz-bg-surface)]" />
-              <button type="button" onClick={addSubtask} aria-label={t('tasks.subtasks')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] text-[var(--nz-accent-primary)] hover:bg-[var(--nz-accent-soft)]"><Plus className="h-4 w-4" /></button>
+              <button type="button" onClick={addSubtask} aria-label={t('tasks.subtasks')} className="nz-pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] text-[var(--nz-accent-primary)] hover:bg-[var(--nz-accent-soft)]"><Plus className="h-4 w-4" /></button>
             </div>
             {subtasks.length > 0 && (
               <ul className="mt-3 space-y-2">
@@ -466,8 +469,8 @@ function TaskDialog({
           </section>
         </div>
         <footer className="flex justify-end gap-3 border-t border-[var(--nz-border-subtle)] bg-[var(--nz-bg-card-muted)] px-6 py-4 sm:px-7">
-          <button type="button" onClick={() => closeDialogRef.current()} className="rounded-xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] px-4 py-2.5 text-sm font-semibold hover:bg-[var(--nz-bg-elevated)]">{t('tasks.cancel')}</button>
-          <button type="submit" className="rounded-xl bg-[var(--nz-accent-primary)] px-5 py-2.5 text-sm font-bold text-[var(--nz-on-accent)] shadow-[var(--nz-shadow-xs)] hover:bg-[var(--nz-accent-hover)]">{t('tasks.save')}</button>
+          <button type="button" onClick={() => closeDialogRef.current()} className="nz-pressable rounded-xl border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-surface)] px-4 py-2.5 text-sm font-semibold hover:bg-[var(--nz-bg-elevated)]">{t('tasks.cancel')}</button>
+          <button type="submit" className="nz-pressable rounded-xl bg-[var(--nz-accent-primary)] px-5 py-2.5 text-sm font-bold text-[var(--nz-on-accent)] shadow-[var(--nz-shadow-xs)] hover:bg-[var(--nz-accent-hover)]">{t('tasks.save')}</button>
         </footer>
       </form>
     </DialogFrame>
