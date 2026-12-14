@@ -1,0 +1,1511 @@
+/* =====================================================================
+   Atmosphere v2 — page background, navbar, dock, hero scene, dashboard FX.
+
+   Rules this file follows (same contract as the design brief):
+   - No hardcoded colors: everything resolves to --nz-* tokens / color-mix.
+   - Animate transform + opacity only (plus stroke-dashoffset / box-shadow).
+   - Logical properties for layout. Reduced motion is handled at the bottom
+     and by the global rules in tokens.css.
+   ===================================================================== */
+
+/* ---------- Registered properties so tints and skies cross-fade ---------- */
+@property --hub-from { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --hub-to { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --hub-on { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sky-top { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sky-mid { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sky-low { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sky-horizon { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --city-back { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --city-front { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sky-cloud { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --sky-stars { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --sky-windows { syntax: "<number>"; inherits: true; initial-value: 0; }
+@property --haze-a { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --haze-b { syntax: "<color>"; inherits: true; initial-value: transparent; }
+
+:root {
+  --dir: 1;
+}
+[dir="rtl"] {
+  --dir: -1;
+}
+
+/* ---------- Cursor spotlight (any element with data-glow) ---------- */
+[data-glow] {
+  background-image: radial-gradient(
+    260px circle at var(--mx, -400px) var(--my, -400px),
+    var(--nz-glow-spot),
+    transparent 70%
+  );
+}
+
+/* =====================================================================
+   1. PAGE ATMOSPHERE
+   A time-of-day haze, a slowly drifting eight-point-star lattice (a nod to
+   the Arabic geometric tradition behind the brand), two soft orbs, grain.
+   ===================================================================== */
+.nz-atmos {
+  position: fixed;
+  inset: 0;
+  z-index: -10;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    --haze-a 3s ease,
+    --haze-b 3s ease;
+}
+.nz-atmos[data-paused="true"] * {
+  animation-play-state: paused;
+}
+.nz-atmos__haze {
+  position: absolute;
+  inset: -12% -8% 38%;
+  opacity: var(--nz-haze-opacity);
+  background:
+    radial-gradient(58% 72% at 16% 0%, var(--haze-a), transparent 72%),
+    radial-gradient(52% 66% at 90% 6%, var(--haze-b), transparent 74%);
+}
+.nz-atmos__lattice {
+  position: absolute;
+  inset: 0;
+  opacity: var(--nz-lattice-opacity);
+  -webkit-mask-image: radial-gradient(
+    ellipse 78% 62% at 50% 34%,
+    black 0%,
+    transparent 74%
+  );
+  mask-image: radial-gradient(ellipse 78% 62% at 50% 34%, black 0%, transparent 74%);
+}
+.nz-atmos__lattice i {
+  position: absolute;
+  inset: -48px;
+  background: var(--nz-lattice-color);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48' fill='none' stroke='black' stroke-width='1'%3E%3Cpath d='M10 10h28v28H10z'/%3E%3Cpath d='M24 4.2l19.8 19.8L24 43.8 4.2 24z'/%3E%3Cpath d='M0 24h4.2M43.8 24H48M24 0v4.2M24 43.8V48'/%3E%3Ccircle cx='24' cy='24' r='1.6' fill='black'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48' fill='none' stroke='black' stroke-width='1'%3E%3Cpath d='M10 10h28v28H10z'/%3E%3Cpath d='M24 4.2l19.8 19.8L24 43.8 4.2 24z'/%3E%3Cpath d='M0 24h4.2M43.8 24H48M24 0v4.2M24 43.8V48'/%3E%3Ccircle cx='24' cy='24' r='1.6' fill='black'/%3E%3C/svg%3E");
+  -webkit-mask-size: 48px 48px;
+  mask-size: 48px 48px;
+  animation: nz-lattice-drift 150s linear infinite;
+}
+.nz-atmos__orb {
+  position: absolute;
+  width: 440px;
+  height: 440px;
+  border-radius: 50%;
+  filter: blur(84px);
+  opacity: calc(var(--nz-aurora-opacity) * 0.85);
+  will-change: transform;
+}
+.nz-atmos__orb--a {
+  background: var(--nz-aurora-1);
+  inset-block-start: -160px;
+  inset-inline-start: -110px;
+  animation: nz-orb-a 34s var(--nz-ease-ambient) infinite alternate;
+}
+.nz-atmos__orb--b {
+  background: var(--nz-aurora-3);
+  inset-block-end: -190px;
+  inset-inline-end: 6%;
+  animation: nz-orb-b 41s var(--nz-ease-ambient) infinite alternate;
+}
+.nz-atmos__grain {
+  position: absolute;
+  inset: 0;
+  opacity: var(--nz-grain-opacity);
+  mix-blend-mode: var(--nz-grain-blend);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@keyframes nz-lattice-drift {
+  to {
+    transform: translate3d(48px, 48px, 0);
+  }
+}
+@keyframes nz-orb-a {
+  to {
+    transform: translate3d(90px, 60px, 0) scale(1.12);
+  }
+}
+@keyframes nz-orb-b {
+  to {
+    transform: translate3d(-80px, -50px, 0) scale(1.1);
+  }
+}
+
+/* =====================================================================
+   2. HUB TINT — the header edge, horizon and dock take on the color of the
+   hub you are in. Registered properties make the change a color sweep.
+   ===================================================================== */
+.nz-hubtint {
+  --hub-from: var(--nz-hub-dashboard-from);
+  --hub-to: var(--nz-hub-dashboard-to);
+  --hub-on: var(--nz-hub-dashboard-on);
+  transition:
+    --hub-from 560ms var(--nz-ease-out),
+    --hub-to 560ms var(--nz-ease-out),
+    --hub-on 560ms var(--nz-ease-out);
+}
+.nz-hubtint[data-hub="schedule"] {
+  --hub-from: var(--nz-hub-schedule-from);
+  --hub-to: var(--nz-hub-schedule-to);
+  --hub-on: var(--nz-hub-schedule-on);
+}
+.nz-hubtint[data-hub="work"] {
+  --hub-from: var(--nz-hub-work-from);
+  --hub-to: var(--nz-hub-work-to);
+  --hub-on: var(--nz-hub-work-on);
+}
+.nz-hubtint[data-hub="focusHabits"] {
+  --hub-from: var(--nz-hub-focusHabits-from);
+  --hub-to: var(--nz-hub-focusHabits-to);
+  --hub-on: var(--nz-hub-focusHabits-on);
+}
+.nz-hubtint[data-hub="progress"] {
+  --hub-from: var(--nz-hub-progress-from);
+  --hub-to: var(--nz-hub-progress-to);
+  --hub-on: var(--nz-hub-progress-on);
+}
+
+/* =====================================================================
+   3. NAVBAR — a floating glass capsule that detaches on scroll
+   ===================================================================== */
+.nz-topbar {
+  pointer-events: none;
+}
+.nz-topbar-bar {
+  pointer-events: auto;
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: var(--nz-radius-card);
+  background: color-mix(in srgb, var(--nz-bg-header) 46%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  backdrop-filter: blur(12px) saturate(1.3);
+  transition:
+    background-color 420ms ease,
+    border-color 420ms ease,
+    box-shadow 420ms ease,
+    transform 560ms var(--nz-ease-enter);
+}
+.nz-topbar[data-scrolled="true"] .nz-topbar-bar {
+  border-color: var(--nz-border-subtle);
+  background: var(--nz-bg-header);
+  box-shadow: var(--nz-bar-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  transform: translate3d(0, -2px, 0);
+}
+/* Gradient edge in the current hub's color */
+.nz-topbar-bar::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 500ms ease;
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--hub-from) 75%, transparent),
+    transparent 30%,
+    transparent 68%,
+    color-mix(in srgb, var(--hub-to) 60%, transparent)
+  );
+  -webkit-mask:
+    linear-gradient(black 0 0) content-box,
+    linear-gradient(black 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(black 0 0) content-box exclude,
+    linear-gradient(black 0 0);
+}
+.nz-topbar[data-scrolled="true"] .nz-topbar-bar::before {
+  opacity: 1;
+}
+
+/* Brand mark: gloss glint every so often, playful tilt on hover */
+.nz-brand-mark {
+  position: relative;
+  display: block;
+  flex: none;
+  overflow: hidden;
+  border-radius: 12px;
+  transition: transform 420ms var(--nz-ease-enter);
+}
+.nz-brand-mark::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 55%;
+  background: linear-gradient(105deg, transparent, var(--nz-shimmer), transparent);
+  transform: translate3d(-160%, 0, 0) skewX(-20deg);
+  animation: nz-glint 9s ease-in-out 2.4s infinite;
+  pointer-events: none;
+}
+.nz-brand:hover .nz-brand-mark {
+  transform: rotate(-7deg) scale(1.07);
+}
+.nz-brand:active .nz-brand-mark {
+  transform: rotate(0) scale(0.95);
+}
+@keyframes nz-glint {
+  0% {
+    transform: translate3d(-160%, 0, 0) skewX(-20deg);
+  }
+  14%,
+  100% {
+    transform: translate3d(320%, 0, 0) skewX(-20deg);
+  }
+}
+
+/* Title swaps with a soft rise whenever the section changes */
+.nz-title-in {
+  animation: nz-title-in 520ms var(--nz-ease-enter) both;
+}
+@keyframes nz-title-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 9px, 0);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+.nz-hub-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--hub-from), var(--hub-to));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--hub-from) 22%, transparent);
+}
+
+/* Day horizon: a hairline along the bar that fills as the day passes */
+.nz-horizon {
+  position: absolute;
+  inset-inline: 26px;
+  bottom: 0;
+  height: 2px;
+  pointer-events: none;
+}
+.nz-horizon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: var(--nz-border-subtle);
+}
+.nz-horizon__fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  transform-origin: left center;
+  transform: scaleX(var(--p, 0));
+  transition: transform 1600ms var(--nz-ease-out);
+  background: linear-gradient(90deg, var(--hub-from), var(--hub-to) 62%, var(--nz-sun));
+}
+[dir="rtl"] .nz-horizon__fill {
+  transform-origin: right center;
+  background: linear-gradient(270deg, var(--hub-from), var(--hub-to) 62%, var(--nz-sun));
+}
+.nz-horizon__sun {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: calc(var(--p, 0) * 100%);
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  margin-inline-start: -4.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--nz-hero-sun-core), var(--nz-sun));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--nz-sun) 26%, transparent),
+    0 0 12px var(--nz-sun);
+  transition: inset-inline-start 1600ms var(--nz-ease-out);
+}
+
+/* Search pill + utility micro-interactions */
+.nz-search-pill {
+  position: relative;
+}
+.nz-search-pill kbd {
+  transition: transform 260ms var(--nz-ease-enter);
+}
+.nz-search-pill:hover kbd {
+  transform: translate3d(0, -1px, 0) scale(1.06);
+}
+.nz-add-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(135deg, var(--nz-accent-primary), var(--nz-accent-secondary));
+}
+.nz-add-btn::after,
+.nz-shimmer::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, var(--nz-shimmer), transparent);
+  transform: translate3d(-140%, 0, 0) skewX(-18deg);
+  animation: nz-shimmer 4.5s ease-in-out 1.6s infinite;
+}
+.nz-add-btn svg {
+  transition: transform 360ms var(--nz-ease-enter);
+}
+.nz-add-btn:hover svg {
+  transform: rotate(90deg);
+}
+.nz-shimmer {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+@keyframes nz-shimmer {
+  0% {
+    transform: translate3d(-140%, 0, 0) skewX(-18deg);
+  }
+  28%,
+  100% {
+    transform: translate3d(340%, 0, 0) skewX(-18deg);
+  }
+}
+.nz-bell:hover svg {
+  animation: nz-swing 700ms var(--nz-ease-out);
+  transform-origin: 50% 12%;
+}
+.nz-gear svg {
+  transition: transform 520ms var(--nz-ease-enter);
+}
+.nz-gear:hover svg {
+  transform: rotate(75deg);
+}
+.nz-globe {
+  transition: transform 560ms var(--nz-ease-enter);
+}
+.nz-theme-swap {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.nz-theme-swap > svg {
+  grid-area: 1 / 1;
+  transition:
+    transform 520ms var(--nz-ease-enter),
+    opacity 280ms ease;
+}
+.nz-theme-swap[data-mode="light"] .nz-theme-sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.35);
+}
+.nz-theme-swap[data-mode="dark"] .nz-theme-moon {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.35);
+}
+@keyframes nz-swing {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25% {
+    transform: rotate(16deg);
+  }
+  55% {
+    transform: rotate(-12deg);
+  }
+  80% {
+    transform: rotate(5deg);
+  }
+}
+
+/* =====================================================================
+   4. FLOATING DOCK
+   ===================================================================== */
+.nz-dock-wrap {
+  position: relative;
+  max-width: 100%;
+}
+.nz-dock-glow {
+  position: absolute;
+  inset-inline: 12%;
+  bottom: -12px;
+  height: 34px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, var(--hub-from), transparent 70%);
+  filter: blur(16px);
+  opacity: 0.5;
+  animation: nz-dock-breathe 6s var(--nz-ease-ambient) infinite alternate;
+}
+.nz-dock {
+  position: relative;
+  padding: 6px;
+  border: 1px solid var(--nz-border-strong);
+  border-radius: var(--nz-radius-pill);
+  background: var(--nz-bg-dock);
+  box-shadow: var(--nz-dock-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+}
+.nz-dock::before {
+  content: "";
+  position: absolute;
+  inset-inline: 16%;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--nz-glass-hi), transparent);
+}
+.nz-dock-pill {
+  background: linear-gradient(135deg, var(--hub-from), var(--hub-to));
+  box-shadow: 0 12px 26px -10px var(--hub-from);
+}
+.nz-dock-divider {
+  width: 1px;
+  height: 24px;
+  margin-inline: 4px;
+  flex: none;
+  background: var(--nz-border-subtle);
+}
+.nz-dock-slot {
+  position: relative;
+  display: flex;
+}
+.nz-dock-item {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  min-width: 48px;
+  padding-inline: 12px;
+  border-radius: var(--nz-radius-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--nz-text-secondary);
+  transition:
+    color 240ms ease,
+    background-color 240ms ease;
+}
+.nz-dock-item:hover:not([aria-current="page"]) {
+  color: var(--nz-text-primary);
+  background: color-mix(in srgb, var(--nz-bg-elevated) 82%, transparent);
+}
+.nz-dock-item[aria-current="page"] {
+  color: var(--hub-on);
+}
+.nz-dock-item__inner {
+  display: flex;
+  align-items: center;
+  transform: translate3d(0, calc(var(--prox, 0) * -5px), 0)
+    scale(calc(1 + var(--prox, 0) * 0.13));
+  transition: transform 220ms var(--nz-ease-out);
+}
+.nz-dock-item:active .nz-dock-item__inner {
+  transform: scale(0.92);
+}
+.nz-dock-item[aria-current="page"] svg {
+  animation: nz-dock-bob 560ms var(--nz-ease-enter);
+}
+.nz-dock-label {
+  max-width: 0;
+  padding-inline-start: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    max-width 400ms cubic-bezier(0.3, 0.9, 0.3, 1),
+    padding-inline-start 400ms cubic-bezier(0.3, 0.9, 0.3, 1),
+    opacity 260ms ease;
+}
+.nz-dock-item[aria-current="page"] .nz-dock-label {
+  max-width: 8rem;
+  padding-inline-start: 0.5rem;
+  opacity: 1;
+}
+.nz-dock-fallback {
+  background: linear-gradient(135deg, var(--hub-from), var(--hub-to));
+}
+.nz-dock-tip {
+  position: absolute;
+  bottom: calc(100% + 14px);
+  inset-inline: 0;
+  margin-inline: auto;
+  width: max-content;
+  max-width: 11rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 10px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, 6px, 0) scale(0.94);
+  transition:
+    opacity 180ms ease,
+    transform 300ms var(--nz-ease-enter);
+  color: var(--nz-bg-surface);
+  background: var(--nz-text-primary);
+  box-shadow: var(--nz-shadow-pop);
+}
+.nz-dock-tip::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  margin-inline: auto;
+  bottom: -3px;
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  border-radius: 2px;
+  transform: rotate(45deg);
+}
+.nz-dock-slot:hover .nz-dock-tip,
+.nz-dock-slot:has(:focus-visible) .nz-dock-tip {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+@media (hover: none) {
+  .nz-dock-tip {
+    display: none;
+  }
+}
+
+/* Quick-focus orb: a small sun with slow rays and a ripple */
+.nz-orb {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: var(--nz-on-sun);
+  box-shadow: var(--nz-glow-sun);
+  transition: transform 280ms var(--nz-ease-enter);
+}
+.nz-orb:hover {
+  transform: scale(1.09);
+}
+.nz-orb:active {
+  transform: scale(0.93);
+}
+.nz-orb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--nz-sun);
+  opacity: 0;
+  animation: nz-orb-ripple 2.6s var(--nz-ease-ambient) infinite;
+}
+.nz-orb__rays {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  opacity: 0.8;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 0deg,
+    var(--nz-sun) 0 4deg,
+    transparent 4deg 22.5deg
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 66%, black 68%, black 78%, transparent 80%);
+  mask-image: radial-gradient(circle, transparent 66%, black 68%, black 78%, transparent 80%);
+  animation: nz-spin 22s linear infinite;
+}
+.nz-orb svg {
+  position: relative;
+  transition: transform 300ms var(--nz-ease-enter);
+}
+.nz-orb:hover svg {
+  transform: translate3d(calc(var(--dir) * 2px), 0, 0) scale(1.12);
+}
+
+@keyframes nz-dock-bob {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  40% {
+    transform: translate3d(0, -6px, 0) scale(1.18);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes nz-dock-breathe {
+  from {
+    opacity: 0.34;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 0.6;
+    transform: scale(1.04);
+  }
+}
+@keyframes nz-orb-ripple {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.75);
+  }
+}
+@keyframes nz-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 480px) {
+  .nz-dock {
+    padding: 5px;
+  }
+  .nz-dock-item {
+    height: 44px;
+    min-width: 38px;
+    padding-inline: 9px;
+  }
+  .nz-dock-item[aria-current="page"] .nz-dock-label {
+    max-width: 4.75rem;
+    text-overflow: ellipsis;
+  }
+  .nz-orb {
+    width: 42px;
+    height: 42px;
+  }
+  .nz-dock-divider {
+    display: none;
+  }
+}
+
+/* =====================================================================
+   5. DASHBOARD HERO — a sky that follows the real local time
+   ===================================================================== */
+.nz-sky {
+  isolation: isolate;
+  transition:
+    --sky-top 2.4s ease,
+    --sky-mid 2.4s ease,
+    --sky-low 2.4s ease,
+    --sky-horizon 2.4s ease,
+    --city-back 2.4s ease,
+    --city-front 2.4s ease,
+    --sky-cloud 2.4s ease,
+    --sky-stars 2.4s ease,
+    --sky-windows 2.4s ease;
+}
+/* Light from the sky spills onto the page behind the hero */
+.nz-hero-spill {
+  position: absolute;
+  inset: 22% 5% -7%;
+  z-index: -1;
+  border-radius: var(--nz-radius-card);
+  pointer-events: none;
+  opacity: var(--nz-hero-spill-opacity);
+  filter: blur(46px);
+  background: linear-gradient(180deg, var(--sky-mid), var(--sky-horizon));
+}
+.nz-sky-bg {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    var(--sky-top),
+    var(--sky-mid) 50%,
+    var(--sky-low) 80%,
+    var(--sky-horizon)
+  );
+}
+.nz-stars {
+  position: absolute;
+  inset: 0;
+  opacity: var(--sky-stars);
+  transform: translate3d(calc(var(--px, 0) * 6px), calc(var(--py, 0) * 4px), 0);
+  transition: transform 700ms var(--nz-ease-out);
+  pointer-events: none;
+}
+.nz-star {
+  position: absolute;
+  top: var(--y);
+  inset-inline-start: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: var(--nz-hero-star);
+  animation: nz-twinkle 3.6s ease-in-out var(--d) infinite;
+}
+.nz-meteor {
+  position: absolute;
+  top: 10%;
+  inset-inline-start: 66%;
+  width: 92px;
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--nz-hero-star));
+  opacity: 0;
+  animation: nz-meteor 10s ease-in 3s infinite;
+}
+.nz-cloud {
+  position: absolute;
+  inset-inline-start: 0;
+  width: 38%;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--sky-cloud);
+  box-shadow:
+    46px -14px 0 -4px var(--sky-cloud),
+    -38px 8px 0 -8px var(--sky-cloud);
+  filter: blur(16px);
+  will-change: transform;
+  pointer-events: none;
+  animation: nz-cloud-drift 62s linear infinite;
+}
+.nz-cloud--a {
+  top: 16%;
+}
+.nz-cloud--b {
+  top: 40%;
+  width: 30%;
+  height: 40px;
+  animation-duration: 88s;
+  animation-delay: -34s;
+}
+.nz-arc {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.nz-arc-track {
+  fill: none;
+  stroke: var(--nz-hero-arc);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 6;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.nz-arc-done {
+  fill: none;
+  stroke: var(--nz-hero-arc-done);
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.nz-celestial {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  width: 34px;
+  height: 34px;
+  margin-top: -17px;
+  margin-inline-start: -17px;
+  will-change: transform;
+  pointer-events: none;
+}
+.nz-sun,
+.nz-moon {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.nz-sun {
+  background: radial-gradient(
+    circle at 35% 30%,
+    var(--nz-hero-sun-core),
+    var(--nz-sun) 55%,
+    var(--nz-coral)
+  );
+}
+.nz-sun::before,
+.nz-sun::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  z-index: -1;
+  background: radial-gradient(circle, var(--nz-hero-sun-glow), transparent 68%);
+  animation: nz-sun-pulse 4s ease-in-out infinite;
+}
+.nz-sun::after {
+  inset: -30px;
+  opacity: 0.6;
+  animation-delay: -2s;
+}
+.nz-moon {
+  transform: rotate(-18deg);
+  box-shadow: inset -10px -3px 0 0 var(--nz-hero-moon);
+  filter: drop-shadow(0 0 10px var(--nz-hero-moon-glow));
+}
+[dir="rtl"] .nz-moon {
+  transform: rotate(18deg) scaleX(-1);
+}
+.nz-skyline {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+.nz-skyline svg {
+  display: block;
+  flex: none;
+  width: max(106%, 780px);
+  height: auto;
+  transition: transform 700ms var(--nz-ease-out);
+}
+.nz-skyline--back svg {
+  transform: translate3d(calc(var(--px, 0) * -8px), 0, 0);
+}
+.nz-skyline--front svg {
+  transform: translate3d(calc(var(--px, 0) * -18px), 0, 0);
+}
+.nz-city-back {
+  fill: var(--city-back);
+}
+.nz-city-front {
+  fill: var(--city-front);
+}
+.nz-win {
+  fill: var(--nz-hero-window);
+  opacity: calc(var(--sky-windows) * 0.85);
+  animation: nz-window 6s ease-in-out var(--d, 0s) infinite;
+}
+.nz-hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--nz-hero-chip-border);
+  border-radius: var(--nz-radius-pill);
+  background: var(--nz-hero-chip-bg);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--nz-on-hero);
+}
+.nz-clock {
+  /* Digits always read hour:minute left to right, even in Arabic. */
+  direction: ltr;
+  unicode-bidi: isolate;
+  justify-content: flex-start;
+  display: flex;
+  align-items: baseline;
+  font-family: var(--nz-font-display);
+  font-size: clamp(3rem, 7vw, 4.75rem);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--nz-on-hero);
+  text-shadow: 0 2px 26px var(--nz-hero-text-shadow);
+}
+[dir="rtl"] .nz-clock {
+  letter-spacing: 0;
+  justify-content: flex-end;
+}
+.nz-colon {
+  margin-inline: 0.02em;
+  animation: nz-colon 2s steps(1, end) infinite;
+}
+.nz-clock-period {
+  margin-inline-start: 0.35em;
+  font-size: 0.3em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  opacity: 0.85;
+}
+.nz-tick {
+  display: inline-block;
+  animation: nz-tick-in 520ms var(--nz-ease-enter) both;
+}
+
+@keyframes nz-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
+}
+@keyframes nz-meteor {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(28deg);
+  }
+  1.5% {
+    opacity: 1;
+  }
+  8% {
+    opacity: 0;
+    transform: translate3d(-280px, 150px, 0) rotate(28deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-280px, 150px, 0) rotate(28deg);
+  }
+}
+@keyframes nz-cloud-drift {
+  from {
+    transform: translate3d(-70%, 0, 0);
+  }
+  to {
+    transform: translate3d(330%, 0, 0);
+  }
+}
+@keyframes nz-sun-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+@keyframes nz-window {
+  0%,
+  100% {
+    opacity: calc(var(--sky-windows) * 0.85);
+  }
+  50% {
+    opacity: calc(var(--sky-windows) * 0.45);
+  }
+}
+@keyframes nz-colon {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.25;
+  }
+}
+@keyframes nz-tick-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 38%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* =====================================================================
+   6. DASHBOARD WIDGETS
+   ===================================================================== */
+.nz-word {
+  display: inline-block;
+  animation: nz-word-in 820ms var(--nz-ease-enter) both;
+  animation-delay: calc(var(--i, 0) * 85ms + 120ms);
+}
+@keyframes nz-word-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0.38em, 0);
+    filter: blur(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    filter: blur(0);
+  }
+}
+.nz-add-task {
+  background: linear-gradient(135deg, var(--nz-accent-primary), var(--nz-accent-secondary));
+}
+.nz-add-task svg {
+  transition: transform 360ms var(--nz-ease-enter);
+}
+.nz-add-task:hover svg {
+  transform: rotate(90deg);
+}
+
+/* Stat tiles */
+.nz-stat {
+  position: relative;
+  overflow: hidden;
+}
+.nz-stat::before {
+  content: "";
+  position: absolute;
+  inset-inline-end: -26px;
+  bottom: -34px;
+  width: 116px;
+  height: 116px;
+  border-radius: 50%;
+  background: var(--tone);
+  filter: blur(34px);
+  opacity: 0.2;
+  pointer-events: none;
+  transition:
+    opacity 420ms ease,
+    transform 640ms var(--nz-ease-out);
+}
+.nz-stat:hover::before {
+  opacity: 0.36;
+  transform: scale(1.3);
+}
+.nz-stat-icon {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  transition: transform 420ms var(--nz-ease-enter);
+}
+.nz-stat:hover .nz-stat-icon {
+  transform: rotate(-8deg) scale(1.12);
+}
+.nz-spark {
+  flex: none;
+  width: 64px;
+  height: 26px;
+  overflow: visible;
+}
+.nz-spark-line {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: nz-draw 1100ms var(--nz-ease-out) 450ms forwards;
+}
+.nz-spark-dot {
+  fill: var(--tone);
+  opacity: 0;
+  animation: nz-fade-in 400ms ease 1350ms forwards;
+}
+@keyframes nz-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes nz-fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+/* "Your day" timeline */
+.nz-tl {
+  display: grid;
+  gap: 0.5rem;
+}
+.nz-tl-item {
+  position: relative;
+  padding-inline-start: 1.75rem;
+  animation: nz-row-in 560ms var(--nz-ease-enter) both;
+  animation-delay: calc(var(--i, 0) * 75ms + 280ms);
+}
+.nz-tl-item::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 7px;
+  top: 0;
+  bottom: -0.5rem;
+  width: 2px;
+  background: var(--nz-border-subtle);
+}
+.nz-tl-item:first-child::before {
+  top: 50%;
+}
+.nz-tl-item:last-child::before {
+  bottom: 50%;
+}
+.nz-tl-item:only-child::before {
+  display: none;
+}
+.nz-tl-node {
+  position: absolute;
+  inset-inline-start: 2px;
+  top: 50%;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border: 2px solid var(--tone);
+  border-radius: 50%;
+  background: var(--nz-bg-surface);
+}
+.nz-tl-item.is-next .nz-tl-node {
+  background: var(--tone);
+}
+.nz-tl-item.is-next .nz-tl-node::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 2px solid var(--tone);
+  border-radius: 50%;
+  opacity: 0;
+  animation: nz-node-pulse 2s ease-out infinite;
+}
+.nz-tl-card {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid var(--nz-border-subtle);
+  border-inline-start: 4px solid var(--tone);
+  border-radius: var(--nz-radius-inner);
+  background: color-mix(in srgb, var(--tone) 7%, var(--nz-bg-surface));
+  text-align: start;
+  transition:
+    transform 320ms var(--nz-ease-enter),
+    box-shadow 320ms ease,
+    border-color 240ms ease;
+}
+.nz-tl-card:hover {
+  transform: translate3d(calc(var(--dir) * 4px), 0, 0);
+  box-shadow: var(--nz-shadow-sm);
+}
+.nz-tl-item.is-next .nz-tl-card {
+  box-shadow: var(--nz-shadow-sm);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--tone) 17%, var(--nz-bg-surface)),
+    color-mix(in srgb, var(--nz-accent-secondary) 8%, var(--nz-bg-surface))
+  );
+}
+.nz-tl-time {
+  display: flex;
+  min-width: 2.5rem;
+  height: 2rem;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 0.4rem;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+}
+@keyframes nz-row-in {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--dir) * -12px), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+@keyframes nz-node-pulse {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+/* Habits */
+.nz-habit-line {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0.25rem;
+  border-radius: var(--nz-radius-control);
+  text-align: start;
+  animation: nz-row-in 560ms var(--nz-ease-enter) both;
+  animation-delay: calc(var(--i, 0) * 75ms + 280ms);
+  transition: background-color 240ms ease;
+}
+.nz-habit-line:hover {
+  background: color-mix(in srgb, var(--tone) 7%, transparent);
+}
+.nz-habit-tile {
+  display: flex;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 15%, transparent);
+  transition: transform 380ms var(--nz-ease-enter);
+}
+.nz-habit-line:hover .nz-habit-tile {
+  transform: rotate(-8deg) scale(1.08);
+}
+.nz-week {
+  display: flex;
+  gap: 3px;
+  margin-top: 5px;
+}
+.nz-week i {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+  background: var(--nz-border-strong);
+}
+.nz-week i.is-done {
+  background: var(--tone);
+  animation: nz-dot-in 420ms var(--nz-ease-enter) both;
+  animation-delay: calc(var(--k, 0) * 70ms + 520ms);
+}
+.nz-week i.is-today {
+  outline: 1.5px solid var(--nz-accent-ring);
+  outline-offset: 1.5px;
+}
+.nz-check {
+  position: relative;
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--nz-border-strong);
+  border-radius: 50%;
+  color: var(--nz-on-accent);
+  transition:
+    background-color 260ms ease,
+    border-color 260ms ease;
+}
+.nz-habit-line:hover .nz-check:not(.is-done) {
+  border-color: var(--nz-mint);
+}
+.nz-check.is-done {
+  border-color: var(--nz-mint);
+  background: var(--nz-mint);
+  animation: nz-pop 380ms var(--nz-ease-enter);
+}
+.nz-check svg {
+  transform: scale(0);
+  transition: transform 320ms var(--nz-ease-enter) 60ms;
+}
+.nz-check.is-done svg {
+  transform: scale(1);
+}
+.nz-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.nz-burst i {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: var(--c);
+  opacity: 0;
+  animation: nz-burst 720ms var(--nz-ease-out) forwards;
+}
+@keyframes nz-dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes nz-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes nz-burst {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translate3d(0, -26px, 0) scale(0.2);
+  }
+}
+
+/* Focus ring */
+.nz-focus-orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 160px;
+  height: 160px;
+}
+.nz-focus-orb::before {
+  content: "";
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, var(--nz-hero-sun-glow), transparent 68%);
+  opacity: 0.5;
+  animation: nz-focus-breathe var(--nz-duration-ambient) var(--nz-ease-ambient) infinite;
+}
+.nz-focus-orb svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.nz-ring-track {
+  fill: none;
+  stroke: var(--nz-accent-soft);
+  stroke-width: 10;
+}
+.nz-ring-fill {
+  fill: none;
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-dasharray: var(--circ);
+  stroke-dashoffset: var(--circ);
+  animation: nz-ring-fill 1400ms var(--nz-ease-out) 420ms forwards;
+}
+.nz-ring-orbit {
+  transform-origin: 80px 80px;
+  animation: nz-spin 7s linear 1800ms infinite;
+}
+@keyframes nz-ring-fill {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Upcoming + quick actions */
+.nz-date-tile {
+  transition: transform 380ms var(--nz-ease-enter);
+}
+.nz-upcoming:hover .nz-date-tile {
+  transform: scale(1.1) rotate(-4deg);
+}
+.nz-upcoming {
+  animation: nz-row-in 560ms var(--nz-ease-enter) both;
+  animation-delay: calc(var(--i, 0) * 75ms + 320ms);
+  transition:
+    transform 320ms var(--nz-ease-enter),
+    border-color 240ms ease,
+    background-color 240ms ease;
+}
+.nz-upcoming:hover {
+  transform: translate3d(0, -2px, 0);
+  border-color: var(--nz-accent-ring);
+  background-color: color-mix(in srgb, var(--nz-accent-primary) 5%, transparent);
+}
+.nz-qa {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 320ms var(--nz-ease-enter),
+    border-color 240ms ease;
+}
+.nz-qa:hover {
+  border-color: var(--nz-accent-ring);
+}
+.nz-qa-icon {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  color: var(--nz-accent-primary);
+  background: var(--nz-accent-soft);
+  transition:
+    transform 400ms var(--nz-ease-enter),
+    background-color 260ms ease,
+    color 260ms ease;
+}
+.nz-qa:hover .nz-qa-icon {
+  transform: translate3d(0, -3px, 0) rotate(-7deg) scale(1.1);
+  color: var(--nz-on-accent);
+  background: var(--nz-accent-primary);
+}
+.nz-link-arrow svg {
+  transition: transform 300ms var(--nz-ease-enter);
+}
+.nz-link-arrow:hover svg {
+  transform: translate3d(calc(var(--dir) * 3px), 0, 0);
+}
+
+/* =====================================================================
+   7. REDUCED MOTION — ambient/decorative loops become still frames.
+   (The global rules in tokens.css already shorten every transition.)
+   ===================================================================== */
+[data-reduced-motion="true"] .nz-cloud {
+  animation: none;
+  transform: translate3d(70%, 0, 0);
+}
+[data-reduced-motion="true"] .nz-meteor,
+[data-reduced-motion="true"] .nz-add-btn::after,
+[data-reduced-motion="true"] .nz-shimmer::after,
+[data-reduced-motion="true"] .nz-brand-mark::after,
+[data-reduced-motion="true"] .nz-orb::before {
+  animation: none;
+  opacity: 0;
+}
+[data-reduced-motion="true"] .nz-orb__rays,
+[data-reduced-motion="true"] .nz-ring-orbit,
+[data-reduced-motion="true"] .nz-atmos__lattice i,
+[data-reduced-motion="true"] .nz-atmos__orb,
+[data-reduced-motion="true"] .nz-dock-glow,
+[data-reduced-motion="true"] .nz-colon {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nz-cloud {
+    animation: none;
+    transform: translate3d(70%, 0, 0);
+  }
+  .nz-meteor,
+  .nz-add-btn::after,
+  .nz-shimmer::after,
+  .nz-brand-mark::after,
+  .nz-orb::before {
+    animation: none;
+    opacity: 0;
+  }
+  .nz-orb__rays,
+  .nz-ring-orbit,
+  .nz-atmos__lattice i,
+  .nz-atmos__orb,
+  .nz-dock-glow,
+  .nz-colon {
+    animation: none;
+  }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   Bell,
@@ -34,6 +34,12 @@ import {
 } from '@/ui/components/HeaderPopovers';
 import { AmbientBackground } from '@/ui/components/AmbientBackground';
 import { NazmliBrand } from '@/ui/components/NazmliBrand';
+import { DayHorizon } from '@/ui/components/DayHorizon';
+import {
+  useDockProximity,
+  usePointerGlow,
+  useScrolled,
+} from '@/ui/design-system/motion';
 
 const HUB_ICONS: Record<NavHubId, LucideIcon> = {
   dashboard: LayoutDashboard,
@@ -88,6 +94,12 @@ export function AppShell({
     activeSection,
   ]);
 
+  const scrolled = useScrolled(8);
+  const headerRef = usePointerGlow<HTMLElement>();
+  const dockRowRef = useRef<HTMLDivElement | null>(null);
+  useDockProximity(dockRowRef);
+  const [langTurns, setLangTurns] = useState(0);
+
   useEffect(() => {
     const handleGlobalKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
@@ -123,6 +135,7 @@ export function AppShell({
   };
 
   const toggleLanguage = () => {
+    setLangTurns((turns) => turns + 1);
     void setLanguage(settings.language === 'en' ? 'ar' : 'en');
   };
 
@@ -145,15 +158,21 @@ export function AppShell({
         {t('app.skipToContent')}
       </a>
 
-      {/* Single Clean Horizontal Top Header Bar */}
-      <header className="nz-topbar sticky top-0 z-30 border-b border-[var(--nz-border-subtle)] bg-[var(--nz-bg-header)] backdrop-blur-xl">
-        <div className="mx-auto grid w-full max-w-[1640px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(14rem,20rem)_minmax(0,1fr)] lg:px-8">
+      {/* Floating glass capsule header. Detaches on scroll; its edge and the
+          day-horizon line take the color of the hub you are in. */}
+      <header
+        ref={headerRef}
+        data-hub={activeHub ?? 'none'}
+        data-scrolled={scrolled ? 'true' : 'false'}
+        className="nz-topbar nz-hubtint sticky top-0 z-30 px-2 pt-2 sm:px-4 sm:pt-3"
+      >
+        <div className="nz-topbar-bar mx-auto grid w-full max-w-[1640px] grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 sm:px-5 md:grid-cols-[minmax(0,1fr)_minmax(14rem,20rem)_minmax(0,1fr)]">
           {/* Start Zone: Brand Mark & Active Hub/Sub-View Context */}
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => handleSelectSection('dashboard')}
-              className="nz-pressable flex shrink-0 items-center gap-2.5 rounded-[var(--nz-radius-control)] pe-1 text-start"
+              className="flex shrink-0 items-center gap-2.5 rounded-[var(--nz-radius-control)] pe-1 text-start"
             >
               <NazmliBrand />
             </button>
@@ -166,11 +185,15 @@ export function AppShell({
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 {activeHub && (
-                  <span className="hidden rounded-[var(--nz-radius-pill)] bg-[var(--nz-bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--nz-text-muted)] xl:inline-flex">
+                  <span className="hidden items-center gap-1.5 rounded-[var(--nz-radius-pill)] bg-[var(--nz-bg-elevated)] py-0.5 ps-2 pe-2.5 text-[11px] font-medium text-[var(--nz-text-muted)] xl:inline-flex">
+                    <i aria-hidden="true" className="nz-hub-dot" />
                     {t(`hubs.${activeHub}`)}
                   </span>
                 )}
-                <h1 className="truncate text-sm font-semibold text-[var(--nz-text-primary)] sm:text-base">
+                <h1
+                  key={activeSection}
+                  className="nz-title-in truncate text-sm font-semibold text-[var(--nz-text-primary)] sm:text-base"
+                >
                   {activeTitle}
                 </h1>
               </div>
@@ -183,7 +206,8 @@ export function AppShell({
               type="button"
               onClick={() => setQuickJumpOpen(true)}
               aria-label={t('header.quickJumpAria')}
-              className="nz-pressable flex w-full max-w-xs items-center justify-between gap-3 rounded-[var(--nz-radius-pill)] border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-card-muted)] px-3.5 py-1.5 text-xs text-[var(--nz-text-muted)] shadow-[var(--nz-shadow-xs)] hover:border-[var(--nz-border-strong)] hover:bg-[var(--nz-bg-surface)] hover:text-[var(--nz-text-primary)]"
+              data-glow
+              className="nz-pressable nz-search-pill flex w-full max-w-xs items-center justify-between gap-3 rounded-[var(--nz-radius-pill)] border border-[var(--nz-border-subtle)] bg-[var(--nz-bg-card-muted)] px-3.5 py-1.5 text-xs text-[var(--nz-text-muted)] shadow-[var(--nz-shadow-xs)] hover:border-[var(--nz-border-strong)] hover:bg-[var(--nz-bg-surface)] hover:text-[var(--nz-text-primary)]"
             >
               <span className="flex min-w-0 items-center gap-2">
                 <AppIcon icon={Search} className="h-3.5 w-3.5 shrink-0" />
@@ -215,7 +239,7 @@ export function AppShell({
                 onClick={() => setQuickAddOpen(true)}
                 aria-label={t('header.quickAddAria')}
                 title={t('header.quickAddAria')}
-                className="nz-pressable inline-flex h-8 items-center gap-1 rounded-full bg-[var(--nz-accent-primary)] px-2.5 text-xs font-semibold text-[var(--nz-accent-contrast)] hover:bg-[var(--nz-accent-hover)]"
+                className="nz-pressable nz-add-btn inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-[var(--nz-on-accent)] shadow-[var(--nz-glow-accent)]"
               >
                 <AppIcon icon={Plus} className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t('header.quickAdd')}</span>
@@ -227,7 +251,7 @@ export function AppShell({
                 onClick={() => setNotificationsOpen(true)}
                 aria-label={t('header.notificationsAria')}
                 title={t('header.notificationsAria')}
-                className="nz-pressable inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--nz-text-secondary)] hover:bg-[var(--nz-bg-surface)] hover:text-[var(--nz-text-primary)]"
+                className="nz-pressable nz-bell inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--nz-text-secondary)] hover:bg-[var(--nz-bg-elevated)] hover:text-[var(--nz-text-primary)]"
               >
                 <AppIcon icon={Bell} className="h-4 w-4" />
               </button>
@@ -245,7 +269,8 @@ export function AppShell({
               >
                 <AppIcon
                   icon={Globe}
-                  className="h-3.5 w-3.5 text-[var(--nz-accent-primary)]"
+                  className="nz-globe h-3.5 w-3.5 text-[var(--nz-accent-primary)]"
+                  style={{ transform: `rotate(${langTurns * 180}deg)` }}
                 />
                 <span>{t('header.quickLanguage')}</span>
               </button>
@@ -266,10 +291,10 @@ export function AppShell({
                 }
                 className="nz-pressable inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--nz-text-secondary)] hover:bg-[var(--nz-bg-surface)] hover:text-[var(--nz-text-primary)]"
               >
-                <AppIcon
-                  icon={settings.themeMode === 'light' ? Moon : Sun}
-                  className="h-4 w-4"
-                />
+                <span className="nz-theme-swap" data-mode={settings.themeMode}>
+                  <AppIcon icon={Moon} className="nz-theme-moon h-4 w-4" />
+                  <AppIcon icon={Sun} className="nz-theme-sun h-4 w-4" />
+                </span>
               </button>
 
               {/* Storage Status Pill */}
@@ -301,7 +326,7 @@ export function AppShell({
                 aria-label={t('header.openSettings')}
                 aria-current={activeSection === 'settings' ? 'page' : undefined}
                 title={t('header.openSettings')}
-                className={`nz-pressable inline-flex h-8 w-8 items-center justify-center rounded-full ${
+                className={`nz-pressable nz-gear inline-flex h-8 w-8 items-center justify-center rounded-full ${
                   activeSection === 'settings'
                     ? 'bg-[var(--nz-accent-soft)] text-[var(--nz-accent-primary)] ring-1 ring-[var(--nz-accent-ring)]'
                     : 'text-[var(--nz-text-secondary)] hover:bg-[var(--nz-bg-surface)] hover:text-[var(--nz-text-primary)]'
@@ -311,6 +336,7 @@ export function AppShell({
               </button>
             </div>
           </div>
+          <DayHorizon />
         </div>
       </header>
 
@@ -372,67 +398,94 @@ export function AppShell({
         </div>
       </main>
 
-      {/* Centered Floating Bottom Pill Dock (5 Primary Hubs) */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-3 z-30 flex justify-center px-3 sm:bottom-5">
-        <nav
-          aria-label={t('hubs.dockLabel')}
-          className="nz-floating-dock pointer-events-auto max-w-full overflow-x-auto rounded-[var(--nz-radius-pill)] border border-[var(--nz-border-strong)] bg-[var(--nz-bg-dock)] p-1.5 shadow-[var(--nz-dock-shadow)] backdrop-blur-xl [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      {/* Floating dock (5 primary hubs + quick-focus orb). It takes on the
+          color of the active hub; items lift toward the cursor. */}
+      <div
+        className="pointer-events-none fixed inset-x-0 bottom-3 z-30 flex justify-center px-3 sm:bottom-5"
+        style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+      >
+        <div
+          data-hub={activeHub ?? 'none'}
+          className="nz-dock-wrap nz-hubtint pointer-events-auto"
         >
-          <div
-            ref={dockIndicator.containerRef}
-            className="relative flex items-center gap-0.5 sm:gap-1"
+          <span aria-hidden="true" className="nz-dock-glow" />
+          <nav
+            aria-label={t('hubs.dockLabel')}
+            className="nz-floating-dock nz-dock"
           >
-            {dockIndicator.rect.ready && (
-              <span
-                aria-hidden="true"
-                className="nz-glide-pill pointer-events-none absolute inset-y-0 left-0 rounded-[var(--nz-radius-pill)] bg-[var(--nz-accent-soft)] ring-1 ring-[var(--nz-accent-ring)]"
-                style={{
-                  width: `${dockIndicator.rect.width}px`,
-                  transform: `translate3d(${dockIndicator.rect.x}px, 0, 0)`,
-                }}
-              />
-            )}
-
-            <span aria-hidden="true" className="mx-1 h-6 w-px bg-[var(--nz-border-subtle)]" />
-            {PRIMARY_NAV_HUBS.map((hub) => {
-              const Icon = HUB_ICONS[hub.id];
-              const isActive = activeHub === hub.id;
-              return (
-                <button
-                  key={hub.id}
-                  ref={dockIndicator.setItemRef(hub.id)}
-                  type="button"
-                  onClick={() => handleSelectHub(hub.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  title={t(`hubs.${hub.id}`)}
-                  className={`nz-pressable relative z-10 flex h-12 min-w-12 items-center justify-center gap-0 rounded-[var(--nz-radius-pill)] px-3 text-[10px] leading-tight font-medium sm:px-3.5 sm:text-xs ${
-                    isActive
-                      ? 'gap-2 bg-[linear-gradient(135deg,var(--nz-accent-primary),var(--nz-accent-secondary))] px-4 text-[var(--nz-on-accent)] shadow-[var(--nz-glow-accent)]'
-                      : 'text-[var(--nz-text-secondary)] hover:-translate-y-1 hover:bg-[var(--nz-bg-elevated)] hover:text-[var(--nz-text-primary)]'
-                  }`}
-                >
-                  <AppIcon
-                    icon={Icon}
-                    className="h-4 w-4 shrink-0"
-                    strokeWidth={isActive ? 2.2 : 1.85}
-                  />
-                  <span className={`overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-300 ${isActive ? 'max-w-32 opacity-100' : 'max-w-0 opacity-0'}`}>{t(`hubs.${hub.id}`)}</span>
-                </button>
-              );
-            })}
-            <span aria-hidden="true" className="mx-1 h-6 w-px bg-[var(--nz-border-subtle)]" />
-            <button
-              type="button"
-              onClick={() => handleSelectSection('focus')}
-              aria-label={t('quickAdd.actions.focus')}
-              title={t('quickAdd.actions.focus')}
-              className="nz-pressable relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[var(--nz-on-sun)] shadow-[var(--nz-glow-sun)] before:absolute before:inset-0 before:animate-pulse before:rounded-full before:border-2 before:border-[var(--nz-sun)]"
-              style={{ background: 'radial-gradient(circle at 30% 25%, var(--nz-hero-sky-horizon), var(--nz-sun) 55%, var(--nz-coral))' }}
+            <div
+              ref={(node) => {
+                dockIndicator.containerRef.current = node;
+                dockRowRef.current = node;
+              }}
+              className="relative flex items-center gap-0.5 sm:gap-1"
             >
-              <AppIcon icon={Play} className="h-5 w-5" />
-            </button>
-          </div>
-        </nav>
+              {dockIndicator.rect.ready && (
+                <span
+                  aria-hidden="true"
+                  className="nz-glide-pill nz-dock-pill pointer-events-none absolute inset-y-0 left-0 rounded-[var(--nz-radius-pill)]"
+                  style={{
+                    width: `${dockIndicator.rect.width}px`,
+                    transform: `translate3d(${dockIndicator.rect.x}px, 0, 0)`,
+                  }}
+                />
+              )}
+
+              <span aria-hidden="true" className="nz-dock-divider" />
+              {PRIMARY_NAV_HUBS.map((hub) => {
+                const Icon = HUB_ICONS[hub.id];
+                const isActive = activeHub === hub.id;
+                return (
+                  <span key={hub.id} className="nz-dock-slot">
+                    <button
+                      ref={dockIndicator.setItemRef(hub.id)}
+                      type="button"
+                      data-dock-item
+                      onClick={() => handleSelectHub(hub.id)}
+                      aria-current={isActive ? 'page' : undefined}
+                      className={`nz-dock-item ${
+                        isActive && !dockIndicator.rect.ready
+                          ? 'nz-dock-fallback'
+                          : ''
+                      }`}
+                    >
+                      <span className="nz-dock-item__inner">
+                        <AppIcon
+                          icon={Icon}
+                          className="h-4 w-4 shrink-0"
+                          strokeWidth={isActive ? 2.2 : 1.85}
+                        />
+                        <span className="nz-dock-label">
+                          {t(`hubs.${hub.id}`)}
+                        </span>
+                      </span>
+                    </button>
+                    {!isActive && (
+                      <span aria-hidden="true" className="nz-dock-tip">
+                        {t(`hubs.${hub.id}`)}
+                      </span>
+                    )}
+                  </span>
+                );
+              })}
+              <span aria-hidden="true" className="nz-dock-divider" />
+              <button
+                type="button"
+                onClick={() => handleSelectSection('focus')}
+                aria-label={t('quickAdd.actions.focus')}
+                title={t('quickAdd.actions.focus')}
+                className="nz-orb"
+                style={{
+                  background:
+                    'radial-gradient(circle at 30% 25%, var(--nz-hero-sky-horizon), var(--nz-sun) 55%, var(--nz-coral))',
+                }}
+              >
+                <span aria-hidden="true" className="nz-orb__rays" />
+                <AppIcon icon={Play} className="h-5 w-5" />
+              </button>
+            </div>
+          </nav>
+        </div>
       </div>
 
       {/* Header Utility Overlays */}

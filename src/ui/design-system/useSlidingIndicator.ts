@@ -58,6 +58,10 @@ export function useSlidingIndicator(activeKey: string | null, deps: readonly unk
 
     const observer = new ResizeObserver(() => measure());
     observer.observe(container);
+    // Also follow the active item itself: when its label expands or collapses
+    // the pill must grow with it, even if the container's total width does not change.
+    const activeEl = activeKey ? itemRefs.current.get(activeKey) : null;
+    if (activeEl) observer.observe(activeEl);
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [measure, ...deps]);

@@ -583,41 +583,6 @@ main h3 {
   isolation: isolate;
   min-height: 100%;
 }
-.nz-app-shell::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(circle at 10% 8%, var(--nz-aurora-1), transparent 25rem),
-    radial-gradient(circle at 90% 30%, var(--nz-aurora-2), transparent 24rem),
-    radial-gradient(circle at 50% 100%, var(--nz-aurora-3), transparent 22rem);
-  filter: blur(90px);
-  opacity: var(--nz-aurora-opacity);
-}
-.nz-app-shell::after {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: var(--nz-dots-opacity);
-  background-image: radial-gradient(
-    circle,
-    var(--nz-text-primary) 1px,
-    transparent 1.2px
-  );
-  background-size: 24px 24px;
-  mask-image: radial-gradient(ellipse at center, black 0%, transparent 72%);
-}
-.nz-topbar {
-  box-shadow: 0 8px 28px rgba(40, 44, 120, 0.055);
-}
-[data-theme="dark"] .nz-topbar {
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
-}
-
 .nz-card {
   background: color-mix(in srgb, var(--nz-bg-surface) 86%, transparent);
   border: 1px solid var(--nz-border-subtle);
@@ -1085,8 +1050,7 @@ main h3 {
 .nz-focus-halo {
   animation: nz-focus-breathe var(--nz-duration-ambient) var(--nz-ease-ambient) infinite;
 }
-.nz-live-dot,
-.nz-floating-dock button[aria-label]::before {
+.nz-live-dot {
   animation: nz-live-pulse var(--nz-duration-pulse) var(--nz-ease-ambient) infinite;
 }
 .nz-empty-state svg {
@@ -1206,9 +1170,138 @@ main h3 {
   }
 }
 
-.nz-aurora i { position:absolute; border-radius:50%; filter:blur(90px); opacity:var(--nz-aurora-opacity); animation:nz-aurora-drift var(--nz-duration-ambient) var(--nz-ease-ambient) infinite alternate; }
-.nz-aurora i:nth-child(1){ width:520px;height:520px;background:var(--nz-aurora-1); top:-170px;inset-inline-start:-120px }
-.nz-aurora i:nth-child(2){ width:460px;height:460px;background:var(--nz-aurora-2); top:32%;inset-inline-end:-170px;animation-delay:-9s }
-.nz-aurora i:nth-child(3){ width:420px;height:420px;background:var(--nz-aurora-3); bottom:-190px;inset-inline-start:30%;animation-delay:-17s }
-.nz-aurora i:nth-child(4){ width:360px;height:360px;background:var(--nz-aurora-4); bottom:12%;inset-inline-end:12%;animation-delay:-22s }
-@keyframes nz-aurora-drift { to { transform:translate(70px,44px) scale(1.14) } }
+/* =====================================================================
+   Atmosphere v2 tokens (hub colors, sky phases, haze, scene)
+   Hex values live here only. Components consume the --nz-* tokens.
+   ===================================================================== */
+:root,
+[data-theme="light"] {
+  /* Per-hub identity: the dock, header edge and horizon take on the color of
+     the hub you are in. "-on" is the text color that passes AA on that fill. */
+  --nz-hub-dashboard-from: #3a3fd8;
+  --nz-hub-dashboard-to: #6d5bff;
+  --nz-hub-dashboard-on: #ffffff;
+  --nz-hub-schedule-from: #b93522;
+  --nz-hub-schedule-to: #cc4533;
+  --nz-hub-schedule-on: #ffffff;
+  --nz-hub-work-from: #0b5f7a;
+  --nz-hub-work-to: #0e7490;
+  --nz-hub-work-on: #ffffff;
+  --nz-hub-focusHabits-from: #ffb21e;
+  --nz-hub-focusHabits-to: #ffcf5a;
+  --nz-hub-focusHabits-on: #3a1d00;
+  --nz-hub-progress-from: #047857;
+  --nz-hub-progress-to: #0a8560;
+  --nz-hub-progress-on: #ffffff;
+
+  --nz-haze-opacity: 0.3;
+  --nz-lattice-color: #3a3fd8;
+  --nz-lattice-opacity: 0.11;
+  --nz-glow-spot: rgba(109, 91, 255, 0.12);
+  --nz-glass-hi: rgba(255, 255, 255, 0.9);
+  --nz-shimmer: rgba(255, 255, 255, 0.38);
+  --nz-bar-shadow: 0 18px 40px -18px rgba(40, 44, 120, 0.34);
+
+  --nz-on-hero: #ffffff;
+  --nz-hero-chip-bg: rgba(10, 12, 56, 0.4);
+  --nz-hero-chip-border: rgba(255, 255, 255, 0.2);
+  --nz-hero-text-shadow: rgba(8, 10, 50, 0.38);
+  --nz-hero-arc: rgba(255, 255, 255, 0.34);
+  --nz-hero-arc-done: rgba(255, 232, 178, 0.9);
+  --nz-hero-sun-core: #fff6d6;
+  --nz-hero-sun-glow: rgba(255, 200, 90, 0.55);
+  --nz-hero-moon: #e8ecff;
+  --nz-hero-moon-glow: rgba(200, 210, 255, 0.42);
+  --nz-hero-window: #ffd27a;
+  --nz-hero-spill-opacity: 0.36;
+}
+
+[data-theme="dark"] {
+  --nz-hub-dashboard-from: #7c80ff;
+  --nz-hub-dashboard-to: #a18bff;
+  --nz-hub-dashboard-on: #0b0d22;
+  --nz-hub-schedule-from: #ff8470;
+  --nz-hub-schedule-to: #ffa38f;
+  --nz-hub-schedule-on: #0b0d22;
+  --nz-hub-work-from: #45c5e6;
+  --nz-hub-work-to: #7bd9f1;
+  --nz-hub-work-on: #0b0d22;
+  --nz-hub-focusHabits-from: #ffc24a;
+  --nz-hub-focusHabits-to: #ffd777;
+  --nz-hub-focusHabits-on: #3a1d00;
+  --nz-hub-progress-from: #34d399;
+  --nz-hub-progress-to: #6ee7b7;
+  --nz-hub-progress-on: #0b0d22;
+
+  --nz-haze-opacity: 0.2;
+  --nz-lattice-color: #a9aed3;
+  --nz-lattice-opacity: 0.1;
+  --nz-glow-spot: rgba(161, 139, 255, 0.16);
+  --nz-glass-hi: rgba(255, 255, 255, 0.22);
+  --nz-bar-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.7);
+  --nz-hero-spill-opacity: 0.26;
+}
+
+/* Sky phases. The hero (.nz-sky) and the page haze (.nz-atmos) read the real
+   local time and swap these sets; registered properties let them cross-fade. */
+.nz-sky[data-phase="night"] {
+  --sky-top: #090a2b;
+  --sky-mid: #14165a;
+  --sky-low: #28257f;
+  --sky-horizon: #4a3a9e;
+  --city-back: rgba(96, 84, 220, 0.46);
+  --city-front: #0d0e3a;
+  --sky-cloud: rgba(160, 170, 255, 0.1);
+  --sky-stars: 1;
+  --sky-windows: 1;
+}
+.nz-sky[data-phase="dawn"] {
+  --sky-top: #2a2c9e;
+  --sky-mid: #6a4fd8;
+  --sky-low: #d9739f;
+  --sky-horizon: #ffb07a;
+  --city-back: rgba(150, 90, 200, 0.56);
+  --city-front: #2f2a78;
+  --sky-cloud: rgba(255, 220, 230, 0.26);
+  --sky-stars: 0.3;
+  --sky-windows: 0.5;
+}
+.nz-sky[data-phase="day"] {
+  --sky-top: #2b3ccb;
+  --sky-mid: #4558ea;
+  --sky-low: #6f8cf5;
+  --sky-horizon: #a9c4ff;
+  --city-back: rgba(80, 96, 220, 0.5);
+  --city-front: #28308f;
+  --sky-cloud: rgba(255, 255, 255, 0.3);
+  --sky-stars: 0;
+  --sky-windows: 0;
+}
+.nz-sky[data-phase="dusk"] {
+  --sky-top: #23279f;
+  --sky-mid: #4a3fe0;
+  --sky-low: #9a6bff;
+  --sky-horizon: #ffa86a;
+  --city-back: rgba(111, 91, 255, 0.62);
+  --city-front: #30317f;
+  --sky-cloud: rgba(255, 200, 190, 0.24);
+  --sky-stars: 0.75;
+  --sky-windows: 0.85;
+}
+
+.nz-atmos[data-phase="night"] {
+  --haze-a: #6f6cff;
+  --haze-b: #a07cff;
+}
+.nz-atmos[data-phase="dawn"] {
+  --haze-a: #ff9f86;
+  --haze-b: #c18bff;
+}
+.nz-atmos[data-phase="day"] {
+  --haze-a: #7aa2ff;
+  --haze-b: #7fe3c6;
+}
+.nz-atmos[data-phase="dusk"] {
+  --haze-a: #ff9a6b;
+  --haze-b: #8f7bff;
+}
