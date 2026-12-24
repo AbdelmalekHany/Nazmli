@@ -19,7 +19,7 @@ import (
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-//go:embed all:../dist
+//go:embed all:dist
 var assets embed.FS
 
 // PopupBridge serves the lightweight standalone `--popup` Wails window over
@@ -136,7 +136,8 @@ func main() {
 					Middleware: func(next http.Handler) http.Handler {
 						return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 							if r.URL.Path == "/" && r.URL.RawQuery == "" {
-								r.URL.RawQuery = "popup=1"
+								http.Redirect(w, r, "/?popup=1", http.StatusTemporaryRedirect)
+								return
 							}
 							next.ServeHTTP(w, r)
 						})
