@@ -87,10 +87,6 @@ func (p *PopupBridge) PopupAction(id string, actionID string) {
 	p.postIPC("/popup/action", map[string]string{"id": id, "actionId": actionID})
 }
 
-func (p *PopupBridge) PopupSetPaused(id string, paused bool) {
-	p.postIPC("/popup/pause", map[string]any{"id": id, "paused": paused})
-}
-
 func (p *PopupBridge) ClearNotificationQueue() {
 	p.postIPC("/popup/clear", map[string]any{})
 }

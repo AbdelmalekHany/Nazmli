@@ -1,4 +1,5 @@
 import { useNazmli } from '../context/NazmliContext';
+import { isNativeHostAvailable } from '../utils/desktopBridge';
 import { NotificationPopupCard } from './NotificationPopupCard';
 
 export function ToastStack() {
@@ -7,8 +8,6 @@ export function ToastStack() {
     activeNotification,
     queuedNotificationCount,
     popupPhase,
-    popupHovered,
-    setPopupHovered,
     dismissActiveNotification,
     clearNotificationQueue,
     triggerPopupAction,
@@ -18,11 +17,12 @@ export function ToastStack() {
     pendingCount,
   } = useNazmli();
   const isAr = data.preferences.language === 'ar';
+  const showWebPopup = !isNativeHostAvailable();
 
   return (
     <>
       {/* Strictly ONE floating popup at a time — queued items transition smoothly in order */}
-      {activeNotification && popupPhase && (
+      {showWebPopup && activeNotification && popupPhase && (
         <div className="fixed bottom-4 end-4 z-50 pointer-events-none flex justify-end">
           <NotificationPopupCard
             key={activeNotification.id}
@@ -35,7 +35,6 @@ export function ToastStack() {
             durationMs={activeNotification.durationMs}
             waitingCount={queuedNotificationCount}
             phase={popupPhase}
-            paused={popupHovered}
             isAr={isAr}
             actions={activeNotification.actions}
             undoLabel={activeNotification.undoLabel}
@@ -50,7 +49,6 @@ export function ToastStack() {
             onAction={(actionId) => triggerPopupAction(actionId)}
             onDismiss={dismissActiveNotification}
             onClearQueue={clearNotificationQueue}
-            onHoverChange={setPopupHovered}
           />
         </div>
       )}

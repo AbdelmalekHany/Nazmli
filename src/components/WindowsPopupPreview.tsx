@@ -206,7 +206,6 @@ export function WindowsPopupPreview() {
           durationMs={8000}
           waitingCount={2}
           phase="visible"
-          paused={false}
           isAr={isAr}
           actions={card.actions}
           onAction={() => setPopupPreviewKind(null)}
