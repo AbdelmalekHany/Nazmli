@@ -2,14 +2,9 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log"
-	"net"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -144,8 +139,7 @@ const (
 )
 
 // App binds directly to window.go.main.App in src/utils/desktopBridge.ts.
-// It owns the single authoritative scheduler and FIFO floating-popup queue so
-// no Windows Action Center notifications and no duplicate alerts are ever sent.
+// It owns the timestamp-accurate scheduler and native notification queue.
 type App struct {
 	ctx context.Context
 	mu  sync.Mutex
@@ -160,7 +154,7 @@ type App struct {
 	nextAyahAt  time.Time
 	nextAzkarAt time.Time
 
-	// Single-slot priority FIFO popup queue
+	// Priority FIFO queue prevents duplicate reminders while giving high-priority alerts precedence.
 	activePopup  *DesktopPopupPayload
 	popupQueue   []DesktopPopupPayload
 	popupTimer   *time.Timer
@@ -169,18 +163,9 @@ type App struct {
 	// Exact next-event wakeup channel for the scheduler goroutine
 	wakeCh chan struct{}
 	stopCh chan struct{}
-
-	// Authenticated 127.0.0.1 loopback IPC for the standalone --popup window
-	ipcServer *http.Server
-	ipcAddr   string
-	ipcToken  string
-	popupHost *popupWindowHost
 }
 
 func NewApp() *App {
-	tokenBytes := make([]byte, 24)
-	_, _ = rand.Read(tokenBytes)
-
 	cfgDir, err := os.UserConfigDir()
 	firedPath := ""
 	if err == nil {
@@ -194,16 +179,13 @@ func NewApp() *App {
 		firedPath:   firedPath,
 		wakeCh:      make(chan struct{}, 1),
 		stopCh:      make(chan struct{}),
-		ipcToken:    hex.EncodeToString(tokenBytes),
 	}
 	app.loadFiredEvents()
-	app.popupHost = newPopupWindowHost()
 	return app
 }
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
-	a.startLoopbackIPC()
 	go a.runScheduler()
 }
 
@@ -214,12 +196,6 @@ func (a *App) shutdown(_ context.Context) {
 	}
 	if a.advanceTimer != nil {
 		a.advanceTimer.Stop()
-	}
-	if a.popupHost != nil {
-		a.popupHost.Close()
-	}
-	if a.ipcServer != nil {
-		_ = a.ipcServer.Close()
 	}
 }
 
@@ -260,73 +236,6 @@ func (a *App) saveFiredEventsLocked(nowMs int64) {
 	_ = os.WriteFile(a.firedPath, data, 0o600)
 }
 
-func (a *App) startLoopbackIPC() {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		log.Printf("[nazmli] popup IPC listen failed: %v", err)
-		return
-	}
-	a.ipcAddr = ln.Addr().String()
-	mux := http.NewServeMux()
-
-	authOK := func(r *http.Request) bool {
-		tok := r.Header.Get("X-Nazmli-Token")
-		return subtle.ConstantTimeCompare([]byte(tok), []byte(a.ipcToken)) == 1
-	}
-
-	mux.HandleFunc("/popup/state", func(w http.ResponseWriter, r *http.Request) {
-		if !authOK(r) {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(a.GetActivePopup()))
-	})
-
-	mux.HandleFunc("/popup/dismiss", func(w http.ResponseWriter, r *http.Request) {
-		if !authOK(r) || r.Method != http.MethodPost {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		var req struct {
-			ID string `json:"id"`
-		}
-		_ = json.NewDecoder(r.Body).Decode(&req)
-		a.PopupDismissed(req.ID)
-		w.WriteHeader(http.StatusNoContent)
-	})
-
-	mux.HandleFunc("/popup/action", func(w http.ResponseWriter, r *http.Request) {
-		if !authOK(r) || r.Method != http.MethodPost {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		var req struct {
-			ID       string `json:"id"`
-			ActionID string `json:"actionId"`
-		}
-		_ = json.NewDecoder(r.Body).Decode(&req)
-		a.PopupAction(req.ID, req.ActionID)
-		w.WriteHeader(http.StatusNoContent)
-	})
-
-	mux.HandleFunc("/popup/clear", func(w http.ResponseWriter, r *http.Request) {
-		if !authOK(r) || r.Method != http.MethodPost {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		a.ClearNotificationQueue()
-		w.WriteHeader(http.StatusNoContent)
-	})
-
-	a.ipcServer = &http.Server{Handler: mux}
-	go func() {
-		if err := a.ipcServer.Serve(ln); err != nil && err != http.ErrServerClosed {
-			log.Printf("[nazmli] popup IPC stopped: %v", err)
-		}
-	}()
-}
-
 func (a *App) wakeScheduler() {
 	select {
 	case a.wakeCh <- struct{}{}:
@@ -334,8 +243,7 @@ func (a *App) wakeScheduler() {
 	}
 }
 
-// EnqueuePopup accepts a structured notification from the frontend and places it
-// into the single-slot FIFO priority queue (never using Windows system toasts).
+// EnqueuePopup accepts a structured notification from the frontend and queues a native desktop alert.
 func (a *App) EnqueuePopup(payloadJSON string) {
 	var p DesktopPopupPayload
 	if err := json.Unmarshal([]byte(payloadJSON), &p); err != nil {
@@ -345,7 +253,7 @@ func (a *App) EnqueuePopup(payloadJSON string) {
 	a.enqueuePopupInternal(p, false)
 }
 
-// Notify is retained for compatibility and routes directly into the custom popup queue.
+// Notify is retained for compatibility and routes directly into the desktop notification queue.
 func (a *App) Notify(title string, body string, kind string) {
 	now := time.Now()
 	p := DesktopPopupPayload{
@@ -518,9 +426,6 @@ func (a *App) finishActiveLocked() {
 	}
 
 	if !hasMore {
-		if a.popupHost != nil {
-			go a.popupHost.Hide()
-		}
 		return
 	}
 
@@ -537,9 +442,11 @@ func (a *App) finishActiveLocked() {
 }
 
 func (a *App) presentPopup(item *DesktopPopupPayload, waiting int) {
-	if a.popupHost != nil {
-		a.popupHost.Show(a.ipcAddr, a.ipcToken, item, waiting)
-	}
+	go func() {
+		if err := showDesktopNotification(item); err != nil {
+			log.Printf("[nazmli] failed to show desktop notification: %v", err)
+		}
+	}()
 }
 
 func (a *App) SetBadgeCount(count int) {
