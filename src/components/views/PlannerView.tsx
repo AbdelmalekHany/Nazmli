@@ -8,6 +8,7 @@ import {
   loadAssistantTranscript,
 } from '../../utils/assistantEngine';
 import { CustomSelect } from '../CustomSelect';
+import { DatePickerField, TimePickerField } from '../DateTimePickers';
 import { Icon } from '../Icon';
 
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -451,24 +452,25 @@ export function PlannerView() {
             {formStep === 2 && (
               <div className="flex flex-col gap-2.5">
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1">
                     <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'التاريخ' : 'Date'}</span>
-                    <input
-                      type="date"
+                    <DatePickerField
                       value={draftDate}
-                      onChange={(e) => setDraftDate(e.target.value)}
+                      onChange={setDraftDate}
+                      isAr={isAr}
                       className="px-2.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-mono text-[12px] text-nz-on-surface"
                     />
-                  </label>
-                  <label className="flex flex-col gap-1">
+                  </div>
+                  <div className="flex flex-col gap-1">
                     <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'وقت البدء' : 'Start time'}</span>
-                    <input
-                      type="time"
+                    <TimePickerField
                       value={draftTime}
-                      onChange={(e) => setDraftTime(e.target.value)}
+                      onChange={setDraftTime}
+                      isAr={isAr}
+                      allowClear
                       className="px-2.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-mono text-[12px] text-nz-on-surface"
                     />
-                  </label>
+                  </div>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <button
@@ -492,7 +494,7 @@ export function PlannerView() {
             {formStep === 3 && (
               <div className="flex flex-col gap-2.5">
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1">
                     <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'المدة (د)' : 'Duration (min)'}</span>
                     <input
                       type="number"
@@ -503,8 +505,8 @@ export function PlannerView() {
                       onChange={(e) => setDraftDuration(Number(e.target.value) || 25)}
                       className="px-2.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-mono text-[12px] text-nz-on-surface"
                     />
-                  </label>
-                  <label className="flex flex-col gap-1">
+                  </div>
+                  <div className="flex flex-col gap-1">
                     <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'الفئة' : 'Category'}</span>
                     <CustomSelect<TaskCategory>
                       value={draftCategory}
@@ -519,7 +521,7 @@ export function PlannerView() {
                         { value: 'study', label: isAr ? 'دراسة' : 'Study', icon: 'menu_book' },
                       ]}
                     />
-                  </label>
+                  </div>
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <button
@@ -563,24 +565,24 @@ export function PlannerView() {
 
             {editingHours && (
               <div className="grid grid-cols-2 gap-2">
-                <label className="flex flex-col gap-1">
+                <div className="flex flex-col gap-1">
                   <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'البداية' : 'Start'}</span>
-                  <input
-                    type="time"
+                  <TimePickerField
                     value={data.workingHours.start}
-                    onChange={(e) => updateWorkingHours({ start: e.target.value })}
+                    onChange={(value) => updateWorkingHours({ start: value })}
+                    isAr={isAr}
                     className="px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-mono text-[12px] text-nz-on-surface"
                   />
-                </label>
-                <label className="flex flex-col gap-1">
+                </div>
+                <div className="flex flex-col gap-1">
                   <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'النهاية' : 'End'}</span>
-                  <input
-                    type="time"
+                  <TimePickerField
                     value={data.workingHours.end}
-                    onChange={(e) => updateWorkingHours({ end: e.target.value })}
+                    onChange={(value) => updateWorkingHours({ end: value })}
+                    isAr={isAr}
                     className="px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-mono text-[12px] text-nz-on-surface"
                   />
-                </label>
+                </div>
               </div>
             )}
 

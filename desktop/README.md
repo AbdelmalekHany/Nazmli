@@ -54,6 +54,6 @@ After building the executable, install [Inno Setup 6](https://jrsoftware.org/isi
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" .\Nazmli.iss
 ```
 
-The installer will be created at `desktop/build/installer/Nazmli-Setup-1.0.2.exe`. It installs per-user under `%LOCALAPPDATA%\Programs\Nazmli`, creates a Start Menu shortcut, and optionally creates a desktop shortcut. Rebuilds keep the same App ID and update this installation instead of creating a second copy. The target Windows computer must have the Microsoft Edge WebView2 Runtime, which is required by Wails.
+The installer will be created at `desktop/build/installer/Nazmli-Setup-1.0.3.exe`. It installs per-user under `%LOCALAPPDATA%\Programs\Nazmli`, creates a Start Menu shortcut, and optionally creates a desktop shortcut. Rebuilds keep the same App ID and update this installation instead of creating a second copy. The target Windows computer must have the Microsoft Edge WebView2 Runtime, which is required by Wails.
 
 > **Note:** For full background restore from the Windows notification area (system tray), pair `HideWindowOnClose: true` with a tray icon library (such as `fyne.io/systray` or `energye/systray`) wired to `wailsRuntime.WindowShow(a.ctx)` and `a.Quit()`.

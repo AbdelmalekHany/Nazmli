@@ -9,6 +9,7 @@ import {
   formatCadenceShort,
 } from '../../data/defaults';
 import { CustomSelect } from '../CustomSelect';
+import { TimePickerField } from '../DateTimePickers';
 import { Icon } from '../Icon';
 import type {
   AlarmLength,
@@ -698,11 +699,11 @@ export function PreferencesView() {
           <div className="py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
             <span className="font-body text-body-md text-nz-on-surface">{t.eveningReview}</span>
             <div className="flex items-center gap-gutter-md">
-              <input
-                type="time"
-                aria-label={isAr ? 'وقت المراجعة المسائية' : 'Evening review time'}
+              <TimePickerField
+                ariaLabel={isAr ? 'وقت المراجعة المسائية' : 'Evening review time'}
                 value={p.eveningReviewTime}
-                onChange={(e) => updatePreferences({ eveningReviewTime: e.target.value })}
+                onChange={(value) => updatePreferences({ eveningReviewTime: value })}
+                isAr={isAr}
                 className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface-variant tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
               />
               <ToggleSwitch
@@ -1267,19 +1268,19 @@ export function PreferencesView() {
           <div className="py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
             <span className="font-body text-body-md text-nz-on-surface">{t.quietHours}</span>
             <div className="flex items-center gap-gutter-sm">
-              <input
-                type="time"
-                aria-label={isAr ? 'بداية ساعات الهدوء' : 'Quiet hours start'}
+              <TimePickerField
+                ariaLabel={isAr ? 'بداية ساعات الهدوء' : 'Quiet hours start'}
                 value={p.quietHoursStart}
-                onChange={(e) => updatePreferences({ quietHoursStart: e.target.value })}
+                onChange={(value) => updatePreferences({ quietHoursStart: value })}
+                isAr={isAr}
                 className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface-variant tabular-nums"
               />
               <span className="text-nz-on-surface-variant">–</span>
-              <input
-                type="time"
-                aria-label={isAr ? 'نهاية ساعات الهدوء' : 'Quiet hours end'}
+              <TimePickerField
+                ariaLabel={isAr ? 'نهاية ساعات الهدوء' : 'Quiet hours end'}
                 value={p.quietHoursEnd}
-                onChange={(e) => updatePreferences({ quietHoursEnd: e.target.value })}
+                onChange={(value) => updatePreferences({ quietHoursEnd: value })}
+                isAr={isAr}
                 className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface-variant tabular-nums"
               />
               <ToggleSwitch
