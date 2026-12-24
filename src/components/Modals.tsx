@@ -3,6 +3,7 @@ import { useNazmli } from '../context/NazmliContext';
 import { CITY_COORDS, getTodayISO } from '../data/defaults';
 import type { CalculationMethod, CityPreset, Language, RepeatRule, TaskCategory, TaskPriority } from '../types/nazmli';
 import { CustomSelect } from './CustomSelect';
+import { DatePickerField, TimePickerField } from './DateTimePickers';
 import { Icon } from './Icon';
 
 function ModalBackdrop({ onClose, children, label, maxWidth = 'max-w-lg' }: { onClose: () => void; children: React.ReactNode; label: string; maxWidth?: string }) {
@@ -98,24 +99,25 @@ export function AddTaskModal() {
         </label>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className="font-label text-[11.5px] text-nz-on-surface-variant">{isAr ? 'التاريخ' : 'Date'}</span>
-            <input
-              type="date"
+            <DatePickerField
               value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
+              onChange={setDueDate}
+              isAr={isAr}
               className="px-2.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-mono text-[12px] text-nz-on-surface"
             />
-          </label>
-          <label className="flex flex-col gap-1">
+          </div>
+          <div className="flex flex-col gap-1">
             <span className="font-label text-[11.5px] text-nz-on-surface-variant">{isAr ? 'وقت البدء' : 'Start time'}</span>
-            <input
-              type="time"
+            <TimePickerField
               value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
+              onChange={setStartTime}
+              isAr={isAr}
+              allowClear
               className="px-2.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-mono text-[12px] text-nz-on-surface"
             />
-          </label>
+          </div>
           <label className="flex flex-col gap-1 col-span-2 sm:col-span-1">
             <span className="font-label text-[11.5px] text-nz-on-surface-variant">{isAr ? 'المدة (د)' : 'Duration (min)'}</span>
             <input
@@ -134,7 +136,7 @@ export function AddTaskModal() {
         </div>
 
         <div className="grid grid-cols-3 gap-2.5">
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className="font-label text-[11.5px] text-nz-on-surface-variant">{isAr ? 'الأولوية' : 'Priority'}</span>
             <CustomSelect<TaskPriority>
               value={priority}
@@ -148,8 +150,8 @@ export function AddTaskModal() {
                 { value: 'low', label: isAr ? 'منخفضة' : 'Low', dotColor: 'var(--nz-outline)' },
               ]}
             />
-          </label>
-          <label className="flex flex-col gap-1">
+          </div>
+          <div className="flex flex-col gap-1">
             <span className="font-label text-[11.5px] text-nz-on-surface-variant">{isAr ? 'الفئة' : 'Category'}</span>
             <CustomSelect<TaskCategory>
               value={category}
@@ -164,7 +166,7 @@ export function AddTaskModal() {
                 { value: 'study', label: isAr ? 'دراسة' : 'Study', icon: 'menu_book' },
               ]}
             />
-          </label>
+          </div>
           <label className="flex flex-col gap-1">
             <span className="font-label text-[11.5px] text-nz-on-surface-variant">{isAr ? 'التكرار' : 'Repeat'}</span>
             <CustomSelect<RepeatRule>
@@ -282,24 +284,25 @@ export function TaskDetailsModal() {
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'التاريخ' : 'Date'}</span>
-            <input
-              type="date"
+            <DatePickerField
               value={task.dueDate}
-              onChange={(e) => updateTask(task.id, { dueDate: e.target.value })}
+              onChange={(value) => updateTask(task.id, { dueDate: value })}
+              isAr={isAr}
               className="px-2 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-[12px] text-nz-on-surface"
             />
-          </label>
-          <label className="flex flex-col gap-1">
+          </div>
+          <div className="flex flex-col gap-1">
             <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'الوقت' : 'Time'}</span>
-            <input
-              type="time"
+            <TimePickerField
               value={task.startTime ?? ''}
-              onChange={(e) => updateTask(task.id, { startTime: e.target.value || undefined })}
+              onChange={(value) => updateTask(task.id, { startTime: value || undefined })}
+              isAr={isAr}
+              allowClear
               className="px-2 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-[12px] text-nz-on-surface"
             />
-          </label>
+          </div>
           <label className="flex flex-col gap-1">
             <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'المدة (د)' : 'Duration'}</span>
             <input

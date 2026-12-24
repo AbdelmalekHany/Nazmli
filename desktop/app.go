@@ -155,19 +155,16 @@ type App struct {
 	firedEvents map[string]int64 // eventId -> unix ms fired
 	firedPath   string
 
-	ayahIndex  int
-	azkarIndex int
-	nextAyahAt time.Time
+	ayahIndex   int
+	azkarIndex  int
+	nextAyahAt  time.Time
 	nextAzkarAt time.Time
 
 	// Single-slot priority FIFO popup queue
-	activePopup   *DesktopPopupPayload
-	popupQueue    []DesktopPopupPayload
-	popupPaused   bool
-	popupEndsAt   time.Time
-	popupRemain   time.Duration
-	popupTimer    *time.Timer
-	advanceTimer  *time.Timer
+	activePopup  *DesktopPopupPayload
+	popupQueue   []DesktopPopupPayload
+	popupTimer   *time.Timer
+	advanceTimer *time.Timer
 
 	// Exact next-event wakeup channel for the scheduler goroutine
 	wakeCh chan struct{}
@@ -313,20 +310,6 @@ func (a *App) startLoopbackIPC() {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
-	mux.HandleFunc("/popup/pause", func(w http.ResponseWriter, r *http.Request) {
-		if !authOK(r) || r.Method != http.MethodPost {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		var req struct {
-			ID     string `json:"id"`
-			Paused bool   `json:"paused"`
-		}
-		_ = json.NewDecoder(r.Body).Decode(&req)
-		a.PopupSetPaused(req.ID, req.Paused)
-		w.WriteHeader(http.StatusNoContent)
-	})
-
 	mux.HandleFunc("/popup/clear", func(w http.ResponseWriter, r *http.Request) {
 		if !authOK(r) || r.Method != http.MethodPost {
 			http.Error(w, "forbidden", http.StatusForbidden)
@@ -423,36 +406,6 @@ func (a *App) PopupAction(id string, actionID string) {
 	}
 }
 
-func (a *App) PopupSetPaused(id string, paused bool) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.activePopup == nil || (id != "" && a.activePopup.ID != id) {
-		return
-	}
-	if paused && !a.popupPaused {
-		a.popupPaused = true
-		if a.popupTimer != nil {
-			a.popupTimer.Stop()
-		}
-		rem := time.Until(a.popupEndsAt)
-		if rem < 250*time.Millisecond {
-			rem = 250 * time.Millisecond
-		}
-		a.popupRemain = rem
-	} else if !paused && a.popupPaused {
-		a.popupPaused = false
-		dur := a.popupRemain
-		if dur <= 0 {
-			dur = time.Duration(a.activePopup.DurationMs) * time.Millisecond
-		}
-		a.popupEndsAt = time.Now().Add(dur)
-		curID := a.activePopup.ID
-		a.popupTimer = time.AfterFunc(dur, func() {
-			a.PopupDismissed(curID)
-		})
-	}
-}
-
 func (a *App) ClearNotificationQueue() {
 	a.mu.Lock()
 	a.popupQueue = nil
@@ -538,11 +491,8 @@ func (a *App) activateNextLocked() (*DesktopPopupPayload, int) {
 	next := a.popupQueue[0]
 	a.popupQueue = a.popupQueue[1:]
 	a.activePopup = &next
-	a.popupPaused = false
 
 	dur := time.Duration(next.DurationMs) * time.Millisecond
-	a.popupRemain = dur
-	a.popupEndsAt = time.Now().Add(dur)
 	if a.popupTimer != nil {
 		a.popupTimer.Stop()
 	}
@@ -560,7 +510,6 @@ func (a *App) finishActiveLocked() {
 		a.popupTimer = nil
 	}
 	a.activePopup = nil
-	a.popupPaused = false
 
 	hasMore := len(a.popupQueue) > 0
 	if a.advanceTimer != nil {

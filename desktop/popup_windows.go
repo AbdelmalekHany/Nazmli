@@ -23,7 +23,6 @@ var (
 
 const (
 	spiGetWorkArea = 0x0030
-	gwlExStyle     = -20
 	wsExTopMost    = 0x00000008
 	wsExToolWindow = 0x00000080
 	wsExNoActivate = 0x08000000
@@ -32,6 +31,8 @@ const (
 	swpShowWindow  = 0x0040
 	swHide         = 0
 	swShowNA       = 8
+
+	gwlExStyle = ^uintptr(19)
 
 	popupWidth  = 396
 	popupHeight = 232
@@ -114,9 +115,9 @@ func applyPopupWindowPlacement(title string) {
 	if hwnd == 0 {
 		return
 	}
-	exStyle, _, _ := procGetWindowLongPtr.Call(hwnd, uintptr(int32(gwlExStyle)))
+	exStyle, _, _ := procGetWindowLongPtr.Call(hwnd, gwlExStyle)
 	exStyle |= wsExTopMost | wsExToolWindow | wsExNoActivate
-	_, _, _ = procSetWindowLongPtr.Call(hwnd, uintptr(int32(gwlExStyle)), exStyle)
+	_, _, _ = procSetWindowLongPtr.Call(hwnd, gwlExStyle, exStyle)
 
 	var rect winRect
 	ret, _, _ := procSystemParameters.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&rect)), 0)

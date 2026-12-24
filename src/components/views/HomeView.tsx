@@ -5,6 +5,13 @@ import type { PrayerKey } from '../../types/nazmli';
 import { formatCountdown, formatHijriDate } from '../../utils/prayerTimes';
 import { Icon } from '../Icon';
 
+const LEVEL_REWARDS = [
+  { level: 2, icon: 'mosque', label: 'Crescent Keeper', labelAr: 'حارس الهلال' },
+  { level: 3, icon: 'flame', label: 'Focus Flame', labelAr: 'شعلة التركيز' },
+  { level: 5, icon: 'award', label: 'Golden Rosette', labelAr: 'الوردة الذهبية' },
+  { level: 10, icon: 'star', label: 'Rhythm Master', labelAr: 'سيد الإيقاع' },
+];
+
 function RosetteWatermark({ className = '' }: { className?: string }) {
   return (
     <svg
@@ -1166,6 +1173,32 @@ export function HomeView() {
                 className="h-full rounded-full bg-gradient-to-r from-gold/80 to-gold transition-all nz-bar-sheen nz-bar-sheen-delayed"
                 style={{ width: `${levelInfo.pct}%` }}
               />
+            </div>
+
+            <div
+              className="relative grid grid-cols-2 sm:grid-cols-4 gap-2"
+              role="group"
+              aria-label={isAr ? 'مكافآت المستوى' : 'Level rewards'}
+            >
+              {LEVEL_REWARDS.map((reward) => {
+                const unlocked = levelInfo.level >= reward.level;
+                return (
+                  <div
+                    key={reward.level}
+                    title={isAr ? `تُفتح عند المستوى ${reward.level}` : `Unlocks at level ${reward.level}`}
+                    className={`flex items-center gap-1.5 min-w-0 rounded-[var(--nz-radius-sm)] border px-2 py-1.5 ${
+                      unlocked
+                        ? 'border-gold/40 bg-gold/10 text-gold'
+                        : 'border-nz-outline-variant/70 bg-nz-surface/50 text-nz-on-surface-variant opacity-60'
+                    }`}
+                  >
+                    <Icon name={reward.icon} size={14} className="shrink-0" />
+                    <span className="font-label text-[10px] leading-tight truncate">
+                      {isAr ? reward.labelAr : reward.label}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
 
             <p className="relative font-body text-[12.5px] text-nz-on-surface-variant flex items-center gap-1.5">

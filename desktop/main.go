@@ -19,7 +19,7 @@ import (
 	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-//go:embed all:../dist
+//go:embed all:dist
 var assets embed.FS
 
 // PopupBridge serves the lightweight standalone `--popup` Wails window over
@@ -87,10 +87,6 @@ func (p *PopupBridge) PopupAction(id string, actionID string) {
 	p.postIPC("/popup/action", map[string]string{"id": id, "actionId": actionID})
 }
 
-func (p *PopupBridge) PopupSetPaused(id string, paused bool) {
-	p.postIPC("/popup/pause", map[string]any{"id": id, "paused": paused})
-}
-
 func (p *PopupBridge) ClearNotificationQueue() {
 	p.postIPC("/popup/clear", map[string]any{})
 }
@@ -136,7 +132,8 @@ func main() {
 					Middleware: func(next http.Handler) http.Handler {
 						return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 							if r.URL.Path == "/" && r.URL.RawQuery == "" {
-								r.URL.RawQuery = "popup=1"
+								http.Redirect(w, r, "/?popup=1", http.StatusTemporaryRedirect)
+								return
 							}
 							next.ServeHTTP(w, r)
 						})

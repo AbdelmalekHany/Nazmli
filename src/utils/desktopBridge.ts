@@ -95,6 +95,9 @@ declare global {
     nazmliDesktop?: NazmliDesktopHostBridge;
     go?: {
       main?: {
+        PopupBridge?: {
+          GetActivePopup?: () => Promise<string>;
+        };
         App?: {
           EnqueuePopup?: (json: string) => Promise<void> | void;
           Notify?: (title: string, body: string, kind?: string) => Promise<void> | void;
@@ -108,7 +111,6 @@ declare global {
           SyncFocusTimer?: (json: string) => void;
           PopupDismissed?: (id: string) => void;
           PopupAction?: (id: string, actionId: string) => void;
-          PopupSetPaused?: (id: string, paused: boolean) => void;
           ClearNotificationQueue?: () => void;
           GetActivePopup?: () => Promise<string>;
         };
@@ -127,7 +129,10 @@ declare global {
 
 export function isPopupWindowMode(): boolean {
   if (typeof window === 'undefined') return false;
-  return new URLSearchParams(window.location.search).get('popup') === '1';
+  return (
+    new URLSearchParams(window.location.search).get('popup') === '1' ||
+    Boolean(window.go?.main?.PopupBridge)
+  );
 }
 
 export function isNativeHostAvailable(): boolean {
@@ -153,15 +158,16 @@ export function getNotificationPermissionState(): 'native' | 'custom' {
  */
 export async function dispatchExternalPopup(
   payload: DesktopNotificationPayload
-): Promise<'native' | 'in-app'> {
+): Promise<'native' | 'in-app' | 'failed'> {
   if (typeof window === 'undefined') return 'in-app';
 
   if (window.nazmliDesktop?.enqueueNotification) {
     try {
       await window.nazmliDesktop.enqueueNotification(payload);
       return 'native';
-    } catch {
-      // fall through
+    } catch (error) {
+      console.error('Failed to enqueue desktop notification through the native host:', error);
+      return 'failed';
     }
   }
 
@@ -169,8 +175,9 @@ export async function dispatchExternalPopup(
     try {
       await window.go.main.App.EnqueuePopup(JSON.stringify(payload));
       return 'native';
-    } catch {
-      // fall through
+    } catch (error) {
+      console.error('Failed to enqueue desktop notification through Wails:', error);
+      return 'failed';
     }
   }
 
@@ -178,9 +185,15 @@ export async function dispatchExternalPopup(
     try {
       await window.go.main.App.Notify(payload.title, payload.body, payload.kind);
       return 'native';
-    } catch {
-      // fall through
+    } catch (error) {
+      console.error('Failed to send desktop notification through Wails:', error);
+      return 'failed';
     }
+  }
+
+  if (isNativeHostAvailable()) {
+    console.error('Desktop host is running but no notification enqueue method is bound.');
+    return 'failed';
   }
 
   return 'in-app';

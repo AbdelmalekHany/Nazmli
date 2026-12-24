@@ -12,7 +12,6 @@ export interface NotificationPopupCardProps {
   durationMs: number;
   waitingCount?: number;
   phase?: 'entering' | 'visible' | 'exiting';
-  paused?: boolean;
   isAr?: boolean;
   actions?: NotificationAction[];
   undoLabel?: string;
@@ -20,7 +19,6 @@ export interface NotificationPopupCardProps {
   onAction?: (actionId: string) => void;
   onDismiss: () => void;
   onClearQueue?: () => void;
-  onHoverChange?: (hovered: boolean) => void;
   className?: string;
 }
 
@@ -55,7 +53,6 @@ export function NotificationPopupCard({
   durationMs,
   waitingCount = 0,
   phase = 'visible',
-  paused = false,
   isAr = false,
   actions,
   undoLabel,
@@ -63,7 +60,6 @@ export function NotificationPopupCard({
   onAction,
   onDismiss,
   onClearQueue,
-  onHoverChange,
   className = '',
 }: NotificationPopupCardProps) {
   const progressRef = useRef<HTMLDivElement | null>(null);
@@ -105,8 +101,6 @@ export function NotificationPopupCard({
     <div
       role="status"
       aria-live="polite"
-      onMouseEnter={() => onHoverChange?.(true)}
-      onMouseLeave={() => onHoverChange?.(false)}
       className={`pointer-events-auto relative w-[372px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--nz-radius-md)] bg-nz-surface-low/95 backdrop-blur-xl border ${borderTone} shadow-[0_20px_50px_rgba(0,0,0,0.48),0_2px_10px_rgba(0,0,0,0.22)] ${animClass} ${className}`}
     >
       {/* Top bar: brand mark + category label + exact timestamp + queue indicator + dismiss */}
@@ -221,13 +215,13 @@ export function NotificationPopupCard({
         )}
       </div>
 
-      {/* Whisper-quiet auto-dismiss countdown hairline (pauses on hover) */}
+      {/* Whisper-quiet auto-dismiss countdown hairline */}
       <div className="h-[2px] w-full bg-nz-surface-high/60 overflow-hidden">
         <div
           key={`bar-${id}`}
           ref={progressRef}
           className={`h-full w-full nz-popup-progress-bar ${barTone} ${
-            paused || phase === 'exiting' ? 'nz-popup-progress-paused' : ''
+            phase === 'exiting' ? 'nz-popup-progress-paused' : ''
           }`}
         />
       </div>

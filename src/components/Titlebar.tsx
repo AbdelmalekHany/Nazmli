@@ -17,7 +17,6 @@ export function Titlebar() {
     clearNotifications,
     pushNotification,
     handleWindowControl,
-    toggleFullscreen,
   } = useNazmli();
 
   const isAr = data.preferences.language === 'ar';
@@ -37,9 +36,9 @@ export function Titlebar() {
   }, [notifOpen]);
 
   return (
-    <header className="sticky top-0 z-30 h-[52px] flex items-center justify-between gap-4 px-4 bg-nz-surface-lowest border-b border-nz-outline-variant select-none">
+    <header className="wails-drag-region sticky top-0 z-30 h-[52px] flex items-center justify-between gap-4 px-4 bg-nz-surface-lowest border-b border-nz-outline-variant select-none">
       {/* Left: Brand */}
-      <div className="flex items-center gap-3 min-w-0 shrink-0">
+      <div className="wails-no-drag flex items-center gap-3 min-w-0 shrink-0">
         <button
           type="button"
           onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
@@ -77,7 +76,7 @@ export function Titlebar() {
       </div>
 
       {/* Center: Global Search / Ctrl+K */}
-      <div className="flex-1 max-w-xl xl:max-w-2xl hidden sm:block">
+      <div className="wails-no-drag flex-1 max-w-xl xl:max-w-2xl hidden sm:block">
         <label className="relative flex items-center w-full">
           <Icon
             name="search"
@@ -104,7 +103,7 @@ export function Titlebar() {
       </div>
 
       {/* Right: Actions & Window controls */}
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="wails-no-drag flex items-center gap-2 shrink-0">
         <div className="relative" ref={popoverRef}>
           <button
             type="button"
@@ -202,16 +201,6 @@ export function Titlebar() {
             </div>
           )}
         </div>
-
-        <button
-          type="button"
-          onClick={toggleFullscreen}
-          aria-label={isAr ? 'ملء الشاشة F11' : 'Toggle fullscreen F11'}
-          title={isAr ? 'ملء الشاشة (F11)' : 'Fullscreen (F11)'}
-          className="inline-flex items-center justify-center w-8 h-8 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-on-surface transition-colors"
-        >
-          <Icon name={data.preferences.screenMode === 'fullscreen' ? 'fullscreen_exit' : 'fullscreen'} size={15} />
-        </button>
 
         <div className="flex items-center gap-0.5 ps-2 ms-1 border-s border-nz-outline-variant" aria-label={isAr ? 'عناصر التحكم في النافذة' : 'Window controls'}>
           <button

@@ -6,7 +6,6 @@ interface PopupBridgeAPI {
   GetActivePopup?: () => Promise<string>;
   PopupDismissed?: (id: string) => void;
   PopupAction?: (id: string, actionId: string) => void;
-  PopupSetPaused?: (id: string, paused: boolean) => void;
   ClearNotificationQueue?: () => void;
 }
 
@@ -33,7 +32,6 @@ function hexToRgbTuple(hex: string): string {
  */
 export function DesktopPopupWindow() {
   const [state, setState] = useState<HostPopupState>({ active: null, waitingCount: 0 });
-  const [paused, setPaused] = useState(false);
 
   const applyPayload = useCallback((raw: unknown) => {
     try {
@@ -91,13 +89,8 @@ export function DesktopPopupWindow() {
         durationMs={active.durationMs}
         waitingCount={state.waitingCount}
         phase="visible"
-        paused={paused}
         isAr={active.language === 'ar'}
         actions={active.actions}
-        onHoverChange={(h) => {
-          setPaused(h);
-          bridge?.PopupSetPaused?.(active.id, h);
-        }}
         onAction={(actionId) => bridge?.PopupAction?.(active.id, actionId)}
         onDismiss={() => bridge?.PopupDismissed?.(active.id)}
         onClearQueue={() => bridge?.ClearNotificationQueue?.()}

@@ -237,8 +237,6 @@ interface NazmliContextValue {
   activeNotification: QueuedNotification | null;
   queuedNotificationCount: number;
   popupPhase: 'entering' | 'visible' | 'exiting' | null;
-  popupHovered: boolean;
-  setPopupHovered: (hovered: boolean) => void;
   enqueueNotification: (input: {
     eventId?: string;
     title: string;
@@ -416,7 +414,6 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
   const [activeNotification, setActiveNotification] = useState<QueuedNotification | null>(null);
   const [queuedNotificationCount, setQueuedNotificationCount] = useState(0);
   const [popupPhase, setPopupPhase] = useState<'entering' | 'visible' | 'exiting' | null>(null);
-  const [popupHovered, setPopupHoveredState] = useState(false);
 
   const queueRef = useRef<QueuedNotification[]>([]);
   const activeNotifRef = useRef<QueuedNotification | null>(null);
@@ -424,9 +421,6 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
   const dismissTimerRef = useRef<number | null>(null);
   const gapTimerRef = useRef<number | null>(null);
   const enterTimerRef = useRef<number | null>(null);
-  const remainingMsRef = useRef<number>(0);
-  const startedAtRef = useRef<number>(0);
-  const pausedRef = useRef<boolean>(false);
 
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [notificationPermission, setNotificationPermission] = useState(() => getNotificationPermissionState());
@@ -506,8 +500,6 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     clearPopupTimers();
     popupPhaseRef.current = 'exiting';
     setPopupPhase('exiting');
-    pausedRef.current = false;
-    setPopupHoveredState(false);
 
     if (gapTimerRef.current !== null) {
       window.clearTimeout(gapTimerRef.current);
@@ -527,8 +519,6 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     if (dismissTimerRef.current !== null) {
       window.clearTimeout(dismissTimerRef.current);
     }
-    remainingMsRef.current = ms;
-    startedAtRef.current = Date.now();
     dismissTimerRef.current = window.setTimeout(() => {
       dismissTimerRef.current = null;
       dismissActiveNotification();
@@ -545,8 +535,6 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     setActiveNotification(next);
     popupPhaseRef.current = 'entering';
     setPopupPhase('entering');
-    pausedRef.current = false;
-    setPopupHoveredState(false);
 
     enterTimerRef.current = window.setTimeout(() => {
       enterTimerRef.current = null;
@@ -558,23 +546,6 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
 
     scheduleAutoDismissRef.current(next.durationMs);
   };
-
-  const setPopupHovered = useCallback((hovered: boolean) => {
-    setPopupHoveredState(hovered);
-    if (!activeNotifRef.current || popupPhaseRef.current === 'exiting') return;
-    if (hovered && !pausedRef.current) {
-      pausedRef.current = true;
-      if (dismissTimerRef.current !== null) {
-        window.clearTimeout(dismissTimerRef.current);
-        dismissTimerRef.current = null;
-      }
-      const elapsed = Date.now() - startedAtRef.current;
-      remainingMsRef.current = Math.max(600, remainingMsRef.current - elapsed);
-    } else if (!hovered && pausedRef.current) {
-      pausedRef.current = false;
-      scheduleAutoDismissRef.current(remainingMsRef.current);
-    }
-  }, []);
 
   const enqueueNotification = useCallback(
     (input: {
@@ -1089,7 +1060,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
           bgColor: data.preferences.bgColor,
         });
         setNotificationPermission(getNotificationPermissionState());
-        if (res === 'native') return;
+        if (res !== 'in-app') return;
       }
 
       // Browser / preview mode: render in our single-slot Telegram-style floating popup queue
@@ -2744,8 +2715,6 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     activeNotification,
     queuedNotificationCount,
     popupPhase,
-    popupHovered,
-    setPopupHovered,
     enqueueNotification,
     dismissActiveNotification,
     clearNotificationQueue,
