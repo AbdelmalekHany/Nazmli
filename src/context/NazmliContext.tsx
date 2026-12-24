@@ -1,0 +1,2765 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CURATED_AYAT,
+  CURATED_AZKAR,
+  CURATED_DUAA,
+  DEFAULT_HABIT_LISTS,
+  DEFAULT_PREFERENCES,
+  TASBIH_PHRASES,
+  cadenceToMinutes,
+  clampCustomCadenceMinutes,
+  computeLevelFromXP,
+  createInitialData,
+  getTodayISO,
+  getWeekStartISO,
+  offsetDateISO,
+} from '../data/defaults';
+import type {
+  ActivityEntry,
+  AppDataState,
+  AyahItem,
+  AzkarItem,
+  DhikrPhrase,
+  DuaaItem,
+  FocusSession,
+  HabitItem,
+  HabitList,
+  NotificationAction,
+  NotificationItem,
+  PopupNotificationKind,
+  PrayerKey,
+  PrayerSchedule,
+  PreferencesState,
+  QueuedNotification,
+  RepeatRule,
+  TaskCategory,
+  TaskItem,
+  ViewId,
+  WindowsPopupKind,
+  WorkingHoursConfig,
+} from '../types/nazmli';
+import { playAlarmTone, playPrayerPreview, playSubtleTick, playVoiceCue } from '../utils/audio';
+import {
+  clearExternalPopupQueue,
+  dispatchExternalPopup,
+  getNotificationPermissionState,
+  isNativeHostAvailable,
+  isWithinQuietHours,
+  setDesktopTaskbarBadge,
+  subscribeToHostEvents,
+  syncAutoStartWithHost,
+  syncFocusTimerWithHost,
+  syncScheduleWithHost,
+  triggerDesktopWindowAction,
+} from '../utils/desktopBridge';
+import {
+  CATCHUP_WINDOW_MS,
+  collectTodayScheduledEvents,
+  formatHHMM,
+  getDurationForPopupKind,
+  getNextTimerDelayMs,
+  getPriorityForPopupKind,
+  loadFiredEvents,
+  persistFiredEvents,
+} from '../utils/notificationScheduler';
+import { calculatePrayerTimes } from '../utils/prayerTimes';
+import { localizePrayerName } from '../utils/i18n';
+
+const STORAGE_KEY = 'nazmli_desktop_state_v2';
+const AUTO_BACKUP_KEY = 'nazmli_desktop_auto_backup_latest';
+
+export type TimerMode = 'focus' | 'short-break' | 'long-break';
+
+export interface ToastMessage {
+  id: string;
+  message: string;
+  kind?: 'success' | 'info' | 'warning' | 'level-up';
+  undoLabel?: string;
+  onUndo?: () => void;
+  subtitle?: string;
+}
+
+export function timeStringToMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+interface NazmliContextValue {
+  data: AppDataState;
+  activeView: ViewId;
+  setActiveView: (view: ViewId) => void;
+  sidebarCollapsed: boolean;
+  setSidebarCollapsed: (collapsed: boolean) => void;
+  commandOpen: boolean;
+  setCommandOpen: (open: boolean) => void;
+  trayMinimized: boolean;
+  setTrayMinimized: (min: boolean) => void;
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
+  prayers: PrayerSchedule;
+  nowMinutes: number;
+  pendingCount: number;
+  todayPendingCount: number;
+  levelInfo: ReturnType<typeof computeLevelFromXP>;
+  notificationPermission: ReturnType<typeof getNotificationPermissionState>;
+
+  // Live midnight-rolled-over today ISO string (YYYY-MM-DD)
+  todayISO: string;
+
+  // Modals & cross-view actions
+  taskDetailsId: string | null;
+  setTaskDetailsId: (id: string | null) => void;
+  addTaskModalOpen: boolean;
+  setAddTaskModalOpen: (open: boolean) => void;
+  addTaskDefaultDate: string | null;
+  addTaskDefaultStartTime: string | null;
+  openAddTaskModal: (defaultDate?: string, defaultStartTime?: string) => void;
+  dailyReviewOpen: boolean;
+  setDailyReviewOpen: (open: boolean) => void;
+  habitCalendarId: string | null;
+  setHabitCalendarId: (id: string | null) => void;
+  setupModalOpen: boolean;
+  setSetupModalOpen: (open: boolean) => void;
+  popupPreviewKind: WindowsPopupKind | null;
+  setPopupPreviewKind: (kind: WindowsPopupKind | null) => void;
+  plannerAssistantFocusTick: number;
+  focusPlannerAssistant: () => void;
+
+  // Live shared Pomodoro timer state
+  timerMode: TimerMode;
+  timerDurationMin: number;
+  timerSecondsLeft: number;
+  timerRunning: boolean;
+  timerTaskId: string;
+  setTimerTaskId: (id: string) => void;
+  setTimerDurationMin: (min: number) => void;
+  setPomodoroDurations: (focusMin: number, shortMin: number, longMin: number) => void;
+  toggleTimerRunning: () => void;
+  resetTimer: () => void;
+  switchTimerMode: (mode: TimerMode) => void;
+  startFocusSession: () => void;
+  pauseFocusSession: () => void;
+  extendTimerMinutes: (deltaMin?: number) => void;
+  completeTimerSession: (manualEarly?: boolean) => void;
+
+  isFocusing: boolean;
+
+  updatePreferences: (patch: Partial<PreferencesState>) => void;
+  resetPreferences: () => void;
+  completeOnboarding: (patch: Partial<PreferencesState>) => void;
+
+  addTask: (task: Omit<TaskItem, 'id' | 'completed'>) => TaskItem;
+  updateTask: (id: string, patch: Partial<TaskItem>) => void;
+  toggleTask: (id: string) => void;
+  markTaskFailed: (id: string) => void;
+  duplicateTask: (id: string) => TaskItem | null;
+  deleteTask: (id: string) => void;
+  clearCompletedTasks: () => void;
+  replaceTasks: (tasks: TaskItem[]) => void;
+  restoreDataSnapshot: (snapshot: AppDataState) => void;
+  carryOverTasksToTomorrow: (taskIds?: string[]) => void;
+  toggleTaskSubtask: (taskId: string, subtaskId: string) => void;
+  addTaskSubtask: (taskId: string, title: string) => void;
+  deleteTaskSubtask: (taskId: string, subtaskId: string) => void;
+
+  addHabit: (name: string, nameAr: string, category: TaskCategory, targetPerWeek: number, listId: string, spiritual?: boolean) => void;
+  toggleHabitDate: (id: string, date: string) => void;
+  deleteHabit: (id: string) => void;
+  addHabitList: (name: string) => HabitList;
+  renameHabitList: (id: string, name: string) => void;
+  deleteHabitList: (id: string) => void;
+
+  updateWorkingHours: (patch: Partial<WorkingHoursConfig>) => void;
+
+  togglePrayerLogged: (key: PrayerKey) => void;
+
+  logFocusSession: (session: Omit<FocusSession, 'id' | 'completedAt' | 'date'>) => void;
+
+  tapTasbih: () => void;
+  resetTasbih: () => void;
+  setTasbihTarget: (target: 33 | 99 | 100) => void;
+  cycleTasbihPhrase: (step?: 1 | -1) => void;
+  setTasbihPhrase: (index: number) => void;
+
+  allAyat: AyahItem[];
+  allAzkar: AzkarItem[];
+  allDuaa: DuaaItem[];
+  allDhikrPhrases: DhikrPhrase[];
+  addCustomAyah: (item: Omit<AyahItem, 'id' | 'custom'>) => void;
+  deleteCustomAyah: (id: string) => void;
+  addCustomAzkar: (item: Omit<AzkarItem, 'id' | 'custom'>) => void;
+  deleteCustomAzkar: (id: string) => void;
+  addCustomDuaa: (item: Omit<DuaaItem, 'id' | 'custom'>) => void;
+  deleteCustomDuaa: (id: string) => void;
+  addCustomDhikr: (item: Omit<DhikrPhrase, 'id' | 'custom'>) => void;
+  deleteCustomDhikr: (id: string) => void;
+
+  shortcutsOpen: boolean;
+  setShortcutsOpen: (open: boolean) => void;
+
+  setEveningReviewNote: (note: string) => void;
+
+  markAllNotificationsRead: () => void;
+  clearNotifications: () => void;
+  pushNotification: (
+    title: string,
+    body: string,
+    kind?: NotificationItem['kind'],
+    sendExternal?: boolean,
+    opts?: {
+      eventId?: string;
+      popupKind?: PopupNotificationKind;
+      timestamp?: string;
+      actions?: NotificationAction[];
+      onAction?: (actionId: string) => void;
+      skipIfNativeScheduled?: boolean;
+    }
+  ) => Promise<void>;
+  triggerAyahNow: () => Promise<void>;
+  triggerAzkarNow: () => Promise<void>;
+  triggerDuaaNow: () => Promise<void>;
+  sendAyahItemNow: (item: AyahItem) => Promise<void>;
+  sendAzkarItemNow: (item: AzkarItem) => Promise<void>;
+  sendDuaaItemNow: (item: DuaaItem) => Promise<void>;
+  requestOSNotifications: () => Promise<void>;
+
+  exportBackupJSON: () => string;
+  downloadBackupFile: () => void;
+  copyBackupToClipboard: () => Promise<void>;
+  inspectBackupJSON: (raw: string) => { ok: true; tasksCount: number; habitsCount: number; sessionsCount: number; savedAt?: string; data: Partial<AppDataState> } | { ok: false; error: string };
+  applyParsedBackup: (payload: Partial<AppDataState>) => void;
+  restoreBackupFromJSON: (raw: string) => { ok: boolean; error?: string };
+
+  handleWindowControl: (action: 'minimize' | 'maximize' | 'close') => void;
+  toggleFullscreen: () => void;
+
+  // Single-slot floating notification queue
+  activeNotification: QueuedNotification | null;
+  queuedNotificationCount: number;
+  popupPhase: 'entering' | 'visible' | 'exiting' | null;
+  popupHovered: boolean;
+  setPopupHovered: (hovered: boolean) => void;
+  enqueueNotification: (input: {
+    eventId?: string;
+    title: string;
+    body?: string;
+    subtitle?: string;
+    kind: PopupNotificationKind;
+    timestamp?: string;
+    durationMs?: number;
+    priority?: number;
+    actions?: NotificationAction[];
+    undoLabel?: string;
+    onUndo?: () => void;
+    onAction?: (actionId: string) => void;
+  }) => void;
+  dismissActiveNotification: () => void;
+  clearNotificationQueue: () => void;
+  triggerPopupAction: (actionId: string) => void;
+
+  toasts: ToastMessage[];
+  showToast: (message: string, kind?: ToastMessage['kind'], opts?: { undoLabel?: string; onUndo?: () => void; subtitle?: string }) => void;
+  dismissToast: (id: string) => void;
+}
+
+const NazmliContext = createContext<NazmliContextValue | null>(null);
+
+function hexToRgbTuple(hex: string): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return '4, 225, 153';
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if ([r, g, b].some(Number.isNaN)) return '4, 225, 153';
+  return `${r}, ${g}, ${b}`;
+}
+
+function computeIconFilter(hex: string): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return 'none';
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  if ([r, g, b].some(Number.isNaN)) return 'none';
+
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const l = (max + min) / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+
+  if (s < 0.08) {
+    return `saturate(${Math.max(0.08, s * 2).toFixed(2)})`;
+  }
+
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
+  }
+
+  // Native emerald clip hue in /assets/nazmli-icon.png is 158.8deg, sat 0.95
+  let delta = h - 158.8;
+  while (delta > 180) delta -= 360;
+  while (delta < -180) delta += 360;
+
+  if (Math.abs(delta) < 3 && Math.abs(s - 0.95) < 0.1) return 'none';
+
+  const satScale = Math.max(0.25, Math.min(1.15, s / 0.9));
+  return `hue-rotate(${delta.toFixed(1)}deg) saturate(${satScale.toFixed(2)})`;
+}
+
+function shiftHex(hex: string, delta: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return hex;
+  const clamp = (n: number) => Math.max(0, Math.min(255, n));
+  const r = clamp(parseInt(clean.slice(0, 2), 16) + delta);
+  const g = clamp(parseInt(clean.slice(2, 4), 16) + delta);
+  const b = clamp(parseInt(clean.slice(4, 6), 16) + delta);
+  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function migrateState(parsed: Partial<AppDataState>): AppDataState {
+  const initial = createInitialData();
+  const habitLists = Array.isArray(parsed.habitLists) && parsed.habitLists.length > 0 ? parsed.habitLists : DEFAULT_HABIT_LISTS.map((l) => ({ ...l }));
+  const validListIds = new Set(habitLists.map((l) => l.id));
+  const habits = Array.isArray(parsed.habits)
+    ? parsed.habits.map((h) => ({
+        ...h,
+        listId: h.listId && validListIds.has(h.listId) ? h.listId : h.spiritual ? 'islamic' : habitLists[0]?.id ?? 'general',
+      }))
+    : initial.habits;
+
+  return {
+    ...initial,
+    ...parsed,
+    preferences: {
+      ...DEFAULT_PREFERENCES,
+      ...(parsed.preferences ?? {}),
+      ayahCustomMinutes: clampCustomCadenceMinutes(parsed.preferences?.ayahCustomMinutes ?? DEFAULT_PREFERENCES.ayahCustomMinutes),
+      azkarCustomMinutes: clampCustomCadenceMinutes(parsed.preferences?.azkarCustomMinutes ?? DEFAULT_PREFERENCES.azkarCustomMinutes),
+      duaaCustomMinutes: clampCustomCadenceMinutes(parsed.preferences?.duaaCustomMinutes ?? DEFAULT_PREFERENCES.duaaCustomMinutes),
+    },
+    tasbih: { ...initial.tasbih, ...(parsed.tasbih ?? {}) },
+    habitLists,
+    habits,
+    tasks: Array.isArray(parsed.tasks) ? parsed.tasks : initial.tasks,
+    sessions: Array.isArray(parsed.sessions) ? parsed.sessions : initial.sessions,
+    activityLog: Array.isArray(parsed.activityLog) ? parsed.activityLog : initial.activityLog,
+    workingHours: parsed.workingHours && typeof parsed.workingHours === 'object'
+      ? { ...initial.workingHours, ...parsed.workingHours }
+      : initial.workingHours,
+    notifications: Array.isArray(parsed.notifications) ? parsed.notifications : initial.notifications,
+    prayedByDate: parsed.prayedByDate && typeof parsed.prayedByDate === 'object' ? parsed.prayedByDate : initial.prayedByDate,
+    customAyat: Array.isArray(parsed.customAyat) ? parsed.customAyat : [],
+    customAzkar: Array.isArray(parsed.customAzkar) ? parsed.customAzkar : [],
+    customDuaa: Array.isArray(parsed.customDuaa) ? parsed.customDuaa : [],
+    customDhikrPhrases: Array.isArray(parsed.customDhikrPhrases) ? parsed.customDhikrPhrases : [],
+    awardedMilestonesByWeek:
+      parsed.awardedMilestonesByWeek && typeof parsed.awardedMilestonesByWeek === 'object'
+        ? parsed.awardedMilestonesByWeek
+        : {},
+    onboardingCompleted: typeof parsed.onboardingCompleted === 'boolean' ? parsed.onboardingCompleted : true,
+    pomodoroFocusMin: typeof parsed.pomodoroFocusMin === 'number' ? parsed.pomodoroFocusMin : 25,
+    pomodoroShortMin: typeof parsed.pomodoroShortMin === 'number' ? parsed.pomodoroShortMin : 5,
+    pomodoroLongMin: typeof parsed.pomodoroLongMin === 'number' ? parsed.pomodoroLongMin : 15,
+  };
+}
+
+function getNextRepeatDateISO(baseISO: string, repeat: RepeatRule, workingDays: number[]): string {
+  const safeBase = /^\d{4}-\d{2}-\d{2}$/.test(baseISO) ? baseISO : getTodayISO();
+  const d = new Date(`${safeBase}T12:00:00`);
+  if (repeat === 'weekly') {
+    d.setDate(d.getDate() + 7);
+  } else if (repeat === 'weekdays') {
+    const allowed = workingDays.length > 0 ? new Set(workingDays) : new Set([1, 2, 3, 4, 5]);
+    for (let i = 1; i <= 7; i++) {
+      d.setDate(d.getDate() + 1);
+      if (allowed.has(d.getDay())) break;
+    }
+  } else {
+    d.setDate(d.getDate() + 1);
+  }
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export const HABIT_WEEKLY_MILESTONES: Array<{ id: string; goal: number; xp: number; labelEn: string; labelAr: string }> = [
+  { id: 'w7', goal: 7, xp: 50, labelEn: '7-day rhythm', labelAr: 'إيقاع ٧ أيام' },
+  { id: 'w15', goal: 15, xp: 100, labelEn: '15 weekly check-offs', labelAr: '١٥ إنجازاً أسبوعياً' },
+  { id: 'w25', goal: 25, xp: 180, labelEn: '25 weekly check-offs', labelAr: '٢٥ إنجازاً أسبوعياً' },
+];
+
+function loadState(): AppDataState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createInitialData();
+    const parsed = JSON.parse(raw) as Partial<AppDataState>;
+    return migrateState(parsed);
+  } catch {
+    return createInitialData();
+  }
+}
+
+export function NazmliProvider({ children }: { children: React.ReactNode }) {
+  const [data, setData] = useState<AppDataState>(() => loadState());
+  const [activeView, setActiveView] = useState<ViewId>('home');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
+    () => loadState().preferences.sidebarDefault === 'collapsed'
+  );
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [trayMinimized, setTrayMinimized] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeNotification, setActiveNotification] = useState<QueuedNotification | null>(null);
+  const [queuedNotificationCount, setQueuedNotificationCount] = useState(0);
+  const [popupPhase, setPopupPhase] = useState<'entering' | 'visible' | 'exiting' | null>(null);
+  const [popupHovered, setPopupHoveredState] = useState(false);
+
+  const queueRef = useRef<QueuedNotification[]>([]);
+  const activeNotifRef = useRef<QueuedNotification | null>(null);
+  const popupPhaseRef = useRef<'entering' | 'visible' | 'exiting' | null>(null);
+  const dismissTimerRef = useRef<number | null>(null);
+  const gapTimerRef = useRef<number | null>(null);
+  const enterTimerRef = useRef<number | null>(null);
+  const remainingMsRef = useRef<number>(0);
+  const startedAtRef = useRef<number>(0);
+  const pausedRef = useRef<boolean>(false);
+
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const [notificationPermission, setNotificationPermission] = useState(() => getNotificationPermissionState());
+  const firedEventsRef = useRef<Map<string, number>>(loadFiredEvents());
+  const ayahIndexRef = useRef(0);
+  const azkarIndexRef = useRef(0);
+  const duaaIndexRef = useRef(0);
+  const nextAyahAtRef = useRef<number | null>(null);
+  const nextAzkarAtRef = useRef<number | null>(null);
+  const nextDuaaAtRef = useRef<number | null>(null);
+  const timerEndTimeMsRef = useRef<number | null>(null);
+  const actionHandlersRef = useRef<{
+    markPrayed: (key: PrayerKey) => void;
+    startFocus: () => void;
+    startShortBreak: () => void;
+    openReview: () => void;
+  }>({
+    markPrayed: () => {},
+    startFocus: () => {},
+    startShortBreak: () => {},
+    openReview: () => {},
+  });
+
+  // Modals & cross-view state
+  const [taskDetailsId, setTaskDetailsId] = useState<string | null>(null);
+  const [addTaskModalOpen, setAddTaskModalOpen] = useState(false);
+  const [addTaskDefaultDate, setAddTaskDefaultDate] = useState<string | null>(null);
+  const [addTaskDefaultStartTime, setAddTaskDefaultStartTime] = useState<string | null>(null);
+  const [dailyReviewOpen, setDailyReviewOpen] = useState(false);
+  const [habitCalendarId, setHabitCalendarId] = useState<string | null>(null);
+  const [setupModalOpen, setSetupModalOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [popupPreviewKind, setPopupPreviewKind] = useState<WindowsPopupKind | null>(null);
+  const [plannerAssistantFocusTick, setPlannerAssistantFocusTick] = useState(0);
+
+  // Shared live Focus timer state — wall-clock endTimeMs ensures exact completion
+  const initialFocusMin = data.pomodoroFocusMin ?? 25;
+  const [timerMode, setTimerMode] = useState<TimerMode>('focus');
+  const [timerDurationMin, setTimerDurationMinState] = useState(initialFocusMin);
+  const [timerSecondsLeft, setTimerSecondsLeft] = useState(initialFocusMin * 60);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [timerSyncTick, setTimerSyncTick] = useState(0);
+  const [timerTaskId, setTimerTaskId] = useState<string>(() => {
+    const first = loadState().tasks.find((t) => !t.completed && !t.failed);
+    return first?.id ?? '';
+  });
+
+  const isFocusing = timerRunning && timerMode === 'focus';
+
+  const openAddTaskModal = useCallback((defaultDate?: string, defaultStartTime?: string) => {
+    setAddTaskDefaultDate(defaultDate ?? getTodayISO());
+    setAddTaskDefaultStartTime(defaultStartTime ?? null);
+    setAddTaskModalOpen(true);
+  }, []);
+
+  const focusPlannerAssistant = useCallback(() => {
+    setActiveView('planner');
+    setPlannerAssistantFocusTick((n) => n + 1);
+  }, []);
+
+  const clearPopupTimers = useCallback(() => {
+    if (dismissTimerRef.current !== null) {
+      window.clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = null;
+    }
+    if (enterTimerRef.current !== null) {
+      window.clearTimeout(enterTimerRef.current);
+      enterTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleAutoDismissRef = useRef<(ms: number) => void>(() => {});
+  const activateNextRef = useRef<() => void>(() => {});
+
+  const dismissActiveNotification = useCallback(() => {
+    if (!activeNotifRef.current || popupPhaseRef.current === 'exiting') return;
+    clearPopupTimers();
+    popupPhaseRef.current = 'exiting';
+    setPopupPhase('exiting');
+    pausedRef.current = false;
+    setPopupHoveredState(false);
+
+    if (gapTimerRef.current !== null) {
+      window.clearTimeout(gapTimerRef.current);
+    }
+    // 210ms exit animation + 140ms calm breathing gap before next queued card enters
+    gapTimerRef.current = window.setTimeout(() => {
+      gapTimerRef.current = null;
+      activeNotifRef.current = null;
+      setActiveNotification(null);
+      popupPhaseRef.current = null;
+      setPopupPhase(null);
+      activateNextRef.current();
+    }, 350);
+  }, [clearPopupTimers]);
+
+  scheduleAutoDismissRef.current = (ms: number) => {
+    if (dismissTimerRef.current !== null) {
+      window.clearTimeout(dismissTimerRef.current);
+    }
+    remainingMsRef.current = ms;
+    startedAtRef.current = Date.now();
+    dismissTimerRef.current = window.setTimeout(() => {
+      dismissTimerRef.current = null;
+      dismissActiveNotification();
+    }, Math.max(250, ms));
+  };
+
+  activateNextRef.current = () => {
+    if (activeNotifRef.current || gapTimerRef.current !== null) return;
+    const next = queueRef.current.shift();
+    setQueuedNotificationCount(queueRef.current.length);
+    if (!next) return;
+
+    activeNotifRef.current = next;
+    setActiveNotification(next);
+    popupPhaseRef.current = 'entering';
+    setPopupPhase('entering');
+    pausedRef.current = false;
+    setPopupHoveredState(false);
+
+    enterTimerRef.current = window.setTimeout(() => {
+      enterTimerRef.current = null;
+      if (activeNotifRef.current?.id === next.id && popupPhaseRef.current === 'entering') {
+        popupPhaseRef.current = 'visible';
+        setPopupPhase('visible');
+      }
+    }, 280);
+
+    scheduleAutoDismissRef.current(next.durationMs);
+  };
+
+  const setPopupHovered = useCallback((hovered: boolean) => {
+    setPopupHoveredState(hovered);
+    if (!activeNotifRef.current || popupPhaseRef.current === 'exiting') return;
+    if (hovered && !pausedRef.current) {
+      pausedRef.current = true;
+      if (dismissTimerRef.current !== null) {
+        window.clearTimeout(dismissTimerRef.current);
+        dismissTimerRef.current = null;
+      }
+      const elapsed = Date.now() - startedAtRef.current;
+      remainingMsRef.current = Math.max(600, remainingMsRef.current - elapsed);
+    } else if (!hovered && pausedRef.current) {
+      pausedRef.current = false;
+      scheduleAutoDismissRef.current(remainingMsRef.current);
+    }
+  }, []);
+
+  const enqueueNotification = useCallback(
+    (input: {
+      eventId?: string;
+      title: string;
+      body?: string;
+      subtitle?: string;
+      kind: PopupNotificationKind;
+      timestamp?: string;
+      durationMs?: number;
+      priority?: number;
+      actions?: NotificationAction[];
+      undoLabel?: string;
+      onUndo?: () => void;
+      onAction?: (actionId: string) => void;
+    }) => {
+      const now = Date.now();
+      const id = `notif-q-${now}-${Math.random().toString(36).slice(2, 6)}`;
+      const eventId = input.eventId ?? id;
+
+      // Strictly deduplicate against active card and pending queue
+      if (activeNotifRef.current?.eventId === eventId) return;
+      if (queueRef.current.some((q) => q.eventId === eventId)) return;
+
+      const item: QueuedNotification = {
+        id,
+        eventId,
+        title: input.title,
+        body: input.body,
+        subtitle: input.subtitle,
+        kind: input.kind,
+        timestamp: input.timestamp ?? formatHHMM(new Date(now)),
+        createdAtMs: now,
+        durationMs: input.durationMs ?? getDurationForPopupKind(input.kind, Boolean(input.onUndo)),
+        priority: input.priority ?? getPriorityForPopupKind(input.kind),
+        actions: input.actions,
+        undoLabel: input.undoLabel,
+        onUndo: input.onUndo,
+        onAction: input.onAction,
+      };
+
+      // Priority-sorted FIFO insertion (cap backlog at 12 so it never spirals)
+      queueRef.current.push(item);
+      queueRef.current.sort((a, b) => b.priority - a.priority || a.createdAtMs - b.createdAtMs);
+      if (queueRef.current.length > 12) {
+        queueRef.current = queueRef.current.slice(0, 12);
+      }
+      setQueuedNotificationCount(queueRef.current.length);
+
+      if (!activeNotifRef.current && gapTimerRef.current === null) {
+        activateNextRef.current();
+      }
+    },
+    []
+  );
+
+  const clearNotificationQueue = useCallback(() => {
+    queueRef.current = [];
+    setQueuedNotificationCount(0);
+    clearExternalPopupQueue();
+    dismissActiveNotification();
+  }, [dismissActiveNotification]);
+
+  const triggerPopupAction = useCallback(
+    (actionId: string) => {
+      const active = activeNotifRef.current;
+      if (!active) return;
+      if (active.onAction) {
+        active.onAction(actionId);
+      } else if (actionId.startsWith('mark-prayed:')) {
+        const key = actionId.split(':')[1] as PrayerKey;
+        actionHandlersRef.current.markPrayed(key);
+      } else if (actionId === 'start-focus') {
+        actionHandlersRef.current.startFocus();
+      } else if (actionId === 'start-break') {
+        actionHandlersRef.current.startShortBreak();
+      } else if (actionId === 'open-review') {
+        actionHandlersRef.current.openReview();
+      }
+      dismissActiveNotification();
+    },
+    [dismissActiveNotification]
+  );
+
+  useEffect(() => {
+    return () => {
+      clearPopupTimers();
+      if (gapTimerRef.current !== null) window.clearTimeout(gapTimerRef.current);
+    };
+  }, [clearPopupTimers]);
+
+  const showToast = useCallback(
+    (
+      message: string,
+      kind: ToastMessage['kind'] = 'success',
+      opts?: { undoLabel?: string; onUndo?: () => void; subtitle?: string }
+    ) => {
+      enqueueNotification({
+        title: message,
+        subtitle: opts?.subtitle,
+        kind: kind ?? 'success',
+        undoLabel: opts?.undoLabel,
+        onUndo: opts?.onUndo,
+      });
+    },
+    [enqueueNotification]
+  );
+
+  const dismissToast = useCallback(
+    (id: string) => {
+      if (activeNotifRef.current?.id === id) {
+        dismissActiveNotification();
+      }
+    },
+    [dismissActiveNotification]
+  );
+
+  const toasts = useMemo<ToastMessage[]>(() => {
+    if (!activeNotification) return [];
+    const kind: ToastMessage['kind'] =
+      activeNotification.kind === 'level-up'
+        ? 'level-up'
+        : activeNotification.kind === 'warning'
+          ? 'warning'
+          : activeNotification.kind === 'info'
+            ? 'info'
+            : 'success';
+    return [
+      {
+        id: activeNotification.id,
+        message: activeNotification.title,
+        subtitle: activeNotification.subtitle ?? activeNotification.body,
+        kind,
+        undoLabel: activeNotification.undoLabel,
+        onUndo: activeNotification.onUndo,
+      },
+    ];
+  }, [activeNotification]);
+
+  const isAr = data.preferences.language === 'ar';
+
+  const prevLevelRef = useRef<number>(computeLevelFromXP(data.xp).level);
+  useEffect(() => {
+    const info = computeLevelFromXP(data.xp);
+    if (info.level > prevLevelRef.current) {
+      showToast(
+        isAr ? `المستوى ${info.level} · ${info.titleAr}` : `Level ${info.level} · ${info.title}`,
+        'level-up',
+        {
+          subtitle: isAr
+            ? `تجاوزت ${info.level * 220 - 220} نقطة XP! واصل التقدم.`
+            : `You crossed ${info.level * 220 - 220} XP! Keep going.`,
+        }
+      );
+    }
+    prevLevelRef.current = info.level;
+  }, [data.xp, isAr, showToast]);
+
+  // Persist to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [data]);
+
+  // Automatic weekly local backup snapshot (only once user has actual data)
+  useEffect(() => {
+    if (!data.preferences.autoWeeklyBackup) return;
+    const hasData =
+      data.tasks.length > 0 ||
+      data.habits.length > 0 ||
+      data.sessions.length > 0 ||
+      data.xp > 0;
+    if (!hasData) return;
+    const today = getTodayISO();
+    const last = data.lastAutoBackupISO;
+    const shouldBackup = !last || Date.now() - new Date(`${last}T00:00:00`).getTime() >= 7 * 86400000;
+    if (!shouldBackup) return;
+    try {
+      localStorage.setItem(
+        AUTO_BACKUP_KEY,
+        JSON.stringify({ app: 'Nazmli Desktop', version: 1, savedAt: new Date().toISOString(), data })
+      );
+      const label = data.preferences.language === 'ar'
+        ? `تلقائي · ${new Date().toLocaleDateString('ar-EG', { month: 'short', day: 'numeric' })}`
+        : `Auto · ${new Date().toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+      setData((prev) => ({
+        ...prev,
+        lastAutoBackupISO: today,
+        preferences: { ...prev.preferences, lastBackupAt: label },
+      }));
+    } catch {
+      // ignore
+    }
+  }, [data]);
+
+  // Ticker for prayer countdowns & live clock
+  useEffect(() => {
+    const interval = window.setInterval(() => setNowTick(Date.now()), 30000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const nowMinutes = useMemo(() => {
+    const d = new Date(nowTick);
+    return d.getHours() * 60 + d.getMinutes();
+  }, [nowTick]);
+
+  const prayers = useMemo(() => {
+    return calculatePrayerTimes({
+      date: new Date(nowTick),
+      city: data.preferences.city,
+      customLat: data.preferences.customLat,
+      customLng: data.preferences.customLng,
+      customTimezone: data.preferences.customTimezone,
+      method: data.preferences.calculationMethod,
+      asrMethod: data.preferences.asrMethod,
+    });
+  }, [
+    nowTick,
+    data.preferences.city,
+    data.preferences.customLat,
+    data.preferences.customLng,
+    data.preferences.customTimezone,
+    data.preferences.calculationMethod,
+    data.preferences.asrMethod,
+  ]);
+
+  const pendingCount = useMemo(() => data.tasks.filter((t) => !t.completed && !t.failed).length, [data.tasks]);
+  const todayISO = useMemo(() => {
+    const d = new Date(nowTick);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }, [Math.floor(nowTick / 60000)]);
+  const todayPendingCount = useMemo(
+    () => data.tasks.filter((t) => !t.completed && !t.failed && t.dueDate <= todayISO).length,
+    [data.tasks, todayISO]
+  );
+  const levelInfo = useMemo(() => computeLevelFromXP(data.xp), [data.xp]);
+
+  // Apply live theme, bg color, accent color, font scale, corner roundness, RTL dir
+  // Uses exact Stitch Velvet Forest hex ladder when on default #0B1513
+  useEffect(() => {
+    const prefs = data.preferences;
+    const root = document.documentElement;
+    const isDark = prefs.theme === 'dark';
+
+    root.classList.toggle('dark', isDark);
+    root.dir = prefs.language === 'ar' ? 'rtl' : 'ltr';
+    root.lang = prefs.language;
+
+    const bg = prefs.bgColor.toUpperCase();
+    root.style.setProperty('--nz-bg', prefs.bgColor);
+    if (isDark) {
+      if (bg === '#0B1513') {
+        root.style.setProperty('--nz-surface-lowest', '#06100E');
+        root.style.setProperty('--nz-surface-low', '#131D1B');
+        root.style.setProperty('--nz-surface', '#17221F');
+        root.style.setProperty('--nz-surface-high', '#222C2A');
+        root.style.setProperty('--nz-surface-highest', '#2D3734');
+        root.style.setProperty('--nz-on-surface', '#DAE5E1');
+        root.style.setProperty('--nz-on-surface-variant', '#BACAC5');
+        root.style.setProperty('--nz-outline', '#859490');
+        root.style.setProperty('--nz-outline-variant', '#3C4A46');
+      } else {
+        root.style.setProperty('--nz-surface-lowest', shiftHex(prefs.bgColor, -6));
+        root.style.setProperty('--nz-surface-low', shiftHex(prefs.bgColor, 8));
+        root.style.setProperty('--nz-surface', shiftHex(prefs.bgColor, 13));
+        root.style.setProperty('--nz-surface-high', shiftHex(prefs.bgColor, 22));
+        root.style.setProperty('--nz-surface-highest', shiftHex(prefs.bgColor, 32));
+        root.style.setProperty('--nz-on-surface', '#DAE5E1');
+        root.style.setProperty('--nz-on-surface-variant', '#BACAC5');
+        root.style.setProperty('--nz-outline', '#859490');
+        root.style.setProperty('--nz-outline-variant', shiftHex(prefs.bgColor, 46));
+      }
+      root.style.setProperty('--nz-primary', prefs.accentColor);
+      root.style.setProperty('--nz-primary-container', prefs.accentColor);
+      root.style.setProperty('--nz-on-primary', '#003823');
+      root.style.setProperty('--nz-on-primary-container', '#003823');
+      root.style.setProperty('--nz-secondary', '#FFB2B9');
+      root.style.setProperty('--nz-secondary-container', '#891933');
+      root.style.setProperty('--nz-on-secondary-container', '#FFD9DC');
+    } else {
+      if (bg === '#F1FCF8') {
+        root.style.setProperty('--nz-surface-lowest', '#FFFFFF');
+        root.style.setProperty('--nz-surface-low', '#EBF6F2');
+        root.style.setProperty('--nz-surface', '#E5F0EC');
+        root.style.setProperty('--nz-surface-high', '#DFEBE7');
+        root.style.setProperty('--nz-surface-highest', '#DAE5E1');
+        root.style.setProperty('--nz-on-surface', '#131D1B');
+        root.style.setProperty('--nz-on-surface-variant', '#3C4A46');
+        root.style.setProperty('--nz-outline', '#6B7A76');
+        root.style.setProperty('--nz-outline-variant', '#BACAC5');
+      } else {
+        root.style.setProperty('--nz-surface-lowest', '#FFFFFF');
+        root.style.setProperty('--nz-surface-low', shiftHex(prefs.bgColor, -4));
+        root.style.setProperty('--nz-surface', shiftHex(prefs.bgColor, -9));
+        root.style.setProperty('--nz-surface-high', shiftHex(prefs.bgColor, -15));
+        root.style.setProperty('--nz-surface-highest', shiftHex(prefs.bgColor, -21));
+        root.style.setProperty('--nz-on-surface', '#131D1B');
+        root.style.setProperty('--nz-on-surface-variant', '#3C4A46');
+        root.style.setProperty('--nz-outline', '#6B7A76');
+        root.style.setProperty('--nz-outline-variant', shiftHex(prefs.bgColor, -38));
+      }
+      root.style.setProperty('--nz-primary', prefs.accentColor.toUpperCase() === '#04E199' ? '#006C47' : prefs.accentColor);
+      root.style.setProperty('--nz-primary-container', prefs.accentColor);
+      root.style.setProperty('--nz-on-primary', '#FFFFFF');
+      root.style.setProperty('--nz-on-primary-container', '#003823');
+      root.style.setProperty('--nz-secondary', '#A93349');
+      root.style.setProperty('--nz-secondary-container', '#FE7488');
+      root.style.setProperty('--nz-on-secondary-container', '#730425');
+    }
+
+    const activeAccentHex = isDark
+      ? prefs.accentColor
+      : prefs.accentColor.toUpperCase() === '#04E199'
+        ? '#006C47'
+        : prefs.accentColor;
+    root.style.setProperty('--nz-accent-rgb', hexToRgbTuple(activeAccentHex));
+    root.style.setProperty('--nz-icon-filter', computeIconFilter(prefs.accentColor));
+
+    const intensityMap = {
+      subtle: { glow: '0.09', gold: '0.048', dot: '0.16', pattern: '0.048' },
+      medium: { glow: '0.16', gold: '0.09', dot: '0.28', pattern: '0.095' },
+      vivid: { glow: '0.25', gold: '0.14', dot: '0.42', pattern: '0.16' },
+    }[prefs.patternIntensity];
+    root.style.setProperty('--nz-glow-alpha', intensityMap.glow);
+    root.style.setProperty('--nz-glow-alpha-gold', intensityMap.gold);
+    root.style.setProperty('--nz-dot-alpha', intensityMap.dot);
+    root.style.setProperty('--nz-pattern-opacity', intensityMap.pattern);
+
+    const fontScale = prefs.textSize === 'compact' ? '14.5px' : prefs.textSize === 'large' ? '17.5px' : '16px';
+    root.style.setProperty('--nz-font-scale', fontScale);
+
+    const radii =
+      prefs.cornerRoundness === 'sharp'
+        ? { sm: '2px', def: '4px', md: '6px', lg: '8px' }
+        : prefs.cornerRoundness === 'soft'
+          ? { sm: '6px', def: '12px', md: '16px', lg: '20px' }
+          : { sm: '4px', def: '8px', md: '12px', lg: '16px' };
+    root.style.setProperty('--nz-radius-sm', radii.sm);
+    root.style.setProperty('--nz-radius', radii.def);
+    root.style.setProperty('--nz-radius-md', radii.md);
+    root.style.setProperty('--nz-radius-lg', radii.lg);
+  }, [data.preferences]);
+
+  // Taskbar / Document title badge sync
+  useEffect(() => {
+    const viewLabel = activeView.charAt(0).toUpperCase() + activeView.slice(1);
+    if (data.preferences.showTaskCountOnTaskbar && pendingCount > 0) {
+      document.title = `(${pendingCount}) Nazmli Desktop — ${viewLabel}`;
+      setDesktopTaskbarBadge(pendingCount);
+    } else {
+      document.title = `Nazmli Desktop — ${viewLabel}`;
+      setDesktopTaskbarBadge(null);
+    }
+  }, [activeView, pendingCount, data.preferences.showTaskCountOnTaskbar]);
+
+  const allAyat = useMemo<AyahItem[]>(
+    () => [...CURATED_AYAT, ...(data.customAyat ?? [])],
+    [data.customAyat]
+  );
+
+  const allAzkar = useMemo<AzkarItem[]>(
+    () => [...CURATED_AZKAR, ...(data.customAzkar ?? [])],
+    [data.customAzkar]
+  );
+
+  const allDuaa = useMemo<DuaaItem[]>(
+    () => [...CURATED_DUAA, ...(data.customDuaa ?? [])],
+    [data.customDuaa]
+  );
+
+  const allDhikrPhrases = useMemo<DhikrPhrase[]>(
+    () => [...TASBIH_PHRASES, ...(data.customDhikrPhrases ?? [])],
+    [data.customDhikrPhrases]
+  );
+
+  useEffect(() => {
+    syncScheduleWithHost({
+      preferences: data.preferences,
+      prayers,
+      tasks: data.tasks,
+      ayahItems: allAyat,
+      azkarItems: allAzkar,
+      duaaItems: allDuaa,
+      nextAyahAtMs: nextAyahAtRef.current,
+      nextAzkarAtMs: nextAzkarAtRef.current,
+      nextDuaaAtMs: nextDuaaAtRef.current,
+    });
+  }, [data.preferences, prayers, data.tasks, allAyat, allAzkar, allDuaa]);
+
+  useEffect(() => {
+    syncAutoStartWithHost(data.preferences.launchOnStartup);
+  }, [data.preferences.launchOnStartup]);
+
+  // Listen to notifications recorded & action buttons clicked in the Go/Wails --popup window
+  useEffect(() => {
+    if (!isNativeHostAvailable()) return;
+    return subscribeToHostEvents({
+      onRecorded: (payload) => {
+        const bellKind: NotificationItem['kind'] =
+          payload.kind === 'prayer'
+            ? 'prayer'
+            : payload.kind === 'ayah' || payload.kind === 'azkar' || payload.kind === 'duaa'
+              ? 'ayah'
+              : payload.kind === 'task' || payload.kind === 'focus-complete'
+                ? 'task'
+                : 'system';
+        setData((prev) => {
+          if (payload.eventId && prev.notifications.some((n) => n.eventId === payload.eventId)) {
+            return prev;
+          }
+          const item: NotificationItem = {
+            id: payload.id || `notif-${Date.now()}`,
+            eventId: payload.eventId,
+            title: payload.title,
+            body: payload.body,
+            time: payload.timestamp || formatHHMM(new Date()),
+            read: false,
+            kind: bellKind,
+          };
+          return { ...prev, notifications: [item, ...prev.notifications].slice(0, 25) };
+        });
+      },
+      onAction: ({ actionId }) => {
+        if (actionId.startsWith('mark-prayed:')) {
+          const key = actionId.split(':')[1] as PrayerKey;
+          actionHandlersRef.current.markPrayed(key);
+        } else if (actionId === 'start-focus') {
+          actionHandlersRef.current.startFocus();
+        } else if (actionId === 'start-break') {
+          actionHandlersRef.current.startShortBreak();
+        } else if (actionId === 'open-review') {
+          actionHandlersRef.current.openReview();
+        }
+      },
+    });
+  }, []);
+
+  const appendActivity = (list: ActivityEntry[], entry: Omit<ActivityEntry, 'id' | 'timestamp'>): ActivityEntry[] => {
+    return [{ ...entry, id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, timestamp: new Date().toISOString() }, ...list].slice(0, 60);
+  };
+
+  const pushNotification = useCallback(
+    async (
+      title: string,
+      body: string,
+      kind: NotificationItem['kind'] = 'system',
+      sendExternal = true,
+      opts?: {
+        eventId?: string;
+        popupKind?: PopupNotificationKind;
+        timestamp?: string;
+        actions?: NotificationAction[];
+        onAction?: (actionId: string) => void;
+        skipIfNativeScheduled?: boolean;
+      }
+    ) => {
+      const now = new Date();
+      const timeStr = opts?.timestamp ?? formatHHMM(now);
+      const id = `notif-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const eventId = opts?.eventId ?? id;
+      const popupKind: PopupNotificationKind = opts?.popupKind ?? kind;
+
+      // Record once in the in-app bell log (deduplicated by eventId)
+      setData((prev) => {
+        if (opts?.eventId && prev.notifications.some((n) => n.eventId === opts.eventId)) {
+          return prev;
+        }
+        const item: NotificationItem = {
+          id,
+          eventId: opts?.eventId,
+          title,
+          body,
+          time: timeStr,
+          read: false,
+          kind,
+        };
+        return {
+          ...prev,
+          notifications: [item, ...prev.notifications].slice(0, 25),
+        };
+      });
+
+      if (!sendExternal || !data.preferences.notificationsEnabled) return;
+      const paused = data.preferences.pauseDuringFocus && isFocusing;
+      if (paused) return;
+
+      // When wrapped in Go/Wails, Go's authoritative scheduler fires scheduled alerts itself.
+      // Skip duplicate popup dispatch here so the user strictly receives ONE alert!
+      const nativeHost = isNativeHostAvailable();
+      if (nativeHost && opts?.skipIfNativeScheduled) return;
+
+      const durationMs = getDurationForPopupKind(popupKind, false);
+      const priority = getPriorityForPopupKind(popupKind);
+
+      if (nativeHost) {
+        const res = await dispatchExternalPopup({
+          id,
+          eventId,
+          title,
+          body,
+          kind: popupKind,
+          timestamp: timeStr,
+          durationMs,
+          priority,
+          actions: opts?.actions,
+          language: data.preferences.language,
+          theme: data.preferences.theme,
+          accentColor: data.preferences.accentColor,
+          bgColor: data.preferences.bgColor,
+        });
+        setNotificationPermission(getNotificationPermissionState());
+        if (res === 'native') return;
+      }
+
+      // Browser / preview mode: render in our single-slot Telegram-style floating popup queue
+      enqueueNotification({
+        eventId,
+        title,
+        body,
+        kind: popupKind,
+        timestamp: timeStr,
+        durationMs,
+        priority,
+        actions: opts?.actions,
+        onAction: opts?.onAction,
+      });
+    },
+    [
+      data.preferences.notificationsEnabled,
+      data.preferences.pauseDuringFocus,
+      data.preferences.language,
+      data.preferences.theme,
+      data.preferences.accentColor,
+      data.preferences.bgColor,
+      isFocusing,
+      enqueueNotification,
+    ]
+  );
+
+  const logFocusSession = useCallback(
+    (session: Omit<FocusSession, 'id' | 'completedAt' | 'date'>) => {
+      const entry: FocusSession = {
+        ...session,
+        id: `s-${Date.now()}`,
+        completedAt: new Date().toISOString(),
+        date: getTodayISO(),
+      };
+      const xpGain = session.mode === 'focus' ? Math.max(10, Math.round(session.durationMin * 1.2)) : 0;
+      setData((prev) => {
+        const ar = prev.preferences.language === 'ar';
+        return {
+          ...prev,
+          sessions: [entry, ...prev.sessions],
+          xp: prev.xp + xpGain,
+          activityLog: xpGain > 0
+            ? appendActivity(prev.activityLog, {
+                kind: 'focus',
+                title: ar
+                  ? `جلسة تركيز · ${session.taskTitle || 'تركيز عميق'} (${session.durationMin}د)`
+                  : `Focus session · ${session.taskTitle || 'Deep focus'} (${session.durationMin}m)`,
+                xp: xpGain,
+              })
+            : prev.activityLog,
+        };
+      });
+      if (xpGain > 0) {
+        showToast(isAr ? `تم تسجيل جلسة التركيز · +${xpGain} XP` : `Focus session logged · +${xpGain} XP`);
+      }
+    },
+    [isAr, showToast]
+  );
+
+  const completeTimerSession = useCallback((manualEarly = false) => {
+    const completedAtEndMs = timerEndTimeMsRef.current ?? Date.now();
+    timerEndTimeMsRef.current = null;
+    setTimerRunning(false);
+    playAlarmTone(data.preferences.alarmTone, data.preferences.alarmLength);
+    const task = data.tasks.find((t) => t.id === timerTaskId);
+    const eventId = `focus-end:${completedAtEndMs}:${timerMode}`;
+
+    if (timerMode === 'focus') {
+      const totalSec = timerDurationMin * 60;
+      const elapsedSec = Math.max(0, totalSec - timerSecondsLeft);
+      const loggedMin =
+        manualEarly && elapsedSec >= 60
+          ? Math.max(1, Math.round(elapsedSec / 60))
+          : timerDurationMin;
+
+      const todayFocusCountAfter =
+        data.sessions.filter((s) => s.date === todayISO && s.mode === 'focus').length + 1;
+      const recommendLongBreak = todayFocusCountAfter % 4 === 0;
+      const nextBreakMode: TimerMode = recommendLongBreak ? 'long-break' : 'short-break';
+      const nextBreakMin = recommendLongBreak ? (data.pomodoroLongMin ?? 15) : (data.pomodoroShortMin ?? 5);
+
+      logFocusSession({
+        taskId: task?.id,
+        taskTitle: task?.title || (isAr ? 'جلسة تركيز عميق' : 'Deep focus session'),
+        mode: 'focus',
+        durationMin: loggedMin,
+      });
+      void pushNotification(
+        isAr ? 'انتهت جلسة التركيز' : 'Focus session complete',
+        task
+          ? isAr
+            ? `أتممت ${loggedMin}د على "${task.title}".${recommendLongBreak ? ' حان وقت استراحة طويلة!' : ''}`
+            : `Completed ${loggedMin}m on "${task.title}".${recommendLongBreak ? ' Time for a long break!' : ''}`
+          : isAr
+            ? `أتممت ${loggedMin}د من التركيز العميق.${recommendLongBreak ? ' حان وقت استراحة طويلة!' : ''}`
+            : `Completed ${loggedMin}m of deep focus.${recommendLongBreak ? ' Time for a long break!' : ''}`,
+        'task',
+        true,
+        {
+          eventId,
+          popupKind: 'focus-complete',
+          timestamp: formatHHMM(new Date(completedAtEndMs)),
+          skipIfNativeScheduled: !manualEarly,
+          actions: [
+            {
+              id: 'start-break',
+              label: isAr
+                ? `${recommendLongBreak ? 'استراحة طويلة' : 'استراحة'} ${nextBreakMin}د`
+                : `Start ${nextBreakMin}m ${recommendLongBreak ? 'Long Break' : 'Break'}`,
+              variant: 'primary',
+            },
+          ],
+        }
+      );
+      if (data.preferences.autoStartBreaks) {
+        const breakSec = nextBreakMin * 60;
+        setTimerMode(nextBreakMode);
+        setTimerSecondsLeft(breakSec);
+        timerEndTimeMsRef.current = Date.now() + breakSec * 1000;
+        setTimerRunning(true);
+      } else {
+        setTimerMode(nextBreakMode);
+        setTimerSecondsLeft(nextBreakMin * 60);
+      }
+      playVoiceCue('focus-complete', data.preferences);
+    } else {
+      void pushNotification(
+        isAr ? 'انتهت الاستراحة' : 'Break finished',
+        isAr ? 'جاهز للعودة إلى جلسة التركيز التالية.' : 'Ready to return to your next focus session.',
+        'system',
+        true,
+        {
+          eventId,
+          popupKind: 'break-over',
+          timestamp: formatHHMM(new Date(completedAtEndMs)),
+          skipIfNativeScheduled: !manualEarly,
+          actions: [
+            {
+              id: 'start-focus',
+              label: isAr ? 'بدء التركيز' : 'Start Focus',
+              variant: 'primary',
+            },
+          ],
+        }
+      );
+      setTimerMode('focus');
+      setTimerSecondsLeft(timerDurationMin * 60);
+      playVoiceCue('pomodoro-start', data.preferences);
+    }
+  }, [
+    data.preferences,
+    data.pomodoroShortMin,
+    data.pomodoroLongMin,
+    data.sessions,
+    data.tasks,
+    isAr,
+    logFocusSession,
+    pushNotification,
+    timerDurationMin,
+    timerMode,
+    timerSecondsLeft,
+    timerTaskId,
+    todayISO,
+  ]);
+
+  const completeTimerRef = useRef(completeTimerSession);
+  completeTimerRef.current = completeTimerSession;
+  const tapTasbihRef = useRef<() => void>(() => {});
+
+  // Sync exact Focus timer end timestamp to Go/Wails host whenever timer state changes
+  useEffect(() => {
+    const task = data.tasks.find((t) => t.id === timerTaskId);
+    if (timerRunning && timerEndTimeMsRef.current === null) {
+      timerEndTimeMsRef.current = Date.now() + timerSecondsLeft * 1000;
+    } else if (!timerRunning) {
+      timerEndTimeMsRef.current = null;
+    }
+    syncFocusTimerWithHost({
+      running: timerRunning,
+      mode: timerMode,
+      endTimeMs: timerRunning ? timerEndTimeMsRef.current : null,
+      durationMin: timerDurationMin,
+      taskTitle: task?.title ?? '',
+      autoStartBreaks: data.preferences.autoStartBreaks,
+      shortBreakMin: data.pomodoroShortMin ?? 5,
+      language: data.preferences.language,
+    });
+  }, [
+    timerRunning,
+    timerMode,
+    timerDurationMin,
+    timerTaskId,
+    timerSyncTick,
+    data.tasks,
+    data.preferences.autoStartBreaks,
+    data.preferences.language,
+    data.pomodoroShortMin,
+  ]);
+
+  // Wall-clock accurate timer loop (immune to tab/WebView2 throttling)
+  useEffect(() => {
+    if (!timerRunning) return;
+    if (timerEndTimeMsRef.current === null) {
+      timerEndTimeMsRef.current = Date.now() + timerSecondsLeft * 1000;
+    }
+
+    const syncRemaining = () => {
+      const endMs = timerEndTimeMsRef.current;
+      if (endMs === null) return;
+      const secs = Math.max(0, Math.ceil((endMs - Date.now()) / 1000));
+      setTimerSecondsLeft((prev) => (prev === secs ? prev : secs));
+      if (secs <= 0) {
+        completeTimerRef.current();
+      }
+    };
+
+    const id = window.setInterval(syncRemaining, 250);
+    document.addEventListener('visibilitychange', syncRemaining);
+    window.addEventListener('focus', syncRemaining);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', syncRemaining);
+      window.removeEventListener('focus', syncRemaining);
+    };
+  }, [timerRunning]);
+
+  const toggleTimerRunning = useCallback(() => {
+    setTimerRunning((wasRunning) => {
+      const nextRunning = !wasRunning;
+      timerEndTimeMsRef.current = nextRunning ? Date.now() + timerSecondsLeft * 1000 : null;
+      playVoiceCue(
+        nextRunning ? (timerMode === 'focus' ? 'pomodoro-start' : 'break-start') : 'pomodoro-pause',
+        data.preferences
+      );
+      return nextRunning;
+    });
+  }, [timerMode, timerSecondsLeft, data.preferences]);
+
+  const switchTimerMode = useCallback(
+    (mode: TimerMode) => {
+      timerEndTimeMsRef.current = null;
+      setTimerRunning(false);
+      setTimerMode(mode);
+      const shortM = data.pomodoroShortMin ?? 5;
+      const longM = data.pomodoroLongMin ?? 15;
+      setTimerSecondsLeft(mode === 'focus' ? timerDurationMin * 60 : mode === 'short-break' ? shortM * 60 : longM * 60);
+    },
+    [timerDurationMin, data.pomodoroShortMin, data.pomodoroLongMin]
+  );
+
+  const startFocusSession = useCallback(() => {
+    let sec = timerSecondsLeft;
+    if (timerMode !== 'focus' || sec <= 0) {
+      setTimerMode('focus');
+      sec = timerDurationMin * 60;
+      setTimerSecondsLeft(sec);
+    }
+    timerEndTimeMsRef.current = Date.now() + sec * 1000;
+    setTimerRunning(true);
+    playVoiceCue('pomodoro-start', data.preferences);
+  }, [timerMode, timerDurationMin, timerSecondsLeft, data.preferences]);
+
+  const pauseFocusSession = useCallback(() => {
+    timerEndTimeMsRef.current = null;
+    setTimerRunning((wasRunning) => {
+      if (wasRunning) playVoiceCue('pomodoro-pause', data.preferences);
+      return false;
+    });
+  }, [data.preferences]);
+
+  const setTimerDurationMin = useCallback(
+    (min: number) => {
+      setTimerDurationMinState(min);
+      setData((prev) => ({ ...prev, pomodoroFocusMin: min }));
+      if (timerMode === 'focus' && !timerRunning) {
+        setTimerSecondsLeft(min * 60);
+      }
+    },
+    [timerMode, timerRunning]
+  );
+
+  const setPomodoroDurations = useCallback(
+    (focusMin: number, shortMin: number, longMin: number) => {
+      const f = Math.max(5, Math.min(120, focusMin));
+      const s = Math.max(1, Math.min(30, shortMin));
+      const l = Math.max(5, Math.min(60, longMin));
+      setData((prev) => ({ ...prev, pomodoroFocusMin: f, pomodoroShortMin: s, pomodoroLongMin: l }));
+      setTimerDurationMinState(f);
+      if (!timerRunning) {
+        setTimerSecondsLeft(timerMode === 'focus' ? f * 60 : timerMode === 'short-break' ? s * 60 : l * 60);
+      }
+    },
+    [timerMode, timerRunning]
+  );
+
+  const extendTimerMinutes = useCallback(
+    (deltaMin = 5) => {
+      const addSec = Math.max(60, Math.round(deltaMin) * 60);
+      setTimerSecondsLeft((prev) => {
+        const next = Math.min(180 * 60, prev + addSec);
+        if (timerRunning && timerEndTimeMsRef.current !== null) {
+          timerEndTimeMsRef.current = Date.now() + next * 1000;
+        }
+        return next;
+      });
+      setTimerSyncTick((n) => n + 1);
+      showToast(
+        isAr ? `تم تمديد المؤقت +${deltaMin}د` : `Extended timer by +${deltaMin}m`,
+        'info'
+      );
+    },
+    [isAr, showToast, timerRunning]
+  );
+
+  const resetTimer = useCallback(() => {
+    timerEndTimeMsRef.current = null;
+    setTimerRunning(false);
+    const shortM = data.pomodoroShortMin ?? 5;
+    const longM = data.pomodoroLongMin ?? 15;
+    setTimerSecondsLeft(timerMode === 'focus' ? timerDurationMin * 60 : timerMode === 'short-break' ? shortM * 60 : longM * 60);
+  }, [timerMode, timerDurationMin, data.pomodoroShortMin, data.pomodoroLongMin]);
+
+  const formatVerseBody = (arabic: string, translation: string, mode: PreferencesState['ayahDisplayMode']) =>
+    mode === 'arabic' ? arabic : mode === 'translation' ? translation : `${arabic}\n${translation}`;
+
+  const sendAyahItemNow = useCallback(
+    async (item: AyahItem) => {
+      const prefs = data.preferences;
+      const ar = prefs.language === 'ar';
+      await pushNotification(ar ? item.refAr || item.ref : item.ref, formatVerseBody(item.arabic, item.translation, prefs.ayahDisplayMode), 'ayah', true, {
+        popupKind: 'ayah',
+      });
+    },
+    [data.preferences, pushNotification]
+  );
+
+  const sendAzkarItemNow = useCallback(
+    async (item: AzkarItem) => {
+      const prefs = data.preferences;
+      const ar = prefs.language === 'ar';
+      await pushNotification(ar ? item.refAr || item.ref : item.ref, formatVerseBody(item.arabic, item.translation, prefs.azkarDisplayMode), 'ayah', true, {
+        popupKind: 'azkar',
+      });
+    },
+    [data.preferences, pushNotification]
+  );
+
+  const sendDuaaItemNow = useCallback(
+    async (item: DuaaItem) => {
+      const prefs = data.preferences;
+      const ar = prefs.language === 'ar';
+      await pushNotification(ar ? item.refAr || item.ref : item.ref, formatVerseBody(item.arabic, item.translation, prefs.duaaDisplayMode), 'ayah', true, {
+        popupKind: 'duaa',
+      });
+    },
+    [data.preferences, pushNotification]
+  );
+
+  const sendFormattedReminder = useCallback(
+    async (kind: 'ayah' | 'azkar' | 'duaa', opts?: { eventId?: string; skipIfNativeScheduled?: boolean; timestamp?: string }) => {
+      const prefs = data.preferences;
+      const ar = prefs.language === 'ar';
+      if (kind === 'ayah') {
+        const list = allAyat.length > 0 ? allAyat : CURATED_AYAT;
+        let idx = ayahIndexRef.current % list.length;
+        if (prefs.ayahOrder === 'random' && list.length > 1) {
+          let next = Math.floor(Math.random() * list.length);
+          if (next === idx) next = (next + 1) % list.length;
+          idx = next;
+        }
+        ayahIndexRef.current = (idx + 1) % list.length;
+        const item = list[idx];
+        await pushNotification(
+          ar ? item.refAr || item.ref : item.ref,
+          formatVerseBody(item.arabic, item.translation, prefs.ayahDisplayMode),
+          'ayah',
+          true,
+          {
+            eventId: opts?.eventId,
+            popupKind: 'ayah',
+            timestamp: opts?.timestamp,
+            skipIfNativeScheduled: opts?.skipIfNativeScheduled,
+          }
+        );
+      } else if (kind === 'azkar') {
+        const filtered =
+          prefs.azkarFilter === 'all'
+            ? allAzkar
+            : allAzkar.filter((a) => a.category === prefs.azkarFilter);
+        const list = filtered.length > 0 ? filtered : allAzkar;
+        let idx = azkarIndexRef.current % list.length;
+        if (prefs.azkarOrder === 'random' && list.length > 1) {
+          let next = Math.floor(Math.random() * list.length);
+          if (next === idx) next = (next + 1) % list.length;
+          idx = next;
+        }
+        azkarIndexRef.current = (idx + 1) % list.length;
+        const item = list[idx];
+        await pushNotification(
+          ar ? item.refAr || item.ref : item.ref,
+          formatVerseBody(item.arabic, item.translation, prefs.azkarDisplayMode),
+          'ayah',
+          true,
+          {
+            eventId: opts?.eventId,
+            popupKind: 'azkar',
+            timestamp: opts?.timestamp,
+            skipIfNativeScheduled: opts?.skipIfNativeScheduled,
+          }
+        );
+      } else {
+        const filtered =
+          prefs.duaaFilter === 'all'
+            ? allDuaa
+            : allDuaa.filter((d) => d.category === prefs.duaaFilter);
+        const list = filtered.length > 0 ? filtered : allDuaa;
+        let idx = duaaIndexRef.current % list.length;
+        if (prefs.duaaOrder === 'random' && list.length > 1) {
+          let next = Math.floor(Math.random() * list.length);
+          if (next === idx) next = (next + 1) % list.length;
+          idx = next;
+        }
+        duaaIndexRef.current = (idx + 1) % list.length;
+        const item = list[idx];
+        await pushNotification(
+          ar ? item.refAr || item.ref : item.ref,
+          formatVerseBody(item.arabic, item.translation, prefs.duaaDisplayMode),
+          'ayah',
+          true,
+          {
+            eventId: opts?.eventId,
+            popupKind: 'duaa',
+            timestamp: opts?.timestamp,
+            skipIfNativeScheduled: opts?.skipIfNativeScheduled,
+          }
+        );
+      }
+    },
+    [allAyat, allAzkar, allDuaa, data.preferences, pushNotification]
+  );
+
+  const triggerAyahNow = useCallback(() => sendFormattedReminder('ayah'), [sendFormattedReminder]);
+  const triggerAzkarNow = useCallback(() => sendFormattedReminder('azkar'), [sendFormattedReminder]);
+  const triggerDuaaNow = useCallback(() => sendFormattedReminder('duaa'), [sendFormattedReminder]);
+
+  // Exact timestamp-based scheduler for prayers, tasks, evening review, and Ayah/Azkar/Duaa cadences.
+  // Uses setTimeout pinned to the exact next due timestamp + 5-min sleep/wake catch-up + persistent dedupe.
+  useEffect(() => {
+    const ayahMin = cadenceToMinutes(data.preferences.ayahEvery, data.preferences.ayahCustomMinutes);
+    const azkarMin = cadenceToMinutes(data.preferences.azkarEvery, data.preferences.azkarCustomMinutes);
+    const duaaMin = cadenceToMinutes(data.preferences.duaaEvery, data.preferences.duaaCustomMinutes);
+    const nowInit = Date.now();
+    nextAyahAtRef.current =
+      data.preferences.islamicMode && ayahMin !== null ? nowInit + ayahMin * 60_000 : null;
+    nextAzkarAtRef.current =
+      data.preferences.islamicMode && azkarMin !== null ? nowInit + azkarMin * 60_000 : null;
+    nextDuaaAtRef.current =
+      data.preferences.islamicMode && duaaMin !== null ? nowInit + duaaMin * 60_000 : null;
+
+    syncScheduleWithHost({
+      preferences: data.preferences,
+      prayers,
+      tasks: data.tasks,
+      ayahItems: allAyat,
+      azkarItems: allAzkar,
+      duaaItems: allDuaa,
+      nextAyahAtMs: nextAyahAtRef.current,
+      nextAzkarAtMs: nextAzkarAtRef.current,
+      nextDuaaAtMs: nextDuaaAtRef.current,
+    });
+  }, [
+    data.preferences.islamicMode,
+    data.preferences.ayahEvery,
+    data.preferences.ayahCustomMinutes,
+    data.preferences.azkarEvery,
+    data.preferences.azkarCustomMinutes,
+    data.preferences.duaaEvery,
+    data.preferences.duaaCustomMinutes,
+  ]);
+
+  useEffect(() => {
+    if (!data.preferences.notificationsEnabled) return;
+    let timeoutId: number | null = null;
+    let cancelled = false;
+
+    const tick = () => {
+      if (cancelled) return;
+      const nowMs = Date.now();
+      const now = new Date(nowMs);
+      const today = getTodayISO();
+      const quiet = isWithinQuietHours(data.preferences, now);
+      const paused = data.preferences.pauseDuringFocus && isFocusing;
+      const events = collectTodayScheduledEvents({
+        todayISO: today,
+        now,
+        preferences: data.preferences,
+        prayers,
+        tasks: data.tasks,
+      });
+
+      const futureTargets: number[] = [];
+      let dirty = false;
+
+      if (!paused) {
+        for (const ev of events) {
+          if (ev.targetMs > nowMs) {
+            futureTargets.push(ev.targetMs);
+            continue;
+          }
+          if (nowMs - ev.targetMs > CATCHUP_WINDOW_MS) continue;
+          if (firedEventsRef.current.has(ev.eventId)) continue;
+
+          firedEventsRef.current.set(ev.eventId, nowMs);
+          dirty = true;
+
+          if (ev.kind === 'prayer-pre' && ev.prayerKey && ev.leadMin) {
+            const pName = localizePrayerName(ev.prayerKey, isAr);
+            void pushNotification(
+              isAr ? `صلاة ${pName} بعد ${ev.leadMin} دقيقة` : `${pName} in ${ev.leadMin} min`,
+              isAr ? `الموعد المحدد ${ev.prayerTime}.` : `Scheduled for ${ev.prayerTime}.`,
+              'prayer',
+              true,
+              {
+                eventId: ev.eventId,
+                popupKind: 'prayer',
+                timestamp: ev.scheduledHHMM,
+                skipIfNativeScheduled: true,
+              }
+            );
+          } else if (ev.kind === 'prayer-at' && ev.prayerKey) {
+            const pName = localizePrayerName(ev.prayerKey, isAr);
+            playPrayerPreview(data.preferences.prayerSound);
+            void pushNotification(
+              isAr ? `حان وقت صلاة ${pName}` : `Time for ${pName}`,
+              isAr ? `الساعة الآن ${ev.prayerTime}.` : `It is ${ev.prayerTime}.`,
+              'prayer',
+              true,
+              {
+                eventId: ev.eventId,
+                popupKind: 'prayer',
+                timestamp: ev.scheduledHHMM,
+                skipIfNativeScheduled: true,
+                actions: [
+                  {
+                    id: `mark-prayed:${ev.prayerKey}`,
+                    label: isAr ? 'تمت الصلاة' : 'Mark Prayed',
+                    variant: 'primary',
+                  },
+                ],
+              }
+            );
+          } else if (ev.kind === 'post-prayer-azkar' && !quiet) {
+            void sendFormattedReminder('azkar', {
+              eventId: ev.eventId,
+              timestamp: ev.scheduledHHMM,
+              skipIfNativeScheduled: true,
+            });
+          } else if (ev.kind === 'task-start' && ev.task) {
+            const lead = ev.leadMin ?? 0;
+            playAlarmTone(data.preferences.alarmTone, 3);
+            void pushNotification(
+              lead > 0
+                ? isAr ? `مهمة تبدأ بعد ${lead}د` : `Task starting in ${lead}m`
+                : isAr ? 'المهمة تبدأ الآن' : 'Task starting now',
+              ev.task.title,
+              'task',
+              true,
+              {
+                eventId: ev.eventId,
+                popupKind: 'task',
+                timestamp: ev.scheduledHHMM,
+                skipIfNativeScheduled: true,
+                actions: [
+                  {
+                    id: 'start-focus',
+                    label: isAr ? 'بدء التركيز' : 'Start Focus',
+                    variant: 'primary',
+                  },
+                ],
+              }
+            );
+          } else if (ev.kind === 'evening-review' && !quiet) {
+            void pushNotification(
+              isAr ? 'المراجعة المسائية' : 'Evening Review',
+              isAr ? 'خذ دقيقتين لمراجعة يومك والتخطيط للغد.' : 'Take two minutes to reflect on today and plan tomorrow.',
+              'system',
+              true,
+              {
+                eventId: ev.eventId,
+                popupKind: 'evening-review',
+                timestamp: ev.scheduledHHMM,
+                skipIfNativeScheduled: true,
+                actions: [
+                  {
+                    id: 'open-review',
+                    label: isAr ? 'فتح المراجعة' : 'Open Review',
+                    variant: 'primary',
+                  },
+                ],
+              }
+            );
+          }
+        }
+
+        // Exact timestamp Ayah cadence
+        const ayahMin = cadenceToMinutes(data.preferences.ayahEvery, data.preferences.ayahCustomMinutes);
+        if (data.preferences.islamicMode && ayahMin !== null && !quiet) {
+          if (nextAyahAtRef.current === null) {
+            nextAyahAtRef.current = nowMs + ayahMin * 60_000;
+          }
+          if (nowMs >= nextAyahAtRef.current) {
+            const evId = `ayah:${nextAyahAtRef.current}`;
+            if (!firedEventsRef.current.has(evId)) {
+              firedEventsRef.current.set(evId, nowMs);
+              dirty = true;
+              void sendFormattedReminder('ayah', {
+                eventId: evId,
+                timestamp: formatHHMM(now),
+                skipIfNativeScheduled: true,
+              });
+            }
+            while (nextAyahAtRef.current <= nowMs) {
+              nextAyahAtRef.current += ayahMin * 60_000;
+            }
+          }
+          futureTargets.push(nextAyahAtRef.current);
+        }
+
+        // Exact timestamp Azkar cadence
+        const azkarMin = cadenceToMinutes(data.preferences.azkarEvery, data.preferences.azkarCustomMinutes);
+        if (data.preferences.islamicMode && azkarMin !== null && !quiet) {
+          if (nextAzkarAtRef.current === null) {
+            nextAzkarAtRef.current = nowMs + azkarMin * 60_000;
+          }
+          if (nowMs >= nextAzkarAtRef.current) {
+            const evId = `azkar:${nextAzkarAtRef.current}`;
+            if (!firedEventsRef.current.has(evId)) {
+              firedEventsRef.current.set(evId, nowMs);
+              dirty = true;
+              void sendFormattedReminder('azkar', {
+                eventId: evId,
+                timestamp: formatHHMM(now),
+                skipIfNativeScheduled: true,
+              });
+            }
+            while (nextAzkarAtRef.current <= nowMs) {
+              nextAzkarAtRef.current += azkarMin * 60_000;
+            }
+          }
+          futureTargets.push(nextAzkarAtRef.current);
+        }
+
+        // Exact timestamp Duaa cadence
+        const duaaMin = cadenceToMinutes(data.preferences.duaaEvery, data.preferences.duaaCustomMinutes);
+        if (data.preferences.islamicMode && duaaMin !== null && !quiet) {
+          if (nextDuaaAtRef.current === null) {
+            nextDuaaAtRef.current = nowMs + duaaMin * 60_000;
+          }
+          if (nowMs >= nextDuaaAtRef.current) {
+            const evId = `duaa:${nextDuaaAtRef.current}`;
+            if (!firedEventsRef.current.has(evId)) {
+              firedEventsRef.current.set(evId, nowMs);
+              dirty = true;
+              void sendFormattedReminder('duaa', {
+                eventId: evId,
+                timestamp: formatHHMM(now),
+              });
+            }
+            while (nextDuaaAtRef.current <= nowMs) {
+              nextDuaaAtRef.current += duaaMin * 60_000;
+            }
+          }
+          futureTargets.push(nextDuaaAtRef.current);
+        }
+      } else {
+        for (const ev of events) {
+          if (ev.targetMs > nowMs) futureTargets.push(ev.targetMs);
+        }
+      }
+
+      if (dirty) {
+        persistFiredEvents(firedEventsRef.current, nowMs);
+      }
+
+      timeoutId = window.setTimeout(tick, getNextTimerDelayMs(futureTargets, Date.now(), 20_000));
+    };
+
+    tick();
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('focus', tick);
+    return () => {
+      cancelled = true;
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+      document.removeEventListener('visibilitychange', tick);
+      window.removeEventListener('focus', tick);
+    };
+  }, [data.preferences, data.tasks, prayers, isFocusing, isAr, pushNotification, sendFormattedReminder]);
+
+  // Keyboard shortcuts (Ctrl+K, Esc, ?, N, Space, T, 1-8)
+  useEffect(() => {
+    const viewOrder: ViewId[] = ['home', 'today', 'planner', 'tasks', 'pomodoro', 'habits', 'analytics', 'preferences'];
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandOpen((prev) => !prev);
+        return;
+      }
+      if (e.key === 'Escape') {
+        setCommandOpen(false);
+        setShortcutsOpen(false);
+        setTaskDetailsId(null);
+        setAddTaskModalOpen(false);
+        setDailyReviewOpen(false);
+        setHabitCalendarId(null);
+        setPopupPreviewKind(null);
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT' ||
+        target?.isContentEditable;
+      if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const anyModalOpen =
+        commandOpen || addTaskModalOpen || Boolean(taskDetailsId) || dailyReviewOpen || Boolean(habitCalendarId) || setupModalOpen || shortcutsOpen;
+
+      if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+        return;
+      }
+      if (anyModalOpen) return;
+
+      const lower = e.key.toLowerCase();
+      if (lower === 'n') {
+        e.preventDefault();
+        openAddTaskModal(getTodayISO());
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        toggleTimerRunning();
+      } else if (lower === 't' && data.preferences.islamicMode) {
+        e.preventDefault();
+        tapTasbihRef.current();
+      } else if (e.key >= '1' && e.key <= '8') {
+        const idx = Number(e.key) - 1;
+        if (viewOrder[idx]) setActiveView(viewOrder[idx]);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    commandOpen,
+    addTaskModalOpen,
+    taskDetailsId,
+    dailyReviewOpen,
+    habitCalendarId,
+    setupModalOpen,
+    shortcutsOpen,
+    data.preferences.islamicMode,
+    openAddTaskModal,
+    toggleTimerRunning,
+  ]);
+
+  const updatePreferences = useCallback((patch: Partial<PreferencesState>) => {
+    setData((prev) => {
+      const nextPrefs = { ...prev.preferences, ...patch };
+      if (patch.sidebarDefault) {
+        setSidebarCollapsed(patch.sidebarDefault === 'collapsed');
+      }
+      return { ...prev, preferences: nextPrefs };
+    });
+  }, []);
+
+  const completeOnboarding = useCallback((patch: Partial<PreferencesState>) => {
+    setData((prev) => ({
+      ...prev,
+      onboardingCompleted: true,
+      preferences: { ...prev.preferences, ...patch },
+    }));
+    setSetupModalOpen(false);
+    const nextAr = (patch.language ?? data.preferences.language) === 'ar';
+    showToast(nextAr ? 'تم الإعداد بنجاح — أهلاً بك في نظملي' : 'Setup complete — welcome to Nazmli');
+  }, [data.preferences.language, showToast]);
+
+  const resetPreferences = useCallback(() => {
+    setData((prev) => ({
+      ...prev,
+      preferences: { ...DEFAULT_PREFERENCES, lastBackupAt: prev.preferences.lastBackupAt },
+    }));
+    setSidebarCollapsed(false);
+    showToast(isAr ? 'تمت إعادة الإعدادات إلى الوضع الافتراضي' : 'Preferences reset to defaults', 'info');
+  }, [isAr, showToast]);
+
+  const requestOSNotifications = useCallback(async () => {
+    const state = getNotificationPermissionState();
+    setNotificationPermission(state);
+    showToast(
+      state === 'native'
+        ? isAr ? 'الإشعارات العائمة المخصصة متصلة بنظملي' : 'Custom floating alerts connected'
+        : isAr ? 'تم تفعيل طابور الإشعارات العائمة الهادئة' : 'Floating popup queue enabled',
+      'success'
+    );
+  }, [isAr, showToast]);
+
+  const addTask = useCallback(
+    (task: Omit<TaskItem, 'id' | 'completed'>): TaskItem => {
+      const newTask: TaskItem = {
+        repeat: 'none',
+        ...task,
+        id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        completed: false,
+      };
+      setData((prev) => ({ ...prev, tasks: [newTask, ...prev.tasks] }));
+      showToast(isAr ? `تمت إضافة "${newTask.title}"` : `Added "${newTask.title}"`);
+      return newTask;
+    },
+    [isAr, showToast]
+  );
+
+  const updateTask = useCallback((id: string, patch: Partial<TaskItem>) => {
+    setData((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+    }));
+  }, []);
+
+  const toggleTask = useCallback(
+    (id: string) => {
+      setData((prev) => {
+        let xpDelta = 0;
+        let completedTitle = '';
+        let spawnedTask: TaskItem | null = null;
+        const ar = prev.preferences.language === 'ar';
+
+        const nextTasks = prev.tasks.map((t) => {
+          if (t.id !== id) return t;
+          const completing = !t.completed;
+          if (completing && !t.xpAwarded) {
+            xpDelta = 25;
+            completedTitle = t.title;
+          }
+
+          let repeatSpawned = t.repeatSpawned;
+          if (completing && t.repeat && t.repeat !== 'none' && !t.repeatSpawned) {
+            const nextDueDate = getNextRepeatDateISO(t.dueDate, t.repeat, prev.workingHours.days);
+            const duplicateExists = prev.tasks.some(
+              (other) =>
+                !other.completed &&
+                other.title === t.title &&
+                other.dueDate === nextDueDate &&
+                other.repeat === t.repeat
+            );
+            if (!duplicateExists) {
+              spawnedTask = {
+                ...t,
+                id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                dueDate: nextDueDate,
+                completed: false,
+                failed: false,
+                completedAt: undefined,
+                xpAwarded: false,
+                repeatSpawned: false,
+                subtasks: t.subtasks?.map((s, idx) => ({
+                  ...s,
+                  id: `st-${Date.now()}-${idx}`,
+                  done: false,
+                })),
+                stepsDone: 0,
+                totalSteps: t.subtasks?.length ?? 0,
+              };
+            }
+            repeatSpawned = true;
+          }
+
+          return {
+            ...t,
+            completed: completing,
+            failed: completing ? false : t.failed,
+            completedAt: completing ? new Date().toISOString() : undefined,
+            xpAwarded: completing ? true : t.xpAwarded,
+            repeatSpawned,
+          };
+        });
+
+        const finalTasks = spawnedTask ? [spawnedTask, ...nextTasks] : nextTasks;
+        if (xpDelta > 0 || spawnedTask) {
+          const nextDate = spawnedTask ? (spawnedTask as TaskItem).dueDate : '';
+          showToast(
+            xpDelta > 0
+              ? ar ? 'تم إكمال المهمة · +25 XP' : 'Task completed · +25 XP'
+              : ar ? 'تم جدولة التكرار القادم' : 'Next occurrence scheduled',
+            'success',
+            spawnedTask
+              ? {
+                  subtitle: ar
+                    ? `التكرار القادم: ${nextDate}`
+                    : `Next occurrence scheduled for ${nextDate}`,
+                }
+              : undefined
+          );
+          if (xpDelta > 0) playVoiceCue('task-done', prev.preferences);
+        }
+        return {
+          ...prev,
+          tasks: finalTasks,
+          xp: prev.xp + xpDelta,
+          activityLog: xpDelta > 0
+            ? appendActivity(prev.activityLog, {
+                kind: 'task',
+                title: ar ? `إكمال "${completedTitle}"` : `Completed "${completedTitle}"`,
+                xp: xpDelta,
+              })
+            : prev.activityLog,
+        };
+      });
+    },
+    [showToast]
+  );
+
+  const markTaskFailed = useCallback(
+    (id: string) => {
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === id ? { ...t, completed: false, failed: !t.failed } : t
+        ),
+      }));
+      showToast(isAr ? 'تم تحديث حالة المهمة' : 'Updated task status', 'info');
+    },
+    [isAr, showToast]
+  );
+
+  const duplicateTask = useCallback(
+    (id: string): TaskItem | null => {
+      const source = data.tasks.find((t) => t.id === id);
+      if (!source) return null;
+      const copy: TaskItem = {
+        ...source,
+        id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        title: isAr ? `${source.title} (نسخة)` : `${source.title} (copy)`,
+        completed: false,
+        failed: false,
+        completedAt: undefined,
+        xpAwarded: false,
+        repeatSpawned: false,
+        subtasks: source.subtasks?.map((s, idx) => ({
+          ...s,
+          id: `st-${Date.now()}-${idx}`,
+          done: false,
+        })),
+        stepsDone: 0,
+        totalSteps: source.subtasks?.length ?? 0,
+      };
+      setData((prev) => ({ ...prev, tasks: [copy, ...prev.tasks] }));
+      showToast(isAr ? `تم نسخ "${source.title}"` : `Duplicated "${source.title}"`, 'info');
+      return copy;
+    },
+    [data.tasks, isAr, showToast]
+  );
+
+  const deleteTask = useCallback(
+    (id: string) => {
+      const target = data.tasks.find((t) => t.id === id);
+      if (!target) return;
+      setData((prev) => ({ ...prev, tasks: prev.tasks.filter((t) => t.id !== id) }));
+      if (taskDetailsId === id) setTaskDetailsId(null);
+      showToast(isAr ? `تم حذف "${target.title}"` : `Deleted "${target.title}"`, 'info', {
+        undoLabel: isAr ? 'تراجع' : 'Undo',
+        onUndo: () => {
+          setData((prev) => {
+            if (prev.tasks.some((t) => t.id === target.id)) return prev;
+            return { ...prev, tasks: [target, ...prev.tasks] };
+          });
+        },
+      });
+    },
+    [data.tasks, isAr, taskDetailsId, showToast]
+  );
+
+  const clearCompletedTasks = useCallback(() => {
+    const removed = data.tasks.filter((t) => t.completed);
+    if (removed.length === 0) return;
+    setData((prev) => ({ ...prev, tasks: prev.tasks.filter((t) => !t.completed) }));
+    showToast(
+      isAr
+        ? `تم مسح ${removed.length} مهام مكتملة`
+        : `Cleared ${removed.length} completed task${removed.length === 1 ? '' : 's'}`,
+      'info',
+      {
+        undoLabel: isAr ? 'تراجع' : 'Undo',
+        onUndo: () => {
+          setData((prev) => ({ ...prev, tasks: [...prev.tasks, ...removed] }));
+        },
+      }
+    );
+  }, [data.tasks, isAr, showToast]);
+
+  const replaceTasks = useCallback((tasks: TaskItem[]) => {
+    setData((prev) => ({ ...prev, tasks }));
+  }, []);
+
+  const restoreDataSnapshot = useCallback((snapshot: AppDataState) => {
+    setData(snapshot);
+  }, []);
+
+  const carryOverTasksToTomorrow = useCallback(
+    (taskIds?: string[]) => {
+      const tomorrow = offsetDateISO(1);
+      const today = getTodayISO();
+      let count = 0;
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) => {
+          const matches = taskIds ? taskIds.includes(t.id) : !t.completed && t.dueDate <= today;
+          if (!matches) return t;
+          count += 1;
+          return { ...t, dueDate: tomorrow, failed: false };
+        }),
+      }));
+      if (count > 0) {
+        showToast(
+          isAr
+            ? `تم نقل ${count} مهام إلى الغد`
+            : `Moved ${count} task${count === 1 ? '' : 's'} to tomorrow`
+        );
+      }
+    },
+    [isAr, showToast]
+  );
+
+  const toggleTaskSubtask = useCallback((taskId: string, subtaskId: string) => {
+    setData((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) => {
+        if (t.id !== taskId || !t.subtasks) return t;
+        const subtasks = t.subtasks.map((s) => (s.id === subtaskId ? { ...s, done: !s.done } : s));
+        return {
+          ...t,
+          subtasks,
+          stepsDone: subtasks.filter((s) => s.done).length,
+          totalSteps: subtasks.length,
+        };
+      }),
+    }));
+  }, []);
+
+  const addTaskSubtask = useCallback((taskId: string, title: string) => {
+    const clean = title.trim();
+    if (!clean) return;
+    setData((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) => {
+        if (t.id !== taskId) return t;
+        const subtasks = [...(t.subtasks ?? []), { id: `st-${Date.now()}`, title: clean, done: false }];
+        return {
+          ...t,
+          subtasks,
+          stepsDone: subtasks.filter((s) => s.done).length,
+          totalSteps: subtasks.length,
+        };
+      }),
+    }));
+  }, []);
+
+  const deleteTaskSubtask = useCallback((taskId: string, subtaskId: string) => {
+    setData((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) => {
+        if (t.id !== taskId || !t.subtasks) return t;
+        const subtasks = t.subtasks.filter((s) => s.id !== subtaskId);
+        return {
+          ...t,
+          subtasks,
+          stepsDone: subtasks.filter((s) => s.done).length,
+          totalSteps: subtasks.length,
+        };
+      }),
+    }));
+  }, []);
+
+  const addHabit = useCallback(
+    (name: string, nameAr: string, category: TaskCategory, targetPerWeek: number, listId: string, spiritual = false) => {
+      const habit: HabitItem = {
+        id: `h-${Date.now()}`,
+        name,
+        nameAr: nameAr || name,
+        category,
+        listId,
+        targetPerWeek,
+        completedDates: [],
+        spiritual,
+      };
+      setData((prev) => ({ ...prev, habits: [...prev.habits, habit] }));
+      showToast(isAr ? `تمت إضافة العادة "${name}"` : `Added habit "${name}"`);
+    },
+    [isAr, showToast]
+  );
+
+  const toggleHabitDate = useCallback((id: string, date: string) => {
+    setData((prev) => {
+      let xpDelta = 0;
+      let habitName = '';
+      const ar = prev.preferences.language === 'ar';
+      const today = getTodayISO();
+      const habits = prev.habits.map((h) => {
+        if (h.id !== id) return h;
+        const exists = h.completedDates.includes(date);
+        if (!exists && date === today) {
+          xpDelta = 15;
+          habitName = ar ? h.nameAr : h.name;
+        }
+        return {
+          ...h,
+          completedDates: exists ? h.completedDates.filter((d) => d !== date) : [...h.completedDates, date],
+        };
+      });
+
+      let activityLog =
+        xpDelta > 0
+          ? appendActivity(prev.activityLog, {
+              kind: 'habit',
+              title: ar ? `إنجاز "${habitName}"` : `Checked off "${habitName}"`,
+              xp: xpDelta,
+            })
+          : prev.activityLog;
+
+      // Real weekly XP milestones (awarded once per ISO week)
+      const weekKey = getWeekStartISO(today);
+      const last7Set = new Set(Array.from({ length: 7 }, (_, i) => offsetDateISO(i - 6)));
+      const weeklyTotal = habits.reduce(
+        (sum, h) => sum + h.completedDates.filter((d) => last7Set.has(d)).length,
+        0
+      );
+      const prevAwarded = prev.awardedMilestonesByWeek?.[weekKey] ?? [];
+      const awardedSet = new Set(prevAwarded);
+      let milestoneBonus = 0;
+
+      for (const m of HABIT_WEEKLY_MILESTONES) {
+        if (weeklyTotal >= m.goal && !awardedSet.has(m.id)) {
+          awardedSet.add(m.id);
+          milestoneBonus += m.xp;
+          activityLog = appendActivity(activityLog, {
+            kind: 'habit',
+            title: ar ? `إنجاز أسبوعي: ${m.labelAr}` : `Weekly milestone: ${m.labelEn}`,
+            xp: m.xp,
+          });
+          showToast(
+            ar ? `إنجاز أسبوعي: ${m.labelAr} · +${m.xp} XP` : `Weekly milestone: ${m.labelEn} · +${m.xp} XP`,
+            'level-up'
+          );
+        }
+      }
+
+      return {
+        ...prev,
+        habits,
+        xp: prev.xp + xpDelta + milestoneBonus,
+        activityLog,
+        awardedMilestonesByWeek:
+          milestoneBonus > 0
+            ? { ...(prev.awardedMilestonesByWeek ?? {}), [weekKey]: Array.from(awardedSet) }
+            : prev.awardedMilestonesByWeek,
+      };
+    });
+  }, [showToast]);
+
+  const deleteHabit = useCallback(
+    (id: string) => {
+      const target = data.habits.find((h) => h.id === id);
+      if (!target) return;
+      setData((prev) => ({ ...prev, habits: prev.habits.filter((h) => h.id !== id) }));
+      if (habitCalendarId === id) setHabitCalendarId(null);
+      const dispName = isAr ? target.nameAr : target.name;
+      showToast(isAr ? `تم حذف "${dispName}"` : `Removed "${dispName}"`, 'info', {
+        undoLabel: isAr ? 'تراجع' : 'Undo',
+        onUndo: () => {
+          setData((prev) => {
+            if (prev.habits.some((h) => h.id === target.id)) return prev;
+            return { ...prev, habits: [...prev.habits, target] };
+          });
+        },
+      });
+    },
+    [data.habits, habitCalendarId, isAr, showToast]
+  );
+
+  const addHabitList = useCallback((name: string): HabitList => {
+    const newList: HabitList = { id: `list-${Date.now()}`, name: name.trim() || (isAr ? 'قائمة جديدة' : 'New List') };
+    setData((prev) => ({ ...prev, habitLists: [...prev.habitLists, newList] }));
+    showToast(isAr ? `تم إنشاء القائمة "${newList.name}"` : `Created list "${newList.name}"`);
+    return newList;
+  }, [isAr, showToast]);
+
+  const renameHabitList = useCallback((id: string, name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    setData((prev) => ({
+      ...prev,
+      habitLists: prev.habitLists.map((l) => (l.id === id ? { ...l, name: clean } : l)),
+    }));
+  }, []);
+
+  const deleteHabitList = useCallback((id: string) => {
+    setData((prev) => {
+      const remaining = prev.habitLists.filter((l) => l.id !== id);
+      const fallbackId = remaining[0]?.id ?? 'general';
+      return {
+        ...prev,
+        habitLists: remaining.length > 0 ? remaining : [{ id: 'general', name: 'General' }],
+        habits: prev.habits.map((h) => (h.listId === id ? { ...h, listId: fallbackId } : h)),
+      };
+    });
+    showToast(isAr ? 'تم حذف قائمة العادات' : 'Habit list removed', 'info');
+  }, [isAr, showToast]);
+
+  const updateWorkingHours = useCallback((patch: Partial<WorkingHoursConfig>) => {
+    setData((prev) => ({
+      ...prev,
+      workingHours: { ...prev.workingHours, ...patch },
+    }));
+  }, []);
+
+  // Explicitly block premature check-off of future prayers
+  const togglePrayerLogged = useCallback(
+    (key: PrayerKey) => {
+      const prayerTimeStr = prayers[key];
+      const prayerMin = timeStringToMinutes(prayerTimeStr);
+      if (nowMinutes < prayerMin) {
+        const label = localizePrayerName(key, isAr);
+        showToast(
+          isAr ? `لم يحن وقت صلاة ${label} بعد (${prayerTimeStr})` : `${label} has not started yet (${prayerTimeStr})`,
+          'warning'
+        );
+        return;
+      }
+      const today = getTodayISO();
+      setData((prev) => {
+        const current = prev.prayedByDate[today] ?? [];
+        const exists = current.includes(key);
+        const nextList = exists ? current.filter((k) => k !== key) : [...current, key];
+        const ar = prev.preferences.language === 'ar';
+        const label = localizePrayerName(key, ar);
+        if (!exists) {
+          showToast(ar ? `تم تسجيل صلاة ${label} · +10 XP` : `${label} prayer logged · +10 XP`);
+        }
+        return {
+          ...prev,
+          xp: exists ? prev.xp : prev.xp + 10,
+          prayedByDate: { ...prev.prayedByDate, [today]: nextList },
+          activityLog: exists
+            ? prev.activityLog
+            : appendActivity(prev.activityLog, {
+                kind: 'prayer',
+                title: ar ? `تسجيل صلاة ${label}` : `Logged ${label} prayer`,
+                xp: 10,
+              }),
+        };
+      });
+    },
+    [prayers, nowMinutes, isAr, showToast]
+  );
+
+  const tapTasbih = useCallback(() => {
+    playSubtleTick();
+    setData((prev) => {
+      const ar = prev.preferences.language === 'ar';
+      const phrases = [...TASBIH_PHRASES, ...(prev.customDhikrPhrases ?? [])];
+      const safeIdx = prev.tasbih.phraseIndex % phrases.length;
+      const next = prev.tasbih.count >= prev.tasbih.target ? 1 : prev.tasbih.count + 1;
+      const xpBump = prev.tasbih.count + 1 === prev.tasbih.target ? 10 : 0;
+      const phraseLabel = ar
+        ? (phrases[safeIdx]?.ar ?? TASBIH_PHRASES[0].ar)
+        : (phrases[safeIdx]?.en ?? TASBIH_PHRASES[0].en);
+      if (xpBump > 0) {
+        showToast(
+          ar
+            ? `أتممت ${prev.tasbih.target} ${phraseLabel} · +10 XP`
+            : `Completed ${prev.tasbih.target} ${phraseLabel} · +10 XP`
+        );
+        playVoiceCue('tasbih-complete', prev.preferences);
+      }
+      return {
+        ...prev,
+        xp: prev.xp + xpBump,
+        tasbih: { ...prev.tasbih, count: next, totalLifetime: prev.tasbih.totalLifetime + 1 },
+        activityLog: xpBump > 0
+          ? appendActivity(prev.activityLog, {
+              kind: 'tasbih',
+              title: ar
+                ? `إتمام ${prev.tasbih.target} ${phraseLabel}`
+                : `Completed ${prev.tasbih.target} ${phraseLabel}`,
+              xp: xpBump,
+            })
+          : prev.activityLog,
+      };
+    });
+  }, [showToast]);
+  tapTasbihRef.current = tapTasbih;
+
+  const resetTasbih = useCallback(() => {
+    setData((prev) => ({ ...prev, tasbih: { ...prev.tasbih, count: 0 } }));
+  }, []);
+
+  const setTasbihTarget = useCallback((target: 33 | 99 | 100) => {
+    setData((prev) => ({ ...prev, tasbih: { ...prev.tasbih, target, count: Math.min(prev.tasbih.count, target) } }));
+  }, []);
+
+  const cycleTasbihPhrase = useCallback((step: 1 | -1 = 1) => {
+    setData((prev) => {
+      const len = TASBIH_PHRASES.length + (prev.customDhikrPhrases?.length ?? 0);
+      return {
+        ...prev,
+        tasbih: {
+          ...prev.tasbih,
+          phraseIndex: (prev.tasbih.phraseIndex + step + len) % len,
+        },
+      };
+    });
+  }, []);
+
+  const setTasbihPhrase = useCallback((index: number) => {
+    setData((prev) => {
+      const len = TASBIH_PHRASES.length + (prev.customDhikrPhrases?.length ?? 0);
+      const safeIdx = ((index % len) + len) % len;
+      return {
+        ...prev,
+        tasbih: {
+          ...prev.tasbih,
+          phraseIndex: safeIdx,
+        },
+      };
+    });
+  }, []);
+
+  const addCustomAyah = useCallback((item: Omit<AyahItem, 'id' | 'custom'>) => {
+    const entry: AyahItem = { ...item, id: `ayah-c-${Date.now()}`, custom: true };
+    setData((prev) => ({ ...prev, customAyat: [...(prev.customAyat ?? []), entry] }));
+    showToast(isAr ? `تمت إضافة آية مخصصة (${entry.refAr || entry.ref})` : `Added custom ayah (${entry.ref})`);
+  }, [isAr, showToast]);
+
+  const deleteCustomAyah = useCallback((id: string) => {
+    setData((prev) => ({ ...prev, customAyat: (prev.customAyat ?? []).filter((a) => a.id !== id) }));
+    showToast(isAr ? 'تم حذف الآية المخصصة' : 'Removed custom ayah', 'info');
+  }, [isAr, showToast]);
+
+  const addCustomAzkar = useCallback((item: Omit<AzkarItem, 'id' | 'custom'>) => {
+    const entry: AzkarItem = { ...item, id: `azkar-c-${Date.now()}`, custom: true };
+    setData((prev) => ({ ...prev, customAzkar: [...(prev.customAzkar ?? []), entry] }));
+    showToast(isAr ? `تمت إضافة ذكر مخصص (${entry.refAr || entry.ref})` : `Added custom zikr (${entry.ref})`);
+  }, [isAr, showToast]);
+
+  const deleteCustomAzkar = useCallback((id: string) => {
+    setData((prev) => ({ ...prev, customAzkar: (prev.customAzkar ?? []).filter((a) => a.id !== id) }));
+    showToast(isAr ? 'تم حذف الذكر المخصص' : 'Removed custom zikr', 'info');
+  }, [isAr, showToast]);
+
+  const addCustomDuaa = useCallback((item: Omit<DuaaItem, 'id' | 'custom'>) => {
+    const entry: DuaaItem = { ...item, id: `duaa-c-${Date.now()}`, custom: true };
+    setData((prev) => ({ ...prev, customDuaa: [...(prev.customDuaa ?? []), entry] }));
+    showToast(isAr ? `تمت إضافة دعاء مخصص (${entry.refAr || entry.ref})` : `Added custom duaa (${entry.ref})`);
+  }, [isAr, showToast]);
+
+  const deleteCustomDuaa = useCallback((id: string) => {
+    setData((prev) => ({ ...prev, customDuaa: (prev.customDuaa ?? []).filter((d) => d.id !== id) }));
+    showToast(isAr ? 'تم حذف الدعاء المخصص' : 'Removed custom duaa', 'info');
+  }, [isAr, showToast]);
+
+  const addCustomDhikr = useCallback((item: Omit<DhikrPhrase, 'id' | 'custom'>) => {
+    const entry: DhikrPhrase = { ...item, id: `dhikr-c-${Date.now()}`, custom: true };
+    setData((prev) => ({ ...prev, customDhikrPhrases: [...(prev.customDhikrPhrases ?? []), entry] }));
+    showToast(isAr ? `تمت إضافة تسبيح "${entry.ar}"` : `Added dhikr "${entry.en}"`);
+  }, [isAr, showToast]);
+
+  const deleteCustomDhikr = useCallback((id: string) => {
+    setData((prev) => ({
+      ...prev,
+      customDhikrPhrases: (prev.customDhikrPhrases ?? []).filter((d) => d.id !== id),
+      tasbih: { ...prev.tasbih, phraseIndex: 0 },
+    }));
+    showToast(isAr ? 'تم حذف التسبيح المخصص' : 'Removed custom dhikr', 'info');
+  }, [isAr, showToast]);
+
+  const setEveningReviewNote = useCallback((eveningReviewNote: string) => {
+    setData((prev) => ({ ...prev, eveningReviewNote }));
+  }, []);
+
+  const markAllNotificationsRead = useCallback(() => {
+    setData((prev) => ({ ...prev, notifications: prev.notifications.map((n) => ({ ...n, read: true })) }));
+  }, []);
+
+  const clearNotifications = useCallback(() => {
+    setData((prev) => ({ ...prev, notifications: [] }));
+  }, []);
+
+  const stampBackupTime = () => {
+    const label = isAr
+      ? `اليوم، ${new Date().toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}`
+      : `Today, ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+    setData((prev) => ({ ...prev, lastAutoBackupISO: getTodayISO(), preferences: { ...prev.preferences, lastBackupAt: label } }));
+    return label;
+  };
+
+  const exportBackupJSON = useCallback(() => {
+    return JSON.stringify({ app: 'Nazmli Desktop', version: 1, exportedAt: new Date().toISOString(), data }, null, 2);
+  }, [data]);
+
+  const downloadBackupFile = useCallback(() => {
+    const json = exportBackupJSON();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nazmli-backup-${getTodayISO()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    stampBackupTime();
+    showToast(isAr ? 'تم تنزيل ملف النسخة الاحتياطية' : 'Backup file downloaded');
+  }, [exportBackupJSON, isAr, showToast]);
+
+  const copyBackupToClipboard = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(exportBackupJSON());
+      stampBackupTime();
+      showToast(isAr ? 'تم نسخ النسخة الاحتياطية إلى الحافظة' : 'Backup JSON copied to clipboard');
+    } catch {
+      showToast(
+        isAr ? 'تعذر الوصول إلى الحافظة — استخدم حفظ ملف نسخة احتياطية' : 'Unable to access clipboard — use Save Backup File',
+        'warning'
+      );
+    }
+  }, [exportBackupJSON, isAr, showToast]);
+
+  const inspectBackupJSON = useCallback((raw: string) => {
+    const invalidErr = isAr ? 'هذا الملف ليس نسخة احتياطية صالحة لنظملي.' : 'That is not a Nazmli backup.';
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') {
+        return { ok: false as const, error: invalidErr };
+      }
+      const isEnvelope = parsed.app === 'Nazmli Desktop' && parsed.data && typeof parsed.data === 'object';
+      const payload: Partial<AppDataState> = isEnvelope ? parsed.data : parsed;
+      const looksLikeNazmli =
+        isEnvelope ||
+        Array.isArray(payload.tasks) ||
+        Array.isArray(payload.habits) ||
+        Boolean(payload.preferences && typeof payload.preferences === 'object');
+      if (!looksLikeNazmli) {
+        return { ok: false as const, error: invalidErr };
+      }
+      return {
+        ok: true as const,
+        tasksCount: Array.isArray(payload.tasks) ? payload.tasks.length : 0,
+        habitsCount: Array.isArray(payload.habits) ? payload.habits.length : 0,
+        sessionsCount: Array.isArray(payload.sessions) ? payload.sessions.length : 0,
+        savedAt: typeof parsed.exportedAt === 'string' ? parsed.exportedAt : typeof parsed.savedAt === 'string' ? parsed.savedAt : undefined,
+        data: payload,
+      };
+    } catch {
+      return { ok: false as const, error: invalidErr };
+    }
+  }, [isAr]);
+
+  const applyParsedBackup = useCallback(
+    (payload: Partial<AppDataState>) => {
+      setData(migrateState(payload));
+      showToast(isAr ? 'تمت استعادة النسخة الاحتياطية بنجاح' : 'Backup restored successfully');
+    },
+    [isAr, showToast]
+  );
+
+  const restoreBackupFromJSON = useCallback(
+    (raw: string): { ok: boolean; error?: string } => {
+      const inspected = inspectBackupJSON(raw);
+      if (!inspected.ok) return { ok: false, error: inspected.error };
+      applyParsedBackup(inspected.data);
+      return { ok: true };
+    },
+    [inspectBackupJSON, applyParsedBackup]
+  );
+
+  const toggleFullscreen = useCallback(() => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+      updatePreferences({ screenMode: 'fullscreen' });
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+      updatePreferences({ screenMode: 'windowed' });
+    }
+  }, [updatePreferences]);
+
+  const handleWindowControl = useCallback(
+    (action: 'minimize' | 'maximize' | 'close') => {
+      if (action === 'minimize') {
+        if (!triggerDesktopWindowAction('minimize')) setTrayMinimized(true);
+      } else if (action === 'maximize') {
+        if (!triggerDesktopWindowAction('maximize')) toggleFullscreen();
+      } else if (action === 'close') {
+        if (data.preferences.closeBehavior === 'tray') {
+          if (!triggerDesktopWindowAction('close-to-tray')) setTrayMinimized(true);
+        } else if (!triggerDesktopWindowAction('exit')) {
+          showToast(
+            isAr
+              ? 'تم طلب الخروج — سيقوم تطبيق سطح المكتب بإغلاق نظملي'
+              : 'Exit requested — active desktop wrapper would quit Nazmli',
+            'info'
+          );
+        }
+      }
+    },
+    [data.preferences.closeBehavior, isAr, toggleFullscreen, showToast]
+  );
+
+  // Keep popup action handlers pointed at the latest state closures
+  actionHandlersRef.current = {
+    markPrayed: togglePrayerLogged,
+    startFocus: () => {
+      setActiveView('pomodoro');
+      startFocusSession();
+    },
+    startShortBreak: () => {
+      setActiveView('pomodoro');
+      const sec = (data.pomodoroShortMin ?? 5) * 60;
+      setTimerMode('short-break');
+      setTimerSecondsLeft(sec);
+      timerEndTimeMsRef.current = Date.now() + sec * 1000;
+      setTimerRunning(true);
+    },
+    openReview: () => setDailyReviewOpen(true),
+  };
+
+  const value: NazmliContextValue = {
+    data,
+    activeView,
+    setActiveView,
+    sidebarCollapsed,
+    setSidebarCollapsed,
+    commandOpen,
+    setCommandOpen,
+    trayMinimized,
+    setTrayMinimized,
+    searchQuery,
+    setSearchQuery,
+    prayers,
+    nowMinutes,
+    pendingCount,
+    todayPendingCount,
+    levelInfo,
+    notificationPermission,
+    todayISO,
+    taskDetailsId,
+    setTaskDetailsId,
+    addTaskModalOpen,
+    setAddTaskModalOpen,
+    addTaskDefaultDate,
+    addTaskDefaultStartTime,
+    openAddTaskModal,
+    dailyReviewOpen,
+    setDailyReviewOpen,
+    habitCalendarId,
+    setHabitCalendarId,
+    setupModalOpen,
+    setSetupModalOpen,
+    popupPreviewKind,
+    setPopupPreviewKind,
+    plannerAssistantFocusTick,
+    focusPlannerAssistant,
+    timerMode,
+    timerDurationMin,
+    timerSecondsLeft,
+    timerRunning,
+    timerTaskId,
+    setTimerTaskId,
+    setTimerDurationMin,
+    setPomodoroDurations,
+    toggleTimerRunning,
+    resetTimer,
+    switchTimerMode,
+    startFocusSession,
+    pauseFocusSession,
+    extendTimerMinutes,
+    completeTimerSession,
+    isFocusing,
+    updatePreferences,
+    resetPreferences,
+    completeOnboarding,
+    addTask,
+    updateTask,
+    toggleTask,
+    markTaskFailed,
+    duplicateTask,
+    deleteTask,
+    clearCompletedTasks,
+    replaceTasks,
+    restoreDataSnapshot,
+    carryOverTasksToTomorrow,
+    toggleTaskSubtask,
+    addTaskSubtask,
+    deleteTaskSubtask,
+    addHabit,
+    toggleHabitDate,
+    deleteHabit,
+    addHabitList,
+    renameHabitList,
+    deleteHabitList,
+    updateWorkingHours,
+    togglePrayerLogged,
+    logFocusSession,
+    tapTasbih,
+    resetTasbih,
+    setTasbihTarget,
+    cycleTasbihPhrase,
+    setTasbihPhrase,
+    allAyat,
+    allAzkar,
+    allDuaa,
+    allDhikrPhrases,
+    addCustomAyah,
+    deleteCustomAyah,
+    addCustomAzkar,
+    deleteCustomAzkar,
+    addCustomDuaa,
+    deleteCustomDuaa,
+    addCustomDhikr,
+    deleteCustomDhikr,
+    shortcutsOpen,
+    setShortcutsOpen,
+    setEveningReviewNote,
+    markAllNotificationsRead,
+    clearNotifications,
+    pushNotification,
+    triggerAyahNow,
+    triggerAzkarNow,
+    triggerDuaaNow,
+    sendAyahItemNow,
+    sendAzkarItemNow,
+    sendDuaaItemNow,
+    requestOSNotifications,
+    exportBackupJSON,
+    downloadBackupFile,
+    copyBackupToClipboard,
+    inspectBackupJSON,
+    applyParsedBackup,
+    restoreBackupFromJSON,
+    handleWindowControl,
+    toggleFullscreen,
+    activeNotification,
+    queuedNotificationCount,
+    popupPhase,
+    popupHovered,
+    setPopupHovered,
+    enqueueNotification,
+    dismissActiveNotification,
+    clearNotificationQueue,
+    triggerPopupAction,
+    toasts,
+    showToast,
+    dismissToast,
+  };
+
+  return <NazmliContext.Provider value={value}>{children}</NazmliContext.Provider>;
+}
+
+export function useNazmli() {
+  const ctx = useContext(NazmliContext);
+  if (!ctx) throw new Error('useNazmli must be used inside NazmliProvider');
+  return ctx;
+}

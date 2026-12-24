@@ -1,0 +1,2188 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNazmli } from '../../context/NazmliContext';
+import {
+  ACCENT_PRESETS,
+  BG_PRESETS,
+  CADENCE_PRESETS,
+  CITY_COORDS,
+  clampCustomCadenceMinutes,
+  formatCadenceShort,
+} from '../../data/defaults';
+import { CustomSelect } from '../CustomSelect';
+import { Icon } from '../Icon';
+import type {
+  AlarmLength,
+  AlarmTone,
+  AppDataState,
+  AsrMethod,
+  AzkarCategory,
+  AzkarFilter,
+  BackgroundStyle,
+  Cadence,
+  CalculationMethod,
+  CityPreset,
+  CloseBehavior,
+  CornerRoundness,
+  DuaaCategory,
+  DuaaFilter,
+  PatternIntensity,
+  PrePrayerReminder,
+  PrayerSound,
+  ReminderDisplayMode,
+  ReminderOrder,
+  ScreenMode,
+  SidebarDefault,
+  TaskLeadTime,
+  TextSize,
+  VoiceCueKind,
+  WeekStart,
+  WindowsPopupKind,
+} from '../../types/nazmli';
+import {
+  normalizeSoundStyle,
+  playAlarmTone,
+  playPrayerPreview,
+  playVoiceCue,
+  setCustomPrayerAudioFile,
+  SOUND_STYLE_OPTIONS,
+} from '../../utils/audio';
+import { getT, localizePrayerName } from '../../utils/i18n';
+
+function ToggleSwitch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`w-9 h-5 rounded-full p-0.5 flex items-center shrink-0 transition-colors duration-120 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary ${
+        checked
+          ? 'bg-nz-primary justify-end'
+          : 'bg-nz-surface-highest border border-nz-outline-variant justify-start'
+      }`}
+    >
+      <span
+        className={`w-4 h-4 rounded-full transition-transform ${
+          checked ? 'bg-nz-on-primary' : 'bg-nz-on-surface-variant'
+        }`}
+      />
+    </button>
+  );
+}
+
+export function PreferencesView() {
+  const {
+    data,
+    levelInfo,
+    prayers,
+    updatePreferences,
+    resetPreferences,
+    downloadBackupFile,
+    copyBackupToClipboard,
+    inspectBackupJSON,
+    applyParsedBackup,
+    pushNotification,
+    triggerAyahNow,
+    triggerAzkarNow,
+    triggerDuaaNow,
+    sendAyahItemNow,
+    sendAzkarItemNow,
+    sendDuaaItemNow,
+    setPopupPreviewKind,
+    setSetupModalOpen,
+    setShortcutsOpen,
+    allAyat,
+    allAzkar,
+    allDuaa,
+    allDhikrPhrases,
+    addCustomAyah,
+    deleteCustomAyah,
+    addCustomAzkar,
+    deleteCustomAzkar,
+    addCustomDuaa,
+    deleteCustomDuaa,
+    addCustomDhikr,
+    deleteCustomDhikr,
+    showToast,
+  } = useNazmli();
+
+  const p = data.preferences;
+  const isAr = p.language === 'ar';
+  const t = getT(p.language).prefs;
+
+  const [activeTab, setActiveTab] = useState<string>('pref-appearance');
+  const [navFloating, setNavFloating] = useState(false);
+  const [ayahUnit, setAyahUnit] = useState<'m' | 'h'>(() =>
+    p.ayahCustomMinutes >= 60 && p.ayahCustomMinutes % 60 === 0 ? 'h' : 'm'
+  );
+  const [azkarUnit, setAzkarUnit] = useState<'m' | 'h'>(() =>
+    p.azkarCustomMinutes >= 60 && p.azkarCustomMinutes % 60 === 0 ? 'h' : 'm'
+  );
+  const [duaaUnit, setDuaaUnit] = useState<'m' | 'h'>(() =>
+    p.duaaCustomMinutes >= 60 && p.duaaCustomMinutes % 60 === 0 ? 'h' : 'm'
+  );
+  const [libTab, setLibTab] = useState<'ayah' | 'azkar' | 'duaa' | 'dhikr'>('ayah');
+  const [azkarLibFilter, setAzkarLibFilter] = useState<AzkarFilter>('all');
+  const [duaaLibFilter, setDuaaLibFilter] = useState<DuaaFilter>('all');
+  const [newAyahAr, setNewAyahAr] = useState('');
+  const [newAyahEn, setNewAyahEn] = useState('');
+  const [newAyahRef, setNewAyahRef] = useState('');
+  const [newAzkarAr, setNewAzkarAr] = useState('');
+  const [newAzkarEn, setNewAzkarEn] = useState('');
+  const [newAzkarCat, setNewAzkarCat] = useState<AzkarCategory>('daily');
+  const [newDuaaAr, setNewDuaaAr] = useState('');
+  const [newDuaaEn, setNewDuaaEn] = useState('');
+  const [newDuaaRef, setNewDuaaRef] = useState('');
+  const [newDuaaCat, setNewDuaaCat] = useState<DuaaCategory>('quranic');
+  const [newDhikrAr, setNewDhikrAr] = useState('');
+  const [newDhikrEn, setNewDhikrEn] = useState('');
+
+  const [pasteModalOpen, setPasteModalOpen] = useState(false);
+  const [pasteValue, setPasteValue] = useState('');
+  const [pasteError, setPasteError] = useState('');
+  const [pendingBackup, setPendingBackup] = useState<{
+    tasksCount: number;
+    habitsCount: number;
+    sessionsCount: number;
+    data: Partial<AppDataState>;
+  } | null>(null);
+
+  const bgColorInputRef = useRef<HTMLInputElement>(null);
+  const accentColorInputRef = useRef<HTMLInputElement>(null);
+  const audioFileRef = useRef<HTMLInputElement>(null);
+  const restoreFileRef = useRef<HTMLInputElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  useEffect(() => {
+    const nav = navRef.current;
+    const btn = tabRefs.current[activeTab];
+    if (!nav || !btn) return;
+    const targetLeft = btn.offsetLeft - nav.clientWidth / 2 + btn.clientWidth / 2;
+    nav.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+  }, [activeTab]);
+
+  const jumpTo = (id: string) => {
+    setActiveTab(id);
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  useEffect(() => {
+    const sectionIds = [
+      'pref-appearance',
+      'pref-profile',
+      'pref-alarms',
+      'pref-islamic',
+      'pref-window',
+      'pref-backup',
+    ];
+    const onScroll = () => {
+      setNavFloating(window.scrollY > 88);
+      const marker = 156;
+      let current = sectionIds[0];
+      for (const id of sectionIds) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= marker) {
+          current = id;
+        }
+      }
+      setActiveTab(current);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const handleScreenModeChange = (mode: ScreenMode) => {
+    updatePreferences({ screenMode: mode });
+    if (mode === 'fullscreen') {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  };
+
+  const handleAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCustomPrayerAudioFile(file);
+    updatePreferences({ customPrayerSoundName: file.name });
+    showToast(isAr ? `تم تحميل "${file.name}" لمعاينة الأذان` : `Loaded "${file.name}" for prayer preview`);
+  };
+
+  const handleRestoreFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = inspectBackupJSON(String(reader.result ?? ''));
+      if (!result.ok) {
+        setPendingBackup(null);
+        setPasteError(result.error);
+        showToast(result.error, 'warning');
+      } else {
+        setPasteError('');
+        setPendingBackup({
+          tasksCount: result.tasksCount,
+          habitsCount: result.habitsCount,
+          sessionsCount: result.sessionsCount,
+          data: result.data,
+        });
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const handlePasteRestore = () => {
+    const res = inspectBackupJSON(pasteValue);
+    if (!res.ok) {
+      setPasteError(res.error);
+      setPendingBackup(null);
+      return;
+    }
+    setPasteError('');
+    setPendingBackup({
+      tasksCount: res.tasksCount,
+      habitsCount: res.habitsCount,
+      sessionsCount: res.sessionsCount,
+      data: res.data,
+    });
+    setPasteModalOpen(false);
+    setPasteValue('');
+  };
+
+  const styleOptions: Array<{ id: BackgroundStyle; label: string; previewStyle: React.CSSProperties }> = [
+    {
+      id: 'geometric',
+      label: t.styles.geometric,
+      previewStyle: {
+        backgroundImage: `radial-gradient(circle at 30% 20%, rgba(var(--nz-accent-rgb),0.18), transparent 65%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%2304E199' stroke-opacity='0.28' stroke-width='1.5'%3E%3Cpath d='M32 4 L38 26 L60 32 L38 38 L32 60 L26 38 L4 32 L26 26 Z'/%3E%3Crect x='20' y='20' width='24' height='24' stroke='%23E5B85C' stroke-opacity='0.22'/%3E%3C/g%3E%3C/svg%3E")`,
+        backgroundSize: '100% 100%, 28px 28px',
+      },
+    },
+    {
+      id: 'moving-glow',
+      label: t.styles['moving-glow'],
+      previewStyle: {
+        backgroundImage:
+          'radial-gradient(ellipse 80% 70% at 25% 25%, rgba(var(--nz-accent-rgb),0.28), transparent 60%), radial-gradient(ellipse 70% 60% at 80% 80%, rgba(229,184,92,0.2), transparent 60%)',
+      },
+    },
+    {
+      id: 'soft-glow',
+      label: t.styles['soft-glow'],
+      previewStyle: {
+        backgroundImage: 'radial-gradient(ellipse 90% 60% at 50% 0%, rgba(var(--nz-accent-rgb),0.24), transparent 75%)',
+      },
+    },
+    {
+      id: 'dots',
+      label: t.styles.dots,
+      previewStyle: {
+        backgroundImage: 'radial-gradient(rgba(var(--nz-accent-rgb),0.32) 1px, transparent 1px)',
+        backgroundSize: '10px 10px',
+      },
+    },
+    {
+      id: 'plain',
+      label: t.styles.plain,
+      previewStyle: {},
+    },
+  ];
+
+  const tabs = [
+    { id: 'pref-appearance', label: t.tabs.appearance },
+    { id: 'pref-profile', label: t.tabs.profile },
+    { id: 'pref-alarms', label: t.tabs.alarms },
+    { id: 'pref-islamic', label: t.tabs.islamic },
+    { id: 'pref-window', label: t.tabs.window },
+    { id: 'pref-backup', label: t.tabs.backup },
+  ];
+
+  const selectCls =
+    'w-full px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-body text-body-md text-nz-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary focus:border-nz-primary';
+
+  return (
+    <div className="w-full flex flex-col gap-gutter-xl pb-12">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
+        <div className="flex flex-col gap-1">
+          <h1 className="font-display text-headline-lg text-nz-on-surface">{t.title}</h1>
+          <p className="font-body text-body-md text-nz-on-surface-variant">{t.subtitle}</p>
+        </div>
+        <button
+          type="button"
+          onClick={resetPreferences}
+          className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high font-label text-label-sm transition-colors whitespace-nowrap"
+        >
+          <Icon name="restart_alt" size={15} />
+          <span>{t.resetDefaults}</span>
+        </button>
+      </div>
+
+      {/* Sticky / Floating Category Navigation */}
+      <div className="sticky top-[60px] z-20 -mt-2">
+        <nav
+          ref={navRef}
+          aria-label={isAr ? 'أقسام التفضيلات' : 'Preferences sections'}
+          className={`w-full flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-full border backdrop-blur-md transition-all duration-150 ${
+            navFloating
+              ? 'bg-nz-surface-low/95 border-nz-outline-variant shadow-[0_10px_28px_rgba(0,0,0,0.32)]'
+              : 'bg-nz-surface-low/80 border-nz-outline-variant/75'
+          }`}
+        >
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              ref={(el) => {
+                tabRefs.current[tab.id] = el;
+              }}
+              type="button"
+              onClick={() => jumpTo(tab.id)}
+              className={`flex-1 min-w-fit text-center px-3.5 py-1.5 rounded-full font-label text-label-sm transition-colors whitespace-nowrap ${
+                activeTab === tab.id
+                  ? 'bg-nz-primary text-nz-on-primary font-semibold'
+                  : 'text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      {/* 1. Appearance */}
+      <section id="pref-appearance" className="flex flex-col gap-gutter-lg pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[124px]">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="font-display text-title-lg text-nz-on-surface">{t.appearanceTitle}</h2>
+            <p className="font-body text-body-md text-nz-on-surface-variant">{t.appearanceDesc}</p>
+          </div>
+          <span className="font-mono text-mono-sm text-nz-primary">
+            {isAr
+              ? `${BG_PRESETS.find((b) => b.name === p.bgPresetName)?.nameAr ?? (p.bgPresetName === 'Custom' ? 'مخصص' : p.bgPresetName)} · ${ACCENT_PRESETS.find((a) => a.name === p.accentPresetName)?.nameAr ?? (p.accentPresetName === 'Custom' ? 'مخصص' : p.accentPresetName)}`
+              : `${p.bgPresetName} · ${p.accentPresetName}`}
+          </span>
+        </div>
+
+        {/* Background & Accent Swatches */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg">
+          <div className="flex flex-col gap-2.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.bgColor}</span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {BG_PRESETS.map((preset) => {
+                const selected = p.bgColor.toLowerCase() === preset.hex.toLowerCase();
+                return (
+                  <button
+                    key={preset.name}
+                    type="button"
+                    aria-label={preset.name}
+                    title={preset.name}
+                    onClick={() =>
+                      updatePreferences({
+                        bgColor: preset.hex,
+                        bgPresetName: preset.name,
+                        theme: preset.mode,
+                      })
+                    }
+                    className={`w-8 h-8 rounded-full transition-transform hover:scale-105 ${
+                      selected ? 'border-2 border-nz-primary ring-2 ring-nz-primary/25' : 'border border-nz-outline-variant'
+                    }`}
+                    style={{ backgroundColor: preset.hex }}
+                  />
+                );
+              })}
+              <input
+                ref={bgColorInputRef}
+                type="color"
+                value={p.bgColor}
+                onChange={(e) => {
+                  const hex = e.target.value;
+                  const r = parseInt(hex.slice(1, 3), 16);
+                  const g = parseInt(hex.slice(3, 5), 16);
+                  const b = parseInt(hex.slice(5, 7), 16);
+                  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+                  updatePreferences({
+                    bgColor: hex,
+                    bgPresetName: 'Custom',
+                    theme: lum > 0.55 ? 'light' : 'dark',
+                  });
+                }}
+                className="sr-only"
+                aria-label={isAr ? 'اختر لون خلفية مخصص' : 'Pick custom background color'}
+              />
+              <button
+                type="button"
+                onClick={() => bgColorInputRef.current?.click()}
+                className="px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface-variant hover:text-nz-on-surface"
+              >
+                {t.custom}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-2.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.accentColor}</span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {ACCENT_PRESETS.map((preset) => {
+                const selected = p.accentColor.toLowerCase() === preset.hex.toLowerCase();
+                return (
+                  <button
+                    key={preset.name}
+                    type="button"
+                    aria-label={preset.name}
+                    title={preset.name}
+                    onClick={() =>
+                      updatePreferences({
+                        accentColor: preset.hex,
+                        accentPresetName: preset.name,
+                      })
+                    }
+                    className={`w-8 h-8 rounded-full transition-transform hover:scale-105 ${
+                      selected ? 'border-2 border-nz-on-surface ring-2 ring-nz-primary/25' : 'border border-nz-outline-variant'
+                    }`}
+                    style={{ backgroundColor: preset.hex }}
+                  />
+                );
+              })}
+              <input
+                ref={accentColorInputRef}
+                type="color"
+                value={p.accentColor}
+                onChange={(e) =>
+                  updatePreferences({
+                    accentColor: e.target.value,
+                    accentPresetName: 'Custom',
+                  })
+                }
+                className="sr-only"
+                aria-label={isAr ? 'اختر لون تمييز مخصص' : 'Pick custom accent color'}
+              />
+              <button
+                type="button"
+                onClick={() => accentColorInputRef.current?.click()}
+                className="px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface-variant hover:text-nz-on-surface"
+              >
+                {t.custom}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Visual Background Style Picker */}
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.bgStyle}</span>
+            <span className="font-mono text-mono-sm text-nz-on-surface-variant">{t.stylesCount}</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-gutter-sm">
+            {styleOptions.map((opt) => {
+              const active = p.bgStyle === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => updatePreferences({ bgStyle: opt.id })}
+                  className={`flex flex-col gap-1.5 p-2 rounded-[var(--nz-radius-md)] text-start transition-colors ${
+                    active
+                      ? 'bg-nz-surface-high border-2 border-nz-primary'
+                      : 'bg-nz-surface border border-nz-outline-variant hover:border-nz-outline'
+                  }`}
+                >
+                  <div
+                    className="w-full h-14 rounded-[var(--nz-radius)] bg-nz-bg border border-nz-outline-variant overflow-hidden relative"
+                    style={opt.previewStyle}
+                  />
+                  <span
+                    className={`font-label text-label-sm ${
+                      active ? 'text-nz-primary' : 'text-nz-on-surface'
+                    }`}
+                  >
+                    {opt.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Pattern Intensity, Text Size, Corner Style, Sidebar */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.patternIntensity}</span>
+            <CustomSelect<PatternIntensity>
+              value={p.patternIntensity}
+              onChange={(val) => updatePreferences({ patternIntensity: val })}
+              ariaLabel={t.patternIntensity}
+              className="w-full"
+              options={[
+                { value: 'subtle', label: isAr ? 'خفيف' : 'Subtle', badge: '5%' },
+                { value: 'medium', label: isAr ? 'متوسط' : 'Medium', badge: '10%' },
+                { value: 'vivid', label: isAr ? 'واضح' : 'Vivid', badge: '16%' },
+              ]}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.textSize}</span>
+            <CustomSelect<TextSize>
+              value={p.textSize}
+              onChange={(val) => updatePreferences({ textSize: val })}
+              ariaLabel={t.textSize}
+              className="w-full"
+              options={[
+                { value: 'default', label: isAr ? 'افتراضي (100%)' : 'Default (100%)' },
+                { value: 'compact', label: isAr ? 'مضغوط (90%)' : 'Compact (90%)' },
+                { value: 'large', label: isAr ? 'كبير (112%)' : 'Large (112%)' },
+              ]}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.cornerRoundness}</span>
+            <CustomSelect<CornerRoundness>
+              value={p.cornerRoundness}
+              onChange={(val) => updatePreferences({ cornerRoundness: val })}
+              ariaLabel={t.cornerRoundness}
+              className="w-full"
+              options={[
+                { value: 'rounded', label: isAr ? 'مستدير (8px)' : 'Rounded (8px)', badge: '8px' },
+                { value: 'sharp', label: isAr ? 'حاد (4px)' : 'Sharp (4px)', badge: '4px' },
+                { value: 'soft', label: isAr ? 'ناعم (12px)' : 'Soft (12px)', badge: '12px' },
+              ]}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.sidebarDefault}</span>
+            <CustomSelect<SidebarDefault>
+              value={p.sidebarDefault}
+              onChange={(val) => updatePreferences({ sidebarDefault: val })}
+              ariaLabel={t.sidebarDefault}
+              className="w-full"
+              options={[
+                { value: 'expanded', label: isAr ? 'موسعة' : 'Expanded', icon: 'right_panel_close' },
+                { value: 'collapsed', label: isAr ? 'مطوية' : 'Collapsed', icon: 'left_panel_close' },
+              ]}
+            />
+          </label>
+        </div>
+      </section>
+
+      {/* 2. Profile & Goals */}
+      <section id="pref-profile" className="flex flex-col gap-gutter-md pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[124px]">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="font-display text-title-lg text-nz-on-surface">{t.profileTitle}</h2>
+            <p className="font-body text-body-md text-nz-on-surface-variant">{t.profileDesc}</p>
+          </div>
+          <span className="px-gutter-md py-1 rounded-full bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-primary tabular-nums">
+            {isAr
+              ? `المستوى ${levelInfo.level} · ${data.xp.toLocaleString()} XP`
+              : `Level ${levelInfo.level} · ${data.xp.toLocaleString()} XP`}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.yourName}</span>
+            <input
+              type="text"
+              value={p.userName}
+              maxLength={24}
+              onChange={(e) => updatePreferences({ userName: e.target.value })}
+              className={selectCls}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.weeklyGoal}</span>
+            <input
+              type="number"
+              min={1}
+              max={200}
+              value={p.weeklyGoal}
+              onChange={(e) => updatePreferences({ weeklyGoal: Math.max(1, Number(e.target.value) || 1) })}
+              className={`${selectCls} font-mono tabular-nums`}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.dailyFocusTarget}</span>
+            <input
+              type="number"
+              min={15}
+              max={600}
+              step={15}
+              value={p.dailyFocusTarget}
+              onChange={(e) => updatePreferences({ dailyFocusTarget: Math.max(15, Number(e.target.value) || 15) })}
+              className={`${selectCls} font-mono tabular-nums`}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.weekStartsOn}</span>
+            <CustomSelect<WeekStart>
+              value={p.weekStartsOn}
+              onChange={(val) => updatePreferences({ weekStartsOn: val })}
+              ariaLabel={t.weekStartsOn}
+              className="w-full"
+              options={[
+                { value: 'saturday', label: isAr ? 'السبت' : 'Saturday' },
+                { value: 'sunday', label: isAr ? 'الأحد' : 'Sunday' },
+                { value: 'monday', label: isAr ? 'الاثنين' : 'Monday' },
+              ]}
+            />
+          </label>
+        </div>
+      </section>
+
+      {/* 3. Alarms & Focus */}
+      <section id="pref-alarms" className="flex flex-col gap-gutter-md pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[124px]">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="font-display text-title-lg text-nz-on-surface">{t.alarmsTitle}</h2>
+            <p className="font-body text-body-md text-nz-on-surface-variant">{t.alarmsDesc}</p>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              await pushNotification(
+                isAr ? 'اختبار إشعار نظملي' : 'Nazmli Alert Test',
+                isAr
+                  ? 'يظهر هذا الإشعار في بطاقة نظملي العائمة واحدة تلو الأخرى دون استخدام إشعارات ويندوز.'
+                  : 'Appears in Nazmli’s floating popup queue, one alert at a time, without Windows system toasts.',
+                'task',
+                true
+              );
+            }}
+            className="inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-outline-variant text-nz-primary hover:bg-nz-surface-highest font-label text-label-sm whitespace-nowrap"
+          >
+            <Icon name="notifications_active" size={14} />
+            <span>{isAr ? 'اختبار الإشعار' : 'Test Alert'}</span>
+          </button>
+        </div>
+
+        <div className="flex flex-col divide-y divide-nz-outline-variant border-y border-nz-outline-variant">
+          <div className="py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
+            <span className="font-body text-body-md text-nz-on-surface">{t.remindTaskStart}</span>
+            <div className="flex items-center gap-gutter-sm">
+              <CustomSelect<TaskLeadTime>
+                ariaLabel={isAr ? 'توقيت تنبيه المهمة' : 'Task reminder lead time'}
+                value={p.taskLeadTime}
+                onChange={(val) => updatePreferences({ taskLeadTime: val })}
+                size="sm"
+                mono
+                className="min-w-[126px]"
+                options={[
+                  { value: '0', label: isAr ? 'عند البدء' : 'At start' },
+                  { value: '5', label: isAr ? 'قبل ٥ دقائق' : '5m before' },
+                  { value: '10', label: isAr ? 'قبل ١٠ دقائق' : '10m before' },
+                ]}
+              />
+              <ToggleSwitch
+                checked={p.remindTaskStart}
+                onChange={(v) => updatePreferences({ remindTaskStart: v })}
+                label={t.remindTaskStart}
+              />
+            </div>
+          </div>
+
+          <div className="py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
+            <span className="font-body text-body-md text-nz-on-surface">{t.eveningReview}</span>
+            <div className="flex items-center gap-gutter-md">
+              <input
+                type="time"
+                aria-label={isAr ? 'وقت المراجعة المسائية' : 'Evening review time'}
+                value={p.eveningReviewTime}
+                onChange={(e) => updatePreferences({ eveningReviewTime: e.target.value })}
+                className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface-variant tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
+              />
+              <ToggleSwitch
+                checked={p.eveningReviewEnabled}
+                onChange={(v) => updatePreferences({ eveningReviewEnabled: v })}
+                label={t.eveningReview}
+              />
+            </div>
+          </div>
+
+          <div className="py-3 flex items-center justify-between gap-gutter-md">
+            <span className="font-body text-body-md text-nz-on-surface">{t.autoStartBreaks}</span>
+            <ToggleSwitch
+              checked={p.autoStartBreaks}
+              onChange={(v) => updatePreferences({ autoStartBreaks: v })}
+              label={t.autoStartBreaks}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_130px_auto] items-end gap-gutter-md">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.alarmTone}</span>
+            <CustomSelect<AlarmTone>
+              value={p.alarmTone}
+              onChange={(val) => updatePreferences({ alarmTone: val })}
+              ariaLabel={t.alarmTone}
+              className="w-full"
+              options={[
+                { value: 'soft-bell', label: isAr ? 'جرس هادئ' : 'Soft Bell', icon: 'notifications' },
+                { value: 'warm-chime', label: isAr ? 'رنين دافئ' : 'Warm Chime', icon: 'volume_up' },
+                { value: 'fajr-flute', label: isAr ? 'ناي الفجر' : 'Fajr Flute', icon: 'spa' },
+              ]}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.length}</span>
+            <CustomSelect<string>
+              value={String(p.alarmLength)}
+              onChange={(val) => updatePreferences({ alarmLength: Number(val) as AlarmLength })}
+              ariaLabel={t.length}
+              mono
+              className="w-full"
+              options={[
+                { value: '10', label: isAr ? '١٠ ثوانٍ' : '10s' },
+                { value: '20', label: isAr ? '٢٠ ثانية' : '20s' },
+                { value: '30', label: isAr ? '٣٠ ثانية' : '30s' },
+              ]}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              playAlarmTone(p.alarmTone, p.alarmLength);
+              showToast(
+                isAr ? 'جاري معاينة نغمة التنبيه' : `Previewing ${p.alarmTone.replace('-', ' ')}`,
+                'info'
+              );
+            }}
+            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-outline-variant text-nz-primary hover:bg-nz-surface-highest font-label text-label-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+          >
+            <Icon name="play_arrow" size={15} />
+            <span>{t.preview}</span>
+          </button>
+        </div>
+
+        {/* Signature Sound Cues (pure harmonic tones — NO spoken lines, NO ambient loops) */}
+        <div className="mt-2 rounded-[var(--nz-radius-md)] border border-nz-primary/25 bg-nz-surface-low p-4 flex flex-col gap-3.5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <span className="w-8 h-8 rounded-[var(--nz-radius)] bg-nz-primary/12 border border-nz-primary/30 flex items-center justify-center shrink-0 mt-0.5">
+                <Icon name="volume_up" size={15} className="text-nz-primary" />
+              </span>
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="font-display text-[16px] text-nz-on-surface">{t.voiceCuesTitle}</span>
+                <span className="font-body text-[12.5px] text-nz-on-surface-variant">{t.voiceCuesDesc}</span>
+              </div>
+            </div>
+            <ToggleSwitch
+              checked={p.voiceCuesEnabled}
+              onChange={(v) => updatePreferences({ voiceCuesEnabled: v })}
+              label={t.voiceCuesEnable}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-nz-outline-variant/60">
+            <label className="flex flex-col gap-1.5">
+              <span className="font-label text-[11.5px] text-nz-on-surface-variant">{t.voiceSelect}</span>
+              <CustomSelect<string>
+                value={normalizeSoundStyle(p.voiceCuesName)}
+                onChange={(style) => {
+                  updatePreferences({ voiceCuesName: style });
+                  playVoiceCue('pomodoro-start', { ...p, voiceCuesName: style }, true);
+                }}
+                ariaLabel={t.voiceSelect}
+                className="w-full"
+                options={SOUND_STYLE_OPTIONS.map((opt) => ({
+                  value: opt.id,
+                  label: isAr ? opt.labelAr : opt.labelEn,
+                  icon: 'volume_up',
+                }))}
+              />
+            </label>
+
+            <label className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <span className="font-label text-[11.5px] text-nz-on-surface-variant">{t.voiceVolume}</span>
+                <span className="font-mono text-[11.5px] text-nz-primary tabular-nums">
+                  {Math.round(p.voiceCuesVolume * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0.1}
+                max={1}
+                step={0.05}
+                value={p.voiceCuesVolume}
+                onChange={(e) => updatePreferences({ voiceCuesVolume: Number(e.target.value) })}
+                className="w-full accent-[var(--nz-primary)] mt-2"
+              />
+            </label>
+          </div>
+
+          <div className="divide-y divide-nz-outline-variant/55 border-y border-nz-outline-variant/55">
+            {(
+              [
+                {
+                  key: 'voiceCueOnPomodoro' as const,
+                  label: t.voiceOnPomodoro,
+                  cue: 'pomodoro-start' as VoiceCueKind,
+                },
+                {
+                  key: 'voiceCueOnTaskDone' as const,
+                  label: t.voiceOnTaskDone,
+                  cue: 'task-done' as VoiceCueKind,
+                },
+                {
+                  key: 'voiceCueOnTasbihComplete' as const,
+                  label: t.voiceOnTasbih,
+                  cue: 'tasbih-complete' as VoiceCueKind,
+                },
+              ]
+            ).map((row) => (
+              <div key={row.key} className="py-2.5 flex items-center justify-between gap-2">
+                <span className="font-body text-[13px] text-nz-on-surface">{row.label}</span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => playVoiceCue(row.cue, p, true)}
+                    className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:border-nz-primary hover:text-nz-primary font-label text-[11px] inline-flex items-center gap-1 transition-colors"
+                  >
+                    <Icon name="play_arrow" size={11} />
+                    <span>{t.testReminder}</span>
+                  </button>
+                  <ToggleSwitch
+                    checked={p[row.key]}
+                    onChange={(v) => updatePreferences({ [row.key]: v })}
+                    label={row.label}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'pomodoro-start', label: isAr ? 'بدء التركيز' : 'Focus start' },
+                { id: 'pomodoro-pause', label: isAr ? 'إيقاف مؤقت' : 'Pause' },
+                { id: 'break-start', label: isAr ? 'استراحة' : 'Break' },
+                { id: 'focus-complete', label: isAr ? 'اكتمال الجلسة' : 'Session complete' },
+                { id: 'task-done', label: isAr ? 'إنجاز مهمة' : 'Task done' },
+                { id: 'tasbih-complete', label: isAr ? 'اكتمال التسبيح' : 'Tasbih cycle' },
+              ] as Array<{ id: VoiceCueKind; label: string }>
+            ).map((btn) => (
+              <button
+                key={btn.id}
+                type="button"
+                onClick={() => playVoiceCue(btn.id, p, true)}
+                className="px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:border-nz-primary hover:text-nz-primary font-label text-[11.5px] inline-flex items-center gap-1 transition-colors"
+              >
+                <Icon name="volume_up" size={11} />
+                <span>{btn.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Islamic Notifications & Prayer Times */}
+      <section id="pref-islamic" className="flex flex-col gap-gutter-lg pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[124px]">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="font-display text-title-lg text-nz-on-surface">{t.islamicTitle}</h2>
+            <p className="font-body text-body-md text-nz-on-surface-variant">{t.islamicDesc}</p>
+          </div>
+          <span className="font-mono text-mono-sm text-nz-primary tabular-nums">
+            {isAr
+              ? `القادمة: ${prayers.nextPrayer.labelAr} ${prayers.nextPrayer.time}`
+              : `Next: ${prayers.nextPrayer.label} ${prayers.nextPrayer.time}`}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-gutter-md">
+          {/* Ayah Customization Card */}
+          <div className="rounded-[var(--nz-radius-md)] border border-nz-primary/25 bg-nz-surface-low p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Icon name="menu_book" size={15} className="text-nz-primary shrink-0" />
+                <span className="font-label text-label-lg font-semibold text-nz-on-surface truncate">
+                  {t.ayahEvery}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="font-mono text-[11.5px] text-nz-primary tabular-nums">
+                  {formatCadenceShort(p.ayahEvery, p.ayahCustomMinutes, p.language)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void triggerAyahNow()}
+                  className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:border-nz-primary hover:text-nz-primary font-label text-[11px] transition-colors"
+                >
+                  {t.testReminder}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <CustomSelect<Cadence>
+                ariaLabel={t.ayahEvery}
+                value={p.ayahEvery}
+                onChange={(val) => updatePreferences({ ayahEvery: val })}
+                className="flex-1 min-w-[140px]"
+                options={CADENCE_PRESETS.map((opt) => ({
+                  value: opt.value,
+                  label: p.language === 'ar' ? opt.labelAr : opt.labelEn,
+                  icon: opt.value === 'off' ? 'notifications_off' : opt.value === 'custom' ? 'tune' : 'clock',
+                }))}
+              />
+
+              {p.ayahEvery === 'custom' && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={ayahUnit === 'h' ? 1 : 5}
+                    max={ayahUnit === 'h' ? 24 : 1440}
+                    step={ayahUnit === 'h' ? 0.5 : 5}
+                    aria-label={`${t.ayahEvery} ${t.customInterval}`}
+                    value={ayahUnit === 'h' ? Number((p.ayahCustomMinutes / 60).toFixed(2)) : p.ayahCustomMinutes}
+                    onChange={(e) => {
+                      const raw = Number(e.target.value);
+                      if (!Number.isFinite(raw) || raw <= 0) return;
+                      updatePreferences({
+                        ayahCustomMinutes: clampCustomCadenceMinutes(ayahUnit === 'h' ? raw * 60 : raw),
+                      });
+                    }}
+                    className="w-20 px-2.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface tabular-nums focus:outline-none focus:border-nz-primary"
+                  />
+                  <CustomSelect<'m' | 'h'>
+                    ariaLabel={isAr ? 'وحدة تكرار الآية' : 'Ayah custom unit'}
+                    value={ayahUnit}
+                    onChange={setAyahUnit}
+                    className="min-w-[82px]"
+                    options={[
+                      { value: 'm', label: t.minutesUnit },
+                      { value: 'h', label: t.hoursUnit },
+                    ]}
+                  />
+                </div>
+              )}
+            </div>
+
+            {p.ayahEvery !== 'off' && (
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-nz-outline-variant/60">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[11px] text-nz-on-surface-variant">{t.contentMode}</span>
+                  <CustomSelect<ReminderDisplayMode>
+                    value={p.ayahDisplayMode}
+                    onChange={(val) => updatePreferences({ ayahDisplayMode: val })}
+                    ariaLabel={t.contentMode}
+                    size="sm"
+                    className="w-full"
+                    options={[
+                      { value: 'both', label: t.displayBoth },
+                      { value: 'arabic', label: t.displayArabic },
+                      { value: 'translation', label: t.displayTranslation },
+                    ]}
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[11px] text-nz-on-surface-variant">{t.orderMode}</span>
+                  <CustomSelect<ReminderOrder>
+                    value={p.ayahOrder}
+                    onChange={(val) => updatePreferences({ ayahOrder: val })}
+                    ariaLabel={t.orderMode}
+                    size="sm"
+                    className="w-full"
+                    options={[
+                      { value: 'random', label: t.orderRandom },
+                      { value: 'sequential', label: t.orderSequential },
+                    ]}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
+          {/* Azkar Customization Card */}
+          <div className="rounded-[var(--nz-radius-md)] border border-gold/25 bg-nz-surface-low p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Icon name="spa" size={15} className="text-gold shrink-0" />
+                <span className="font-label text-label-lg font-semibold text-nz-on-surface truncate">
+                  {t.azkarEvery}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="font-mono text-[11.5px] text-gold tabular-nums">
+                  {formatCadenceShort(p.azkarEvery, p.azkarCustomMinutes, p.language)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void triggerAzkarNow()}
+                  className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:border-gold hover:text-gold font-label text-[11px] transition-colors"
+                >
+                  {t.testReminder}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <CustomSelect<Cadence>
+                ariaLabel={t.azkarEvery}
+                value={p.azkarEvery}
+                onChange={(val) => updatePreferences({ azkarEvery: val })}
+                accent="gold"
+                className="flex-1 min-w-[140px]"
+                options={CADENCE_PRESETS.map((opt) => ({
+                  value: opt.value,
+                  label: p.language === 'ar' ? opt.labelAr : opt.labelEn,
+                  icon: opt.value === 'off' ? 'notifications_off' : opt.value === 'custom' ? 'tune' : 'clock',
+                }))}
+              />
+
+              {p.azkarEvery === 'custom' && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={azkarUnit === 'h' ? 1 : 5}
+                    max={azkarUnit === 'h' ? 24 : 1440}
+                    step={azkarUnit === 'h' ? 0.5 : 5}
+                    aria-label={`${t.azkarEvery} ${t.customInterval}`}
+                    value={azkarUnit === 'h' ? Number((p.azkarCustomMinutes / 60).toFixed(2)) : p.azkarCustomMinutes}
+                    onChange={(e) => {
+                      const raw = Number(e.target.value);
+                      if (!Number.isFinite(raw) || raw <= 0) return;
+                      updatePreferences({
+                        azkarCustomMinutes: clampCustomCadenceMinutes(azkarUnit === 'h' ? raw * 60 : raw),
+                      });
+                    }}
+                    className="w-20 px-2.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface tabular-nums focus:outline-none focus:border-gold"
+                  />
+                  <CustomSelect<'m' | 'h'>
+                    ariaLabel={isAr ? 'وحدة تكرار الأذكار' : 'Azkar custom unit'}
+                    value={azkarUnit}
+                    onChange={setAzkarUnit}
+                    accent="gold"
+                    className="min-w-[82px]"
+                    options={[
+                      { value: 'm', label: t.minutesUnit },
+                      { value: 'h', label: t.hoursUnit },
+                    ]}
+                  />
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-nz-outline-variant/60">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[11px] text-nz-on-surface-variant">{t.azkarCategoryFilter}</span>
+                <CustomSelect<AzkarFilter>
+                  value={p.azkarFilter}
+                  onChange={(val) => updatePreferences({ azkarFilter: val })}
+                  ariaLabel={t.azkarCategoryFilter}
+                  accent="gold"
+                  size="sm"
+                  className="w-full"
+                  options={[
+                    { value: 'all', label: t.filterAll },
+                    { value: 'morning', label: t.filterMorning },
+                    { value: 'evening', label: t.filterEvening },
+                    { value: 'daily', label: t.filterDaily },
+                  ]}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[11px] text-nz-on-surface-variant">{t.contentMode}</span>
+                <CustomSelect<ReminderDisplayMode>
+                  value={p.azkarDisplayMode}
+                  onChange={(val) => updatePreferences({ azkarDisplayMode: val })}
+                  ariaLabel={t.contentMode}
+                  accent="gold"
+                  size="sm"
+                  className="w-full"
+                  options={[
+                    { value: 'both', label: t.displayBoth },
+                    { value: 'arabic', label: t.displayArabic },
+                    { value: 'translation', label: t.displayTranslation },
+                  ]}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[11px] text-nz-on-surface-variant">{t.orderMode}</span>
+                <CustomSelect<ReminderOrder>
+                  value={p.azkarOrder}
+                  onChange={(val) => updatePreferences({ azkarOrder: val })}
+                  ariaLabel={t.orderMode}
+                  accent="gold"
+                  size="sm"
+                  className="w-full"
+                  options={[
+                    { value: 'random', label: t.orderRandom },
+                    { value: 'sequential', label: t.orderSequential },
+                  ]}
+                />
+              </label>
+            </div>
+
+            <div className="pt-2 border-t border-nz-outline-variant/60 flex items-center justify-between gap-3">
+              <span className="font-body text-[12.5px] text-nz-on-surface-variant leading-snug">
+                {t.azkarAfterPrayers}
+              </span>
+              <ToggleSwitch
+                checked={p.azkarAfterPrayers}
+                onChange={(v) => updatePreferences({ azkarAfterPrayers: v })}
+                label={t.azkarAfterPrayers}
+              />
+            </div>
+          </div>
+
+          {/* Duaa Customization Card */}
+          <div className="rounded-[var(--nz-radius-md)] border border-nz-primary/25 bg-nz-surface-low p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Icon name="auto_awesome" size={15} className="text-nz-primary shrink-0" />
+                <span className="font-label text-label-lg font-semibold text-nz-on-surface truncate">
+                  {t.duaaEvery}
+                </span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="font-mono text-[11.5px] text-nz-primary tabular-nums">
+                  {formatCadenceShort(p.duaaEvery, p.duaaCustomMinutes, p.language)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void triggerDuaaNow()}
+                  className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:border-nz-primary hover:text-nz-primary font-label text-[11px] transition-colors"
+                >
+                  {t.testReminder}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <CustomSelect<Cadence>
+                ariaLabel={t.duaaEvery}
+                value={p.duaaEvery}
+                onChange={(val) => updatePreferences({ duaaEvery: val })}
+                className="flex-1 min-w-[140px]"
+                options={CADENCE_PRESETS.map((opt) => ({
+                  value: opt.value,
+                  label: p.language === 'ar' ? opt.labelAr : opt.labelEn,
+                  icon: opt.value === 'off' ? 'notifications_off' : opt.value === 'custom' ? 'tune' : 'clock',
+                }))}
+              />
+
+              {p.duaaEvery === 'custom' && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={duaaUnit === 'h' ? 1 : 5}
+                    max={duaaUnit === 'h' ? 24 : 1440}
+                    step={duaaUnit === 'h' ? 0.5 : 5}
+                    aria-label={`${t.duaaEvery} ${t.customInterval}`}
+                    value={duaaUnit === 'h' ? Number((p.duaaCustomMinutes / 60).toFixed(2)) : p.duaaCustomMinutes}
+                    onChange={(e) => {
+                      const raw = Number(e.target.value);
+                      if (!Number.isFinite(raw) || raw <= 0) return;
+                      updatePreferences({
+                        duaaCustomMinutes: clampCustomCadenceMinutes(duaaUnit === 'h' ? raw * 60 : raw),
+                      });
+                    }}
+                    className="w-20 px-2.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface tabular-nums focus:outline-none focus:border-nz-primary"
+                  />
+                  <CustomSelect<'m' | 'h'>
+                    ariaLabel={isAr ? 'وحدة تكرار الدعاء' : 'Duaa custom unit'}
+                    value={duaaUnit}
+                    onChange={setDuaaUnit}
+                    className="min-w-[82px]"
+                    options={[
+                      { value: 'm', label: t.minutesUnit },
+                      { value: 'h', label: t.hoursUnit },
+                    ]}
+                  />
+                </div>
+              )}
+            </div>
+
+            {p.duaaEvery !== 'off' && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-nz-outline-variant/60">
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[11px] text-nz-on-surface-variant">{t.azkarCategoryFilter}</span>
+                  <CustomSelect<DuaaFilter>
+                    value={p.duaaFilter}
+                    onChange={(val) => updatePreferences({ duaaFilter: val })}
+                    ariaLabel={t.azkarCategoryFilter}
+                    size="sm"
+                    className="w-full"
+                    options={[
+                      { value: 'all', label: t.filterAll },
+                      { value: 'quranic', label: t.filterQuranic },
+                      { value: 'prophetic', label: t.filterProphetic },
+                      { value: 'daily', label: t.filterDaily },
+                    ]}
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[11px] text-nz-on-surface-variant">{t.contentMode}</span>
+                  <CustomSelect<ReminderDisplayMode>
+                    value={p.duaaDisplayMode}
+                    onChange={(val) => updatePreferences({ duaaDisplayMode: val })}
+                    ariaLabel={t.contentMode}
+                    size="sm"
+                    className="w-full"
+                    options={[
+                      { value: 'both', label: t.displayBoth },
+                      { value: 'arabic', label: t.displayArabic },
+                      { value: 'translation', label: t.displayTranslation },
+                    ]}
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="font-label text-[11px] text-nz-on-surface-variant">{t.orderMode}</span>
+                  <CustomSelect<ReminderOrder>
+                    value={p.duaaOrder}
+                    onChange={(val) => updatePreferences({ duaaOrder: val })}
+                    ariaLabel={t.orderMode}
+                    size="sm"
+                    className="w-full"
+                    options={[
+                      { value: 'random', label: t.orderRandom },
+                      { value: 'sequential', label: t.orderSequential },
+                    ]}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-col divide-y divide-nz-outline-variant border-y border-nz-outline-variant">
+          <div className="py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
+            <span className="font-body text-body-md text-nz-on-surface">{t.quietHours}</span>
+            <div className="flex items-center gap-gutter-sm">
+              <input
+                type="time"
+                aria-label={isAr ? 'بداية ساعات الهدوء' : 'Quiet hours start'}
+                value={p.quietHoursStart}
+                onChange={(e) => updatePreferences({ quietHoursStart: e.target.value })}
+                className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface-variant tabular-nums"
+              />
+              <span className="text-nz-on-surface-variant">–</span>
+              <input
+                type="time"
+                aria-label={isAr ? 'نهاية ساعات الهدوء' : 'Quiet hours end'}
+                value={p.quietHoursEnd}
+                onChange={(e) => updatePreferences({ quietHoursEnd: e.target.value })}
+                className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface-variant tabular-nums"
+              />
+              <ToggleSwitch
+                checked={p.quietHoursEnabled}
+                onChange={(v) => updatePreferences({ quietHoursEnabled: v })}
+                label={t.quietHours}
+              />
+            </div>
+          </div>
+
+          <div className="py-3 flex items-center justify-between gap-gutter-md">
+            <span className="font-body text-body-md text-nz-on-surface">{t.pauseDuringFocus}</span>
+            <ToggleSwitch
+              checked={p.pauseDuringFocus}
+              onChange={(v) => updatePreferences({ pauseDuringFocus: v })}
+              label={t.pauseDuringFocus}
+            />
+          </div>
+        </div>
+
+        {/* Ayah, Azkar, Duaa & Dhikr Library */}
+        <div className="rounded-[var(--nz-radius-md)] border border-nz-outline-variant bg-nz-surface-low p-4 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-[16px] text-nz-on-surface">{t.customLibraryTitle}</h3>
+              <p className="font-body text-[12px] text-nz-on-surface-variant">{t.customLibraryDesc}</p>
+            </div>
+            <div className="inline-flex flex-wrap items-center p-0.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant gap-0.5">
+              {(
+                [
+                  { id: 'ayah', label: isAr ? 'الآيات' : 'Ayahs', count: allAyat.length },
+                  { id: 'azkar', label: isAr ? 'الأذكار' : 'Azkar', count: allAzkar.length },
+                  { id: 'duaa', label: isAr ? 'الأدعية' : 'Duaa', count: allDuaa.length },
+                  { id: 'dhikr', label: isAr ? 'التسبيح' : 'Dhikr', count: allDhikrPhrases.length },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setLibTab(tab.id)}
+                  className={`px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] transition-colors whitespace-nowrap ${
+                    libTab === tab.id
+                      ? 'bg-nz-surface-highest text-nz-primary font-semibold'
+                      : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                  }`}
+                >
+                  {tab.label} ({tab.count})
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {libTab === 'ayah' && (
+            <div className="flex flex-col gap-3">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newAyahAr.trim() && !newAyahEn.trim()) return;
+                  addCustomAyah({
+                    arabic: newAyahAr.trim() || newAyahEn.trim(),
+                    translation: newAyahEn.trim() || newAyahAr.trim(),
+                    ref: newAyahRef.trim() || 'Custom',
+                    refAr: newAyahRef.trim() || 'مخصص',
+                  });
+                  setNewAyahAr('');
+                  setNewAyahEn('');
+                  setNewAyahRef('');
+                }}
+                className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+              >
+                <input
+                  type="text"
+                  dir="rtl"
+                  value={newAyahAr}
+                  onChange={(e) => setNewAyahAr(e.target.value)}
+                  placeholder={isAr ? 'النص العربي للآية...' : 'Arabic verse text...'}
+                  className={selectCls}
+                />
+                <input
+                  type="text"
+                  value={newAyahEn}
+                  onChange={(e) => setNewAyahEn(e.target.value)}
+                  placeholder={isAr ? 'الترجمة أو المعنى...' : 'Translation / meaning...'}
+                  className={selectCls}
+                />
+                <input
+                  type="text"
+                  value={newAyahRef}
+                  onChange={(e) => setNewAyahRef(e.target.value)}
+                  placeholder={isAr ? 'المرجع (مثال: البقرة 286)' : 'Reference (e.g. Al-Baqarah 2:286)'}
+                  className={selectCls}
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5"
+                >
+                  <Icon name="add" size={14} />
+                  <span>{isAr ? 'إضافة آية' : 'Add Ayah'}</span>
+                </button>
+              </form>
+              <div className="max-h-72 overflow-y-auto divide-y divide-nz-outline-variant/50 border-t border-nz-outline-variant/60 pe-1">
+                {allAyat.map((item) => (
+                  <div key={item.id} className="py-2.5 flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-arabic text-[15.5px] leading-relaxed text-nz-on-surface" dir="rtl">{item.arabic}</p>
+                      <p className="font-body text-[12px] text-nz-on-surface-variant">{item.translation}</p>
+                      <span className="font-mono text-[10.5px] text-gold">
+                        {isAr ? item.refAr : item.ref} {item.custom ? (isAr ? '· مخصص' : '· Custom') : ''}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void sendAyahItemNow(item)}
+                        title={isAr ? 'إرسال كتذكير الآن' : 'Send as alert now'}
+                        className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant/80 text-nz-on-surface-variant hover:text-nz-primary hover:border-nz-primary font-label text-[10.5px] transition-colors"
+                      >
+                        {isAr ? 'إرسال' : 'Send'}
+                      </button>
+                      {item.custom && (
+                        <button
+                          type="button"
+                          onClick={() => deleteCustomAyah(item.id)}
+                          aria-label={isAr ? 'حذف الآية المخصصة' : 'Delete custom ayah'}
+                          className="p-1 text-nz-on-surface-variant hover:text-nz-secondary shrink-0"
+                        >
+                          <Icon name="delete" size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {libTab === 'azkar' && (
+            <div className="flex flex-col gap-3">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newAzkarAr.trim() && !newAzkarEn.trim()) return;
+                  const catRef =
+                    newAzkarCat === 'morning'
+                      ? { en: 'Morning Azkar', ar: 'أذكار الصباح' }
+                      : newAzkarCat === 'evening'
+                        ? { en: 'Evening Azkar', ar: 'أذكار المساء' }
+                        : { en: 'Custom Zikr', ar: 'ذكر مخصص' };
+                  addCustomAzkar({
+                    arabic: newAzkarAr.trim() || newAzkarEn.trim(),
+                    translation: newAzkarEn.trim() || newAzkarAr.trim(),
+                    ref: catRef.en,
+                    refAr: catRef.ar,
+                    category: newAzkarCat,
+                  });
+                  setNewAzkarAr('');
+                  setNewAzkarEn('');
+                }}
+                className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+              >
+                <input
+                  type="text"
+                  dir="rtl"
+                  value={newAzkarAr}
+                  onChange={(e) => setNewAzkarAr(e.target.value)}
+                  placeholder={isAr ? 'نص الذكر بالعربية...' : 'Arabic remembrance...'}
+                  className={selectCls}
+                />
+                <input
+                  type="text"
+                  value={newAzkarEn}
+                  onChange={(e) => setNewAzkarEn(e.target.value)}
+                  placeholder={isAr ? 'الترجمة أو المعنى...' : 'Translation / meaning...'}
+                  className={selectCls}
+                />
+                <CustomSelect<AzkarCategory>
+                  value={newAzkarCat}
+                  onChange={setNewAzkarCat}
+                  ariaLabel={t.azkarCategoryFilter}
+                  accent="gold"
+                  className="w-full"
+                  options={[
+                    { value: 'morning', label: t.filterMorning, icon: 'sunrise' },
+                    { value: 'evening', label: t.filterEvening, icon: 'sunset' },
+                    { value: 'daily', label: t.filterDaily, icon: 'spa' },
+                  ]}
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-2 rounded-[var(--nz-radius)] bg-gold text-black font-label text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5"
+                >
+                  <Icon name="add" size={14} />
+                  <span>{isAr ? 'إضافة ذكر' : 'Add Zikr'}</span>
+                </button>
+              </form>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['all', 'morning', 'evening', 'daily'] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setAzkarLibFilter(cat)}
+                    className={`px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11px] border transition-colors ${
+                      azkarLibFilter === cat
+                        ? 'bg-gold/15 text-gold border-gold/45 font-semibold'
+                        : 'bg-nz-surface text-nz-on-surface-variant border-nz-outline-variant/60 hover:text-nz-on-surface'
+                    }`}
+                  >
+                    {cat === 'all' ? t.filterAll : cat === 'morning' ? t.filterMorning : cat === 'evening' ? t.filterEvening : t.filterDaily}
+                  </button>
+                ))}
+              </div>
+              <div className="max-h-72 overflow-y-auto divide-y divide-nz-outline-variant/50 border-t border-nz-outline-variant/60 pe-1">
+                {allAzkar
+                  .filter((item) => azkarLibFilter === 'all' || item.category === azkarLibFilter)
+                  .map((item) => (
+                    <div key={item.id} className="py-2.5 flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-arabic text-[15.5px] leading-relaxed text-nz-on-surface" dir="rtl">{item.arabic}</p>
+                        <p className="font-body text-[12px] text-nz-on-surface-variant">{item.translation}</p>
+                        <span className="font-mono text-[10.5px] text-gold capitalize">
+                          {item.category === 'morning' ? t.filterMorning : item.category === 'evening' ? t.filterEvening : t.filterDaily}
+                          {` · ${isAr ? item.refAr : item.ref}`}
+                          {item.custom ? (isAr ? ' · مخصص' : ' · Custom') : ''}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void sendAzkarItemNow(item)}
+                          title={isAr ? 'إرسال كتذكير الآن' : 'Send as alert now'}
+                          className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant/80 text-nz-on-surface-variant hover:text-gold hover:border-gold font-label text-[10.5px] transition-colors"
+                        >
+                          {isAr ? 'إرسال' : 'Send'}
+                        </button>
+                        {item.custom && (
+                          <button
+                            type="button"
+                            onClick={() => deleteCustomAzkar(item.id)}
+                            aria-label={isAr ? 'حذف الذكر المخصص' : 'Delete custom azkar'}
+                            className="p-1 text-nz-on-surface-variant hover:text-nz-secondary shrink-0"
+                          >
+                            <Icon name="delete" size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
+          {libTab === 'duaa' && (
+            <div className="flex flex-col gap-3">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newDuaaAr.trim() && !newDuaaEn.trim()) return;
+                  const catRef =
+                    newDuaaCat === 'quranic'
+                      ? { en: 'Quranic Duaa', ar: 'دعاء قرآني' }
+                      : newDuaaCat === 'prophetic'
+                        ? { en: 'Prophetic Duaa', ar: 'دعاء نبوي' }
+                        : { en: 'Daily Duaa', ar: 'دعاء يومي' };
+                  const refText = newDuaaRef.trim();
+                  addCustomDuaa({
+                    arabic: newDuaaAr.trim() || newDuaaEn.trim(),
+                    translation: newDuaaEn.trim() || newDuaaAr.trim(),
+                    ref: refText || catRef.en,
+                    refAr: refText || catRef.ar,
+                    category: newDuaaCat,
+                  });
+                  setNewDuaaAr('');
+                  setNewDuaaEn('');
+                  setNewDuaaRef('');
+                }}
+                className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+              >
+                <input
+                  type="text"
+                  dir="rtl"
+                  value={newDuaaAr}
+                  onChange={(e) => setNewDuaaAr(e.target.value)}
+                  placeholder={isAr ? 'نص الدعاء بالعربية...' : 'Arabic supplication...'}
+                  className={selectCls}
+                />
+                <input
+                  type="text"
+                  value={newDuaaEn}
+                  onChange={(e) => setNewDuaaEn(e.target.value)}
+                  placeholder={isAr ? 'الترجمة أو المعنى...' : 'Translation / meaning...'}
+                  className={selectCls}
+                />
+                <input
+                  type="text"
+                  value={newDuaaRef}
+                  onChange={(e) => setNewDuaaRef(e.target.value)}
+                  placeholder={isAr ? 'المرجع (اختياري)' : 'Reference (optional)'}
+                  className={selectCls}
+                />
+                <div className="flex items-center gap-2">
+                  <CustomSelect<DuaaCategory>
+                    value={newDuaaCat}
+                    onChange={setNewDuaaCat}
+                    ariaLabel={t.azkarCategoryFilter}
+                    className="flex-1"
+                    options={[
+                      { value: 'quranic', label: t.filterQuranic, icon: 'menu_book' },
+                      { value: 'prophetic', label: t.filterProphetic, icon: 'auto_awesome' },
+                      { value: 'daily', label: t.filterDaily, icon: 'spa' },
+                    ]}
+                  />
+                  <button
+                    type="submit"
+                    className="px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 shrink-0"
+                  >
+                    <Icon name="add" size={14} />
+                    <span>{isAr ? 'إضافة دعاء' : 'Add Duaa'}</span>
+                  </button>
+                </div>
+              </form>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(['all', 'quranic', 'prophetic', 'daily'] as const).map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setDuaaLibFilter(cat)}
+                    className={`px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11px] border transition-colors ${
+                      duaaLibFilter === cat
+                        ? 'bg-nz-primary/15 text-nz-primary border-nz-primary/45 font-semibold'
+                        : 'bg-nz-surface text-nz-on-surface-variant border-nz-outline-variant/60 hover:text-nz-on-surface'
+                    }`}
+                  >
+                    {cat === 'all' ? t.filterAll : cat === 'quranic' ? t.filterQuranic : cat === 'prophetic' ? t.filterProphetic : t.filterDaily}
+                  </button>
+                ))}
+              </div>
+              <div className="max-h-72 overflow-y-auto divide-y divide-nz-outline-variant/50 border-t border-nz-outline-variant/60 pe-1">
+                {allDuaa
+                  .filter((item) => duaaLibFilter === 'all' || item.category === duaaLibFilter)
+                  .map((item) => (
+                    <div key={item.id} className="py-2.5 flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-arabic text-[15.5px] leading-relaxed text-nz-on-surface" dir="rtl">{item.arabic}</p>
+                        <p className="font-body text-[12px] text-nz-on-surface-variant">{item.translation}</p>
+                        <span className="font-mono text-[10.5px] text-nz-primary">
+                          {item.category === 'quranic' ? t.filterQuranic : item.category === 'prophetic' ? t.filterProphetic : t.filterDaily}
+                          {` · ${isAr ? item.refAr : item.ref}`}
+                          {item.custom ? (isAr ? ' · مخصص' : ' · Custom') : ''}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => void sendDuaaItemNow(item)}
+                          title={isAr ? 'إرسال كتذكير الآن' : 'Send as alert now'}
+                          className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant/80 text-nz-on-surface-variant hover:text-nz-primary hover:border-nz-primary font-label text-[10.5px] transition-colors"
+                        >
+                          {isAr ? 'إرسال' : 'Send'}
+                        </button>
+                        {item.custom && (
+                          <button
+                            type="button"
+                            onClick={() => deleteCustomDuaa(item.id)}
+                            aria-label={isAr ? 'حذف الدعاء المخصص' : 'Delete custom duaa'}
+                            className="p-1 text-nz-on-surface-variant hover:text-nz-secondary shrink-0"
+                          >
+                            <Icon name="delete" size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+
+          {libTab === 'dhikr' && (
+            <div className="flex flex-col gap-3">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newDhikrAr.trim() && !newDhikrEn.trim()) return;
+                  const arText = newDhikrAr.trim() || newDhikrEn.trim();
+                  const enText = newDhikrEn.trim() || newDhikrAr.trim();
+                  addCustomDhikr({
+                    ar: arText,
+                    en: enText,
+                    meaning: enText,
+                  });
+                  setNewDhikrAr('');
+                  setNewDhikrEn('');
+                }}
+                className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2"
+              >
+                <input
+                  type="text"
+                  dir="rtl"
+                  value={newDhikrAr}
+                  onChange={(e) => setNewDhikrAr(e.target.value)}
+                  placeholder={isAr ? 'العبارة بالعربية...' : 'Arabic phrase...'}
+                  className={selectCls}
+                />
+                <input
+                  type="text"
+                  value={newDhikrEn}
+                  onChange={(e) => setNewDhikrEn(e.target.value)}
+                  placeholder={isAr ? 'الاسم بالإنجليزية...' : 'Short English label...'}
+                  className={selectCls}
+                />
+                <button
+                  type="submit"
+                  className="px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5"
+                >
+                  <Icon name="add" size={14} />
+                  <span>{isAr ? 'إضافة' : 'Add'}</span>
+                </button>
+              </form>
+              <div className="max-h-72 overflow-y-auto divide-y divide-nz-outline-variant/50 border-t border-nz-outline-variant/60 pe-1">
+                {allDhikrPhrases.map((item) => (
+                  <div key={item.id} className="py-2 flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
+                      <span className="font-arabic text-[15.5px] text-nz-on-surface" dir="rtl">{item.ar}</span>
+                      <span className="font-body text-[12.5px] text-nz-on-surface-variant">{item.en}</span>
+                      {item.custom && (
+                        <span className="font-mono text-[10.5px] text-nz-primary">{isAr ? 'مخصص' : 'Custom'}</span>
+                      )}
+                    </div>
+                    {item.custom && (
+                      <button
+                        type="button"
+                        onClick={() => deleteCustomDhikr(item.id)}
+                        aria-label={isAr ? 'حذف التسبيح المخصص' : 'Delete custom dhikr'}
+                        className="p-1 text-nz-on-surface-variant hover:text-nz-secondary shrink-0"
+                      >
+                        <Icon name="delete" size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] items-end gap-gutter-sm">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant flex items-center justify-between gap-2">
+              <span>
+                {t.prayerSound}
+                {p.customPrayerSoundName ? ` (${p.customPrayerSoundName})` : ''}
+              </span>
+              {p.customPrayerSoundName && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomPrayerAudioFile(null);
+                    updatePreferences({ customPrayerSoundName: null });
+                    showToast(isAr ? 'تمت استعادة صوت الأذان الافتراضي' : 'Reverted to built-in prayer sound', 'info');
+                  }}
+                  className="text-gold hover:underline font-label text-[11px]"
+                >
+                  {isAr ? 'مسح' : 'Clear'}
+                </button>
+              )}
+            </span>
+            <CustomSelect<PrayerSound>
+              value={p.prayerSound}
+              onChange={(val) => updatePreferences({ prayerSound: val })}
+              ariaLabel={t.prayerSound}
+              className="w-full"
+              options={[
+                { value: 'makkah-adhan', label: isAr ? 'أذان مكة (قصير)' : 'Makkah Adhan (Short)', icon: 'mosque' },
+                { value: 'soft-chime', label: isAr ? 'رنين هادئ' : 'Soft Chime', icon: 'volume_up' },
+                { value: 'calm-tones', label: isAr ? 'نغمات هادئة' : 'Calm Tones', icon: 'spa' },
+                { value: 'silent', label: isAr ? 'إشعار صامت' : 'Silent Banner', icon: 'notifications_off' },
+              ]}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => {
+              playPrayerPreview(p.prayerSound);
+              showToast(
+                p.prayerSound === 'silent'
+                  ? isAr ? 'تم اختيار وضع الإشعار الصامت' : 'Silent banner mode selected'
+                  : isAr ? 'جاري معاينة تنبيه الصلاة' : 'Playing prayer alert preview',
+                'info'
+              );
+            }}
+            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-outline-variant text-nz-primary hover:bg-nz-surface-highest font-label text-label-sm whitespace-nowrap"
+          >
+            {t.preview}
+          </button>
+          <input
+            ref={audioFileRef}
+            type="file"
+            accept="audio/*"
+            onChange={handleAudioUpload}
+            className="sr-only"
+          />
+          <button
+            type="button"
+            onClick={() => audioFileRef.current?.click()}
+            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:bg-nz-surface-high font-label text-label-sm whitespace-nowrap"
+          >
+            {t.chooseFile}
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.prePrayerReminder}</span>
+            <CustomSelect<PrePrayerReminder>
+              value={p.prePrayerReminder}
+              onChange={(val) => updatePreferences({ prePrayerReminder: val })}
+              ariaLabel={t.prePrayerReminder}
+              className="w-full"
+              options={[
+                { value: '10', label: isAr ? 'قبل ١٠ دقائق' : '10 min before', icon: 'clock' },
+                { value: '15', label: isAr ? 'قبل ١٥ دقيقة' : '15 min before', icon: 'clock' },
+                { value: '20', label: isAr ? 'قبل ٢٠ دقيقة' : '20 min before', icon: 'clock' },
+                { value: 'off', label: isAr ? 'إيقاف' : 'Off', icon: 'notifications_off' },
+              ]}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.city}</span>
+            <CustomSelect<CityPreset>
+              value={p.city}
+              onChange={(val) => updatePreferences({ city: val })}
+              ariaLabel={t.city}
+              searchable
+              searchPlaceholder={isAr ? 'ابحث عن مدينة…' : 'Search city…'}
+              className="w-full"
+              options={[
+                ...Object.entries(CITY_COORDS).map(([key, cfg]) => ({
+                  value: key as CityPreset,
+                  label: isAr ? cfg.labelAr : cfg.label,
+                  icon: 'location',
+                })),
+                { value: 'custom' as CityPreset, label: isAr ? 'إحداثيات مخصصة' : 'Custom Coordinates', icon: 'tune' },
+              ]}
+            />
+          </label>
+          {p.city === 'custom' && (
+            <div className="sm:col-span-2 grid grid-cols-3 gap-gutter-sm">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'خط العرض' : 'Latitude'}</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={p.customLat}
+                  onChange={(e) => updatePreferences({ customLat: Number(e.target.value) })}
+                  className={`${selectCls} font-mono tabular-nums`}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'خط الطول' : 'Longitude'}</span>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={p.customLng}
+                  onChange={(e) => updatePreferences({ customLng: Number(e.target.value) })}
+                  className={`${selectCls} font-mono tabular-nums`}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'فارق التوقيت' : 'UTC Offset'}</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  value={p.customTimezone}
+                  onChange={(e) => updatePreferences({ customTimezone: Number(e.target.value) })}
+                  className={`${selectCls} font-mono tabular-nums`}
+                />
+              </label>
+            </div>
+          )}
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.calcMethod}</span>
+            <CustomSelect<CalculationMethod>
+              value={p.calculationMethod}
+              onChange={(val) => updatePreferences({ calculationMethod: val })}
+              ariaLabel={t.calcMethod}
+              className="w-full"
+              options={[
+                { value: 'egypt', label: isAr ? 'الهيئة المصرية للمساحة' : 'Egyptian Authority' },
+                { value: 'umm-al-qura', label: isAr ? 'أم القرى' : 'Umm al-Qura' },
+                { value: 'mwl', label: isAr ? 'رابطة العالم الإسلامي' : 'Muslim World League' },
+                { value: 'isna', label: isAr ? 'ISNA (أمريكا الشمالية)' : 'ISNA' },
+              ]}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.asrMethod}</span>
+            <CustomSelect<AsrMethod>
+              value={p.asrMethod}
+              onChange={(val) => updatePreferences({ asrMethod: val })}
+              ariaLabel={t.asrMethod}
+              className="w-full"
+              options={[
+                { value: 'shafi', label: isAr ? 'الجمهور (الشافعي)' : "Standard (Shafi'i)" },
+                { value: 'hanafi', label: isAr ? 'الحنفي' : 'Hanafi' },
+              ]}
+            />
+          </label>
+        </div>
+
+        {/* Live Calculated Prayer Times Preview Strip */}
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-1">
+          {[
+            { key: 'fajr', time: prayers.fajr },
+            { key: 'sunrise', time: prayers.sunrise },
+            { key: 'dhuhr', time: prayers.dhuhr },
+            { key: 'asr', time: prayers.asr },
+            { key: 'maghrib', time: prayers.maghrib },
+            { key: 'isha', time: prayers.isha },
+          ].map((slot) => {
+            const isNext = prayers.nextPrayer.key === slot.key;
+            return (
+              <div
+                key={slot.key}
+                className={`px-2.5 py-2 rounded-[var(--nz-radius)] border flex flex-col items-center gap-0.5 ${
+                  isNext
+                    ? 'bg-nz-surface-high border-nz-primary/60 text-nz-primary'
+                    : 'bg-nz-surface border-nz-outline-variant text-nz-on-surface'
+                }`}
+              >
+                <span className="font-label text-[11px] text-nz-on-surface-variant">
+                  {localizePrayerName(slot.key, isAr)}
+                </span>
+                <span className="font-mono text-mono-sm font-semibold tabular-nums">{slot.time}</span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 5. Window & System Tray */}
+      <section id="pref-window" className="flex flex-col gap-gutter-md pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[124px]">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="font-display text-title-lg text-nz-on-surface">{t.windowTitle}</h2>
+          <p className="font-body text-body-md text-nz-on-surface-variant">{t.windowDesc}</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.screenMode}</span>
+            <CustomSelect<ScreenMode>
+              value={p.screenMode}
+              onChange={handleScreenModeChange}
+              ariaLabel={t.screenMode}
+              className="w-full"
+              options={[
+                { value: 'windowed', label: isAr ? 'نافذة عادية' : 'Windowed', icon: 'crop_square' },
+                { value: 'maximized', label: isAr ? 'مكبّرة' : 'Maximized', icon: 'fullscreen' },
+                { value: 'fullscreen', label: isAr ? 'ملء الشاشة (F11)' : 'Fullscreen (F11)', icon: 'fullscreen_exit' },
+              ]}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.onClose}</span>
+            <CustomSelect<CloseBehavior>
+              value={p.closeBehavior}
+              onChange={(val) => updatePreferences({ closeBehavior: val })}
+              ariaLabel={t.onClose}
+              className="w-full"
+              options={[
+                { value: 'tray', label: isAr ? 'تصغير إلى شريط النظام' : 'Minimize to tray', icon: 'minimize' },
+                { value: 'exit', label: isAr ? 'إنهاء نظملي' : 'Exit Nazmli', icon: 'close' },
+              ]}
+            />
+          </label>
+        </div>
+
+        <div className="flex flex-col divide-y divide-nz-outline-variant border-y border-nz-outline-variant">
+          <div className="py-3 flex items-center justify-between gap-gutter-md">
+            <div className="flex flex-col gap-0.5">
+              <span className="font-body text-body-md text-nz-on-surface">{t.launchStartup}</span>
+              <span className="font-body text-body-md text-nz-on-surface-variant">{t.launchStartupSub}</span>
+            </div>
+            <ToggleSwitch
+              checked={p.launchOnStartup}
+              onChange={(v) => updatePreferences({ launchOnStartup: v })}
+              label={t.launchStartup}
+            />
+          </div>
+          <div className="py-3 flex items-center justify-between gap-gutter-md">
+            <span className="font-body text-body-md text-nz-on-surface">{t.showTaskCount}</span>
+            <ToggleSwitch
+              checked={p.showTaskCountOnTaskbar}
+              onChange={(v) => updatePreferences({ showTaskCountOnTaskbar: v })}
+              label={t.showTaskCount}
+            />
+          </div>
+        </div>
+
+        {/* Preview all 7 Windows 390px Popup Variants + First-Run Setup */}
+        <div className="pt-2 flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-label text-label-sm text-nz-on-surface-variant">
+              {isAr ? 'معاينة البطاقات العائمة للإشعارات' : 'Preview floating notification popups'}
+            </span>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(true)}
+                className="font-label text-[12px] font-medium text-nz-on-surface-variant hover:text-nz-primary hover:underline"
+              >
+                {isAr ? 'اختصارات لوحة المفاتيح (?)' : 'Keyboard Shortcuts (?)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSetupModalOpen(true)}
+                className="font-label text-[12px] font-medium text-nz-primary hover:underline"
+              >
+                {isAr ? 'فتح معالج الإعداد الأولي' : 'Open First-Run Setup'}
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: 'prayer', label: isAr ? 'الصلاة' : 'Prayer' },
+                { id: 'ayah', label: isAr ? 'آية' : 'Ayah' },
+                { id: 'azkar', label: isAr ? 'أذكار' : 'Azkar' },
+                { id: 'task-alarm', label: isAr ? 'تنبيه مهمة' : 'Task Alarm' },
+                { id: 'focus-complete', label: isAr ? 'انتهاء التركيز' : 'Focus Complete' },
+                { id: 'break-over', label: isAr ? 'انتهاء الاستراحة' : 'Break Over' },
+                { id: 'daily-review', label: isAr ? 'المراجعة اليومية' : 'Daily Review' },
+              ] as Array<{ id: WindowsPopupKind; label: string }>
+            ).map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => setPopupPreviewKind(v.id)}
+                className="px-2.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12px] text-nz-on-surface hover:border-nz-primary hover:text-nz-primary transition-colors"
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 6. Backup & Data */}
+      <section id="pref-backup" className="flex flex-col gap-gutter-md scroll-mt-[124px]">
+        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="font-display text-title-lg text-nz-on-surface">{t.backupTitle}</h2>
+            <p className="font-body text-body-md text-nz-on-surface-variant">{t.backupDesc}</p>
+          </div>
+          <span className="font-mono text-mono-sm text-nz-on-surface-variant tabular-nums">
+            {t.lastBackup}: {p.lastBackupAt === 'Never' && isAr ? 'أبداً' : p.lastBackupAt}
+          </span>
+        </div>
+
+        <div className="py-3 border-y border-nz-outline-variant flex items-center justify-between gap-gutter-md">
+          <span className="font-body text-body-md text-nz-on-surface">{t.autoWeekly}</span>
+          <ToggleSwitch
+            checked={p.autoWeeklyBackup}
+            onChange={(v) => updatePreferences({ autoWeeklyBackup: v })}
+            label={t.autoWeekly}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          <button
+            type="button"
+            onClick={downloadBackupFile}
+            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-label-sm hover:opacity-90 transition-opacity whitespace-nowrap"
+          >
+            {t.saveFile}
+          </button>
+          <button
+            type="button"
+            onClick={copyBackupToClipboard}
+            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:bg-nz-surface-high font-label text-label-sm whitespace-nowrap"
+          >
+            {t.copyBackup}
+          </button>
+          <input
+            ref={restoreFileRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={handleRestoreFile}
+            className="sr-only"
+          />
+          <button
+            type="button"
+            onClick={() => restoreFileRef.current?.click()}
+            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:bg-nz-surface-high font-label text-label-sm whitespace-nowrap"
+          >
+            {t.restoreFile}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPasteModalOpen(true);
+              setPasteError('');
+            }}
+            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high font-label text-label-sm whitespace-nowrap"
+          >
+            {t.pasteJson}
+          </button>
+        </div>
+
+        {/* Backup Restore Preview / Error inline state */}
+        {pendingBackup && (
+          <div className="p-4 rounded-[var(--nz-radius-md)] bg-nz-surface border border-nz-primary/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-col gap-0.5">
+              <span className="font-label text-[13px] font-semibold text-nz-primary">
+                {isAr
+                  ? `تم العثور على نسخة احتياطية: ${pendingBackup.tasksCount} مهام، ${pendingBackup.habitsCount} عادات`
+                  : `Backup found: ${pendingBackup.tasksCount} tasks, ${pendingBackup.habitsCount} habits`}
+              </span>
+              <span className="font-body text-[12px] text-nz-on-surface-variant">
+                {isAr
+                  ? `${pendingBackup.sessionsCount} جلسات تركيز ستحل محل بياناتك المحلية الحالية.`
+                  : `${pendingBackup.sessionsCount} focus sessions will replace your current local data.`}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPendingBackup(null)}
+                className="px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-low border border-nz-outline-variant font-label text-[12px] text-nz-on-surface-variant"
+              >
+                {isAr ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  applyParsedBackup(pendingBackup.data);
+                  setPendingBackup(null);
+                }}
+                className="px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12px] font-semibold"
+              >
+                {isAr ? 'استبدال البيانات' : 'Replace data'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {pasteError && !pasteModalOpen && (
+          <div className="p-3 rounded-[var(--nz-radius)] bg-nz-secondary-container/25 border border-nz-secondary/50 font-body text-[12.5px] text-nz-secondary">
+            {pasteError}
+          </div>
+        )}
+      </section>
+
+      {/* Paste JSON Modal */}
+      {pasteModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setPasteModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant p-5 flex flex-col gap-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-title-lg text-nz-on-surface">
+                {isAr ? 'استعادة نسخة احتياطية من JSON' : 'Restore Backup from JSON'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPasteModalOpen(false)}
+                aria-label={isAr ? 'إغلاق' : 'Close'}
+                className="text-nz-on-surface-variant hover:text-nz-on-surface"
+              >
+                <Icon name="close" size={18} />
+              </button>
+            </div>
+            <textarea
+              rows={8}
+              value={pasteValue}
+              onChange={(e) => setPasteValue(e.target.value)}
+              placeholder={isAr ? 'الصق بيانات النسخة الاحتياطية JSON هنا...' : 'Paste exported Nazmli backup JSON here...'}
+              className="w-full p-3 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
+            />
+            {pasteError && (
+              <p className="font-body text-[12px] text-nz-secondary">{pasteError}</p>
+            )}
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPasteModalOpen(false)}
+                className="px-4 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-label-sm text-nz-on-surface"
+              >
+                {isAr ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                onClick={handlePasteRestore}
+                className="px-4 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-label-sm"
+              >
+                {isAr ? 'استعادة البيانات' : 'Restore Data'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

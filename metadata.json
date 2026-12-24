@@ -1,0 +1,6 @@
+{
+  "name": "Nazmli Desktop",
+  "description": "An Islamic-aware desktop productivity workspace with preferences, prayer times, tasks, Pomodoro focus timer, habits, tasbih counter, and analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
