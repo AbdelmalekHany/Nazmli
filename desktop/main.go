@@ -120,10 +120,6 @@ func (p *PopupBridge) pollState() {
 		if p.ctx != nil {
 			wailsRuntime.EventsEmit(p.ctx, "nazmli:popup:state", cur)
 		}
-		var env popupEnvelope
-		if json.Unmarshal([]byte(cur), &env) == nil && env.Active != nil {
-			applyPopupWindowPlacement("Nazmli Notification")
-		}
 	}
 }
 
@@ -142,7 +138,7 @@ func main() {
 				MaxHeight:   480,
 				Frameless:   true,
 				AlwaysOnTop: true,
-				StartHidden: false,
+				StartHidden: true,
 				AssetServer: &assetserver.Options{
 					Assets: assets,
 					Middleware: func(next http.Handler) http.Handler {

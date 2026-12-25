@@ -79,8 +79,11 @@ export function DesktopPopupWindow() {
     const cardHost = cardHostRef.current;
     if (!active || !cardHost) return;
 
+    let lastHeight = 0;
     const resizePopup = () => {
       const height = Math.ceil(cardHost.getBoundingClientRect().height) + 16;
+      if (height === lastHeight) return;
+      lastHeight = height;
       getPopupBridge()?.ResizePopup?.(height);
     };
     const observer = new ResizeObserver(resizePopup);

@@ -79,7 +79,6 @@ func (h *popupWindowHost) Show(ipcAddr string, ipcToken string, _ *DesktopPopupP
 		h.started = true
 	}
 
-	applyPopupWindowPlacement("Nazmli Notification")
 }
 
 func (h *popupWindowHost) Hide() {
@@ -108,7 +107,7 @@ func findPopupHWND(title string) uintptr {
 }
 
 // applyPopupWindowPlacement marks the popup window WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
-// and anchors it cleanly in the bottom-right work area (respecting taskbar position).
+// and anchors it in the bottom-right work area after its content has rendered.
 func applyPopupWindowPlacement(title string) {
 	hwnd := findPopupHWND(title)
 	if hwnd == 0 {
