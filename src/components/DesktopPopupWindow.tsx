@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DesktopNotificationPayload, HostPopupState } from '../utils/desktopBridge';
 import { NotificationPopupCard } from './NotificationPopupCard';
 
@@ -7,6 +7,7 @@ interface PopupBridgeAPI {
   PopupDismissed?: (id: string) => void;
   PopupAction?: (id: string, actionId: string) => void;
   ClearNotificationQueue?: () => void;
+  ResizePopup?: (height: number) => void;
 }
 
 function getPopupBridge(): PopupBridgeAPI | undefined {
@@ -32,6 +33,7 @@ function hexToRgbTuple(hex: string): string {
  */
 export function DesktopPopupWindow() {
   const [state, setState] = useState<HostPopupState>({ active: null, waitingCount: 0 });
+  const cardHostRef = useRef<HTMLDivElement>(null);
 
   const applyPayload = useCallback((raw: unknown) => {
     try {
@@ -73,30 +75,46 @@ export function DesktopPopupWindow() {
     }
   }, [active]);
 
+  useEffect(() => {
+    const cardHost = cardHostRef.current;
+    if (!active || !cardHost) return;
+
+    const resizePopup = () => {
+      const height = Math.ceil(cardHost.getBoundingClientRect().height) + 16;
+      getPopupBridge()?.ResizePopup?.(height);
+    };
+    const observer = new ResizeObserver(resizePopup);
+    observer.observe(cardHost);
+    resizePopup();
+    return () => observer.disconnect();
+  }, [active?.id]);
+
   if (!active) return null;
 
   const bridge = getPopupBridge();
 
   return (
     <div className="w-screen h-screen flex items-end justify-end p-2 bg-transparent overflow-hidden select-none">
-      <NotificationPopupCard
-        key={active.id}
-        id={active.id}
-        title={active.title}
-        body={active.body}
-        subtitle={active.subtitle}
-        kind={active.kind}
-        timestamp={active.timestamp}
-        durationMs={active.durationMs}
-        waitingCount={state.waitingCount}
-        phase="visible"
-        isAr={active.language === 'ar'}
-        actions={active.actions}
-        onAction={(actionId) => bridge?.PopupAction?.(active.id, actionId)}
-        onDismiss={() => bridge?.PopupDismissed?.(active.id)}
-        onClearQueue={() => bridge?.ClearNotificationQueue?.()}
-        className="w-full max-w-full"
-      />
+      <div ref={cardHostRef} className="w-full">
+        <NotificationPopupCard
+          key={active.id}
+          id={active.id}
+          title={active.title}
+          body={active.body}
+          subtitle={active.subtitle}
+          kind={active.kind}
+          timestamp={active.timestamp}
+          durationMs={active.durationMs}
+          waitingCount={state.waitingCount}
+          phase="visible"
+          isAr={active.language === 'ar'}
+          actions={active.actions}
+          onAction={(actionId) => bridge?.PopupAction?.(active.id, actionId)}
+          onDismiss={() => bridge?.PopupDismissed?.(active.id)}
+          onClearQueue={() => bridge?.ClearNotificationQueue?.()}
+          className="w-full max-w-full"
+        />
+      </div>
     </div>
   );
 }

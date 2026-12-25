@@ -176,12 +176,13 @@ export function Titlebar() {
                   type="button"
                   onClick={() =>
                     pushNotification(
-                      isAr ? 'تنبيه تجريبي من نظملي' : 'Nazmli Floating Alert',
+                      isAr ? 'إشعار تجريبي' : 'Test notification',
                       isAr
-                        ? 'الإشعارات جاهزة للظهور في بطاقة هادئة واحدة دون تكدس.'
-                        : 'Alerts appear one at a time in your custom floating queue.',
+                        ? 'هذا مثال على شكل الإشعار المنبثق.'
+                        : 'This is a preview of a desktop notification.',
                       'system',
-                      true
+                      true,
+                      { eventId: 'test-floating-alert' }
                     )
                   }
                   className="font-label text-[11px] font-medium text-nz-primary hover:underline"

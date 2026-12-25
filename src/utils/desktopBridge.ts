@@ -112,6 +112,7 @@ declare global {
           PopupDismissed?: (id: string) => void;
           PopupAction?: (id: string, actionId: string) => void;
           ClearNotificationQueue?: () => void;
+          ResizePopup?: (height: number) => void;
           GetActivePopup?: () => Promise<string>;
         };
       };

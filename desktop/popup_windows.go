@@ -15,6 +15,7 @@ var (
 	user32               = syscall.NewLazyDLL("user32.dll")
 	procSystemParameters = user32.NewProc("SystemParametersInfoW")
 	procFindWindowW      = user32.NewProc("FindWindowW")
+	procGetWindowRect    = user32.NewProc("GetWindowRect")
 	procGetWindowLongPtr = user32.NewProc("GetWindowLongPtrW")
 	procSetWindowLongPtr = user32.NewProc("SetWindowLongPtrW")
 	procSetWindowPos     = user32.NewProc("SetWindowPos")
@@ -34,8 +35,6 @@ const (
 
 	gwlExStyle = ^uintptr(19)
 
-	popupWidth  = 396
-	popupHeight = 232
 	popupMargin = 16
 )
 
@@ -119,20 +118,31 @@ func applyPopupWindowPlacement(title string) {
 	exStyle |= wsExTopMost | wsExToolWindow | wsExNoActivate
 	_, _, _ = procSetWindowLongPtr.Call(hwnd, gwlExStyle, exStyle)
 
-	var rect winRect
-	ret, _, _ := procSystemParameters.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&rect)), 0)
-	if ret != 0 {
-		x := rect.Right - popupWidth - popupMargin
-		y := rect.Bottom - popupHeight - popupMargin
-		_, _, _ = procSetWindowPos.Call(
-			hwnd,
-			hwndTopMost,
-			uintptr(x),
-			uintptr(y),
-			uintptr(popupWidth),
-			uintptr(popupHeight),
-			swpNoActivate|swpShowWindow,
-		)
+	var workArea winRect
+	ret, _, _ := procSystemParameters.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&workArea)), 0)
+	if ret == 0 {
+		return
 	}
+	var windowRect winRect
+	ret, _, _ = procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&windowRect)))
+	if ret == 0 {
+		return
+	}
+	width := windowRect.Right - windowRect.Left
+	height := windowRect.Bottom - windowRect.Top
+	if width <= 0 || height <= 0 {
+		return
+	}
+	x := workArea.Right - width - popupMargin
+	y := workArea.Bottom - height - popupMargin
+	_, _, _ = procSetWindowPos.Call(
+		hwnd,
+		hwndTopMost,
+		uintptr(x),
+		uintptr(y),
+		uintptr(width),
+		uintptr(height),
+		swpNoActivate|swpShowWindow,
+	)
 	_, _, _ = procShowWindow.Call(hwnd, swShowNA)
 }

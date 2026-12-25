@@ -91,6 +91,22 @@ func (p *PopupBridge) ClearNotificationQueue() {
 	p.postIPC("/popup/clear", map[string]any{})
 }
 
+func (p *PopupBridge) ResizePopup(height int) {
+	if p.ctx == nil {
+		return
+	}
+	if height < 120 {
+		height = 120
+	}
+	if height > 480 {
+		height = 480
+	}
+	wailsRuntime.WindowSetSize(p.ctx, 396, height)
+	time.AfterFunc(100*time.Millisecond, func() {
+		applyPopupWindowPlacement("Nazmli Notification")
+	})
+}
+
 func (p *PopupBridge) pollState() {
 	ticker := time.NewTicker(120 * time.Millisecond)
 	defer ticker.Stop()
@@ -119,11 +135,11 @@ func main() {
 			err := wails.Run(&options.App{
 				Title:       "Nazmli Notification",
 				Width:       396,
-				Height:      232,
+				Height:      144,
 				MinWidth:    396,
-				MinHeight:   232,
+				MinHeight:   120,
 				MaxWidth:    396,
-				MaxHeight:   232,
+				MaxHeight:   480,
 				Frameless:   true,
 				AlwaysOnTop: true,
 				StartHidden: false,
@@ -145,9 +161,10 @@ func main() {
 					bridge,
 				},
 				Windows: &windows.Options{
-					WebviewIsTransparent: true,
-					WindowIsTranslucent:  true,
-					DisableWindowIcon:    true,
+					WebviewIsTransparent:              true,
+					WindowIsTranslucent:               true,
+					DisableWindowIcon:                 true,
+					DisableFramelessWindowDecorations: true,
 				},
 			})
 			if err != nil {
