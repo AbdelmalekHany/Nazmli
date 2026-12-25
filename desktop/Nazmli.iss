@@ -1,5 +1,5 @@
 #define AppName "Nazmli"
-#define AppVersion "1.0.3"
+#define AppVersion "1.0.5"
 #define AppExeName "nazmli-desktop.exe"
 
 [Setup]

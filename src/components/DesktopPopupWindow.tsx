@@ -60,6 +60,7 @@ export function DesktopPopupWindow() {
 
   useEffect(() => {
     const root = document.documentElement;
+    root.style.background = 'transparent';
     document.body.style.background = 'transparent';
     const isDark = (active?.theme ?? 'dark') === 'dark';
     root.classList.toggle('dark', isDark);

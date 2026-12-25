@@ -7,6 +7,10 @@ import {
   NazmliAssistantEngine,
   loadAssistantTranscript,
 } from '../../utils/assistantEngine';
+import {
+  interpretAssistantRequest,
+  isAssistantAIConfigured,
+} from '../../utils/assistantInterpreter';
 import { CustomSelect } from '../CustomSelect';
 import { DatePickerField, TimePickerField } from '../DateTimePickers';
 import { Icon } from '../Icon';
@@ -54,7 +58,7 @@ export function PlannerView() {
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [dropDateIso, setDropDateIso] = useState<string | null>(null);
 
-  // Nazmli Local Assistant Engine (offline, deterministic — no external API calls)
+  // Gemini translates English requests into commands; the local engine validates and executes them.
   const assistantInputRef = useRef<HTMLInputElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const dataRef = useRef(data);
@@ -73,12 +77,13 @@ export function PlannerView() {
         who: 'bot',
         message: isAr
           ? 'مرحباً — أنا مساعد نظملي. أستطيع تنظيم مهامك، ومراجعة مواقيت الصلاة وضغط العمل، ومساعدتك في تخطيط يومك. اكتب «مساعدة» لعرض الأوامر.'
-          : "Hi — I'm Nazmli Assistant. I can organize your tasks, check prayer times and workload, and help plan your day. Type “help” to see what I can do.",
+          : "Hi — I'm Nazmli Assistant. Ask in everyday English to add, finish, move, rename, or prioritize tasks, plan your day, or check prayer times. Type “help” for examples.",
         at: Date.now(),
       },
     ];
   });
   const [assistantCanUndo, setAssistantCanUndo] = useState(false);
+  const [assistantThinking, setAssistantThinking] = useState(false);
 
   const engineRef = useRef<NazmliAssistantEngine | null>(null);
   const makeDeps = () => ({
@@ -159,17 +164,30 @@ export function PlannerView() {
   // Available time inline editor
   const [editingHours, setEditingHours] = useState(false);
 
-  const runAssistantPrompt = (prompt: string) => {
+  const runAssistantPrompt = async (prompt: string) => {
     const raw = prompt.trim();
-    if (!raw || !engineRef.current) return;
-    engineRef.current.submit(raw);
-    setAssistantCanUndo(engineRef.current.canUndo());
+    if (!raw || !engineRef.current || assistantThinking) return;
     setAssistantInput('');
+    setAssistantThinking(true);
+    try {
+      let interpretedInput: string | undefined;
+      if (isAssistantAIConfigured()) {
+        try {
+          interpretedInput = await interpretAssistantRequest(raw);
+        } catch {
+          showToast('AI understanding is unavailable. Used local command matching instead.', 'warning');
+        }
+      }
+      engineRef.current.submit(raw, interpretedInput);
+    } finally {
+      setAssistantCanUndo(engineRef.current.canUndo());
+      setAssistantThinking(false);
+    }
   };
 
   const handleAssistantSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    runAssistantPrompt(assistantInput);
+    void runAssistantPrompt(assistantInput);
   };
 
   const handleAssistantUndo = () => {
@@ -291,7 +309,7 @@ export function PlannerView() {
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
         {/* LEFT COLUMN: 3 distinct sections with tight spacing & clear surface/border contrast */}
         <div className="lg:col-span-5 lg:pe-6 py-4 flex flex-col gap-3.5 lg:border-e border-nz-outline-variant/75">
-          {/* 1. Nazmli Local Assistant (offline multi-turn engine) */}
+          {/* 1. Nazmli Assistant (AI intent interpreter with local execution) */}
           <section className="p-4 rounded-[var(--nz-radius-md)] bg-nz-surface border border-nz-primary/35 flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -305,6 +323,7 @@ export function PlannerView() {
                   <button
                     type="button"
                     onClick={handleAssistantUndo}
+                    disabled={assistantThinking}
                     title={isAr ? 'تراجع عن آخر إجراء' : 'Undo last assistant action'}
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant font-label text-[11px] text-nz-primary hover:bg-nz-primary/10 transition-colors"
                   >
@@ -315,6 +334,7 @@ export function PlannerView() {
                 <button
                   type="button"
                   onClick={handleAssistantReset}
+                  disabled={assistantThinking}
                   title={isAr ? 'مسح المحادثة' : 'Clear chat history'}
                   aria-label={isAr ? 'مسح المحادثة' : 'Clear chat history'}
                   className="inline-flex items-center justify-center w-6 h-6 rounded-[var(--nz-radius-sm)] text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high transition-colors"
@@ -364,7 +384,8 @@ export function PlannerView() {
                 <button
                   key={chip.label}
                   type="button"
-                  onClick={() => runAssistantPrompt(chip.cmd)}
+                  onClick={() => void runAssistantPrompt(chip.cmd)}
+                  disabled={assistantThinking}
                   className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant/75 font-label text-[11px] text-nz-on-surface-variant hover:border-nz-primary/50 hover:text-nz-primary transition-colors"
                 >
                   {chip.label}
@@ -378,6 +399,7 @@ export function PlannerView() {
                 type="text"
                 value={assistantInput}
                 onChange={(e) => setAssistantInput(e.target.value)}
+                disabled={assistantThinking}
                 placeholder={
                   isAr
                     ? 'مثال: «أضف مذاكرة أحياء 90 دقيقة بكرة الساعة 5»'
@@ -388,11 +410,17 @@ export function PlannerView() {
               <button
                 type="submit"
                 aria-label={isAr ? 'إرسال' : 'Send prompt'}
+                disabled={assistantThinking}
                 className="w-9 h-9 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary flex items-center justify-center shrink-0 hover:opacity-90"
               >
-                <Icon name="send" size={14} />
+                {assistantThinking ? <span className="text-xs">...</span> : <Icon name="send" size={14} />}
               </button>
             </form>
+            <p className="font-body text-[10px] leading-relaxed text-nz-on-surface-variant">
+              {assistantThinking
+                ? 'Understanding your request...'
+                : 'English AI understanding sends your prompt to Gemini when configured; your task data stays local. Otherwise, local command matching is used.'}
+            </p>
           </section>
 
           {/* 2. Add a Task (clean 3-step form starting with Step 1: Task name, Priority, Next) */}

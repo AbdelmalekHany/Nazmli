@@ -94,7 +94,7 @@ interface ParsedTaskResult {
 
 const STOP = new Set(
   (
-    "the a an my me to as is it on at for of and task tasks that this please i mark set make done finished finish completed delete remove cancel move change reschedule postpone start begin focus pomodoro timer habit habits did it that one this one tomorrow today please can you could you " +
+    "the a an my me to as is it on at for from of and task tasks that this please i mark set make done finished finish completed delete remove cancel move change reschedule postpone start begin focus pomodoro timer habit habits did it that one this one tomorrow today please can you could you just already now called " +
     "مهمه مهمتي المهمه من الي علي في الى انا ممكن خلصت انتهيت انجزت احذف امسح الغي انقل غير خلي ابدا بومودورو تركيز ركز عاده عادتي عملت دي ده هذه هذا ليها لها عليه عليها بكرة بكره غدا اليوم"
   ).split(/\s+/),
 );
@@ -113,6 +113,18 @@ const MANAGE =
   "add|delete|remove|move|reschedule|postpone|change|rename|split|undo|see|show|start a|mark";
 
 const PHRASES: Array<[RegExp, string]> = [
+  [
+    /^(?:i (?:want|need) to )?(?:focus|concentrate)(?: now| for a while)?$/,
+    "start focus",
+  ],
+  [
+    /^(?:what are my top priorities|what needs my attention|what should i tackle|what is most urgent|what's most urgent)$/,
+    "what should i do",
+  ],
+  [
+    /^(?:what(?:'s| is) coming up this week|what do i have this week|how does this week look)$/,
+    "this week",
+  ],
   // adding
   [
     /^(?:remind me to|don't let me forget(?: to)?|i (?:need|have) to remember to|(?:add|create|make) (?:me )?(?:a )?(?:new )?(?:task|reminder|to-?do)(?: (?:to|for|called|named))?:?) (.+)$/,
@@ -120,6 +132,14 @@ const PHRASES: Array<[RegExp, string]> = [
   ],
   [
     /^(?:put|add|stick|throw) (.+?) (?:on|to|onto|in) (?:my |the )?(?:to-?do )?(?:list|tasks|planner)$/,
+    "add $1",
+  ],
+  [
+    /^(?:i(?:'d| would) like to|i(?:'d| would) love to|i want to|i(?:'m| am) going to|i(?:'m| am) supposed to|i(?:'m| am) meant to|need to|have to) (?!focus\b|concentrate\b)(.+)$/,
+    "add $1",
+  ],
+  [
+    /^(?:write down|log) (.+?) (?:on|in) (?:my )?(?:to-?do )?(?:list|planner|calendar)$/,
     "add $1",
   ],
   [
@@ -168,7 +188,7 @@ const PHRASES: Array<[RegExp, string]> = [
   ],
   // completing
   [
-    /^(?:i(?:'m| am) (?:done|finished)(?: with)?|i(?:'ve| have)? (?:done|did|finished|completed)|(?:i(?:'m| am) )?done with|(?:check|tick|cross) off|wrapped up|finish off) (.+)$/,
+    /^(?:(?:i(?:'m| am)|we(?:'re| are)) (?:done|finished)(?: with)?|i(?:'ve| have| got)? (?:just )?(?:done|did|finished|completed)|(?:i(?:'m| am) )?done with|(?:check|tick|cross) off|wrapped up|finish off) (.+)$/,
     "finished $1",
   ],
   [/^(?:check|tick|cross) (.+?) off(?: (?:my |the )?list)?$/, "finished $1"],
@@ -182,13 +202,21 @@ const PHRASES: Array<[RegExp, string]> = [
     "delete $1$2",
   ],
   [
-    /^(?:delete|remove) (.+?) from (?:my |the )?(?:list|tasks|planner)$/,
+    /^(?:delete|remove) (.+?) from (?:my |the )?(?:list|tasks|planner|calendar)$/,
     "delete $1",
   ],
   // moving and priority
   [
-    /^(?:push|bump|shift|switch) (.+?)(?: back| forward)? (?:to|until|till|for) (.+)$|^(?:do|save) (.+?) (tomorrow|(?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?: instead)?$/,
-    "move $1$3 to $2$4",
+    /^(?:push|bump|shift|switch) (.+?)(?: back| forward)? (?:to|until|till|for) (.+)$/,
+    "move $1 to $2",
+  ],
+  [
+    /^(?:do|save) (.+?) (tomorrow|(?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?: instead)?$/,
+    "move $1 to $2",
+  ],
+  [
+    /^(?:put|push) (.+?) off (?:until|till|to) (.+)$/,
+    "move $1 to $2",
   ],
   [/^(?:push back|put off|delay) (.+)$/, "postpone $1"],
   [
@@ -384,21 +412,42 @@ export function parseTaskInput(
         " ",
       );
     } else {
-      for (const wd of WEEKDAYS) {
-        const hit = wd.keys.find((k) =>
-          new RegExp(`(?:^| )${k}(?= |$)`).test(c),
-        );
-        if (hit) {
-          dateStr = nextWeekdayISO(wd.day);
+      const relativeDays = c.match(/\bin\s+(\d{1,2})\s+(days?|weeks?)\b/);
+      const relativeWeek = /\b(?:in|after)\s+a\s+week\b/.test(c);
+      if (relativeDays || relativeWeek || /\bnext week\b/.test(c)) {
+        const amount = relativeDays
+          ? Number(relativeDays[1]) *
+            (/weeks?/.test(relativeDays[2]) ? 7 : 1)
+          : 7;
+        if (amount > 0 && amount <= 366) {
+          const d = new Date();
+          d.setHours(12, 0, 0, 0);
+          d.setDate(d.getDate() + amount);
+          dateStr = dateKey(d);
           got.date = true;
           working = working.replace(
-            new RegExp(
-              `(?:\\bon\\s+)?\\b(?:sunday|sun|monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat)\\b|(?:يوم\\s+|لـ|لل)?(?:الأحد|الاحد|أحد|احد|الإثنين|الاثنين|إثنين|اثنين|الثلاثاء|ثلاثاء|الأربعاء|الاربعاء|أربعاء|اربعاء|الخميس|خميس|الجمعة|الجمعه|جمعة|جمعه|السبت|سبت)`,
-              "gi",
-            ),
+            /\bin\s+\d{1,2}\s+(?:days?|weeks?)\b|\b(?:in|after)\s+a\s+week\b|\bnext week\b/i,
             " ",
           );
-          break;
+        }
+      }
+      if (!dateStr) {
+        for (const wd of WEEKDAYS) {
+          const hit = wd.keys.find((k) =>
+            new RegExp(`(?:^| )${k}(?= |$)`).test(c),
+          );
+          if (hit) {
+            dateStr = nextWeekdayISO(wd.day);
+            got.date = true;
+            working = working.replace(
+              new RegExp(
+                `(?:\\b(?:on|this|next)\\s+)?\\b(?:sunday|sun|monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thur|thu|friday|fri|saturday|sat)\\b|(?:يوم\\s+|لـ|لل)?(?:الأحد|الاحد|أحد|احد|الإثنين|الاثنين|إثنين|اثنين|الثلاثاء|ثلاثاء|الأربعاء|الاربعاء|أربعاء|اربعاء|الخميس|خميس|الجمعة|الجمعه|جمعة|جمعه|السبت|سبت)`,
+                "gi",
+              ),
+              " ",
+            );
+            break;
+          }
         }
       }
     }
@@ -480,22 +529,22 @@ export function parseTaskInput(
   }
 
   // 5. Priority parsing
-  if (/\b(?:low priority|low|minor)\b|منخفض[ةه]|مش\s*مهم[ةه]?/i.test(working)) {
+  if (/\b(?:low priority|low|minor|not important)\b|منخفض[ةه]|مش\s*مهم[ةه]?/i.test(working)) {
     priority = "low";
     got.priority = true;
     working = working.replace(
-      /\b(?:low priority|minor)\b|أولوية منخفضة|اولويه منخفضه|منخفض[ةه]|مش\s*مهم[ةه]?/gi,
+      /\b(?:low priority|minor|not important)\b|أولوية منخفضة|اولويه منخفضه|منخفض[ةه]|مش\s*مهم[ةه]?/gi,
       " ",
     );
   } else if (
-    /\b(?:high priority|urgent|important|high)\b|عاجل[ةه]?|أولوية عالية|اولويه عاليه|مهم[ةه]?(?!\s+جديد)|عال[ييةه]/i.test(
+    /\b(?:high priority|top priority|urgent|important|critical|asap|high)\b|عاجل[ةه]?|أولوية عالية|اولويه عاليه|مهم[ةه]?(?!\s+جديد)|عال[ييةه]/i.test(
       working,
     )
   ) {
     priority = "high";
     got.priority = true;
     working = working.replace(
-      /\b(?:high priority|urgent|important)\b|أولوية عالية|اولويه عاليه|عاجل[ةه]?|عال[ييةه]/gi,
+      /\b(?:high priority|top priority|urgent|important|critical|asap)\b|أولوية عالية|اولويه عاليه|عاجل[ةه]?|عال[ييةه]/gi,
       " ",
     );
   } else if (
@@ -539,7 +588,7 @@ export function loadAssistantTranscript(): AssistantChatMessage[] {
           return {
             ...entry,
             message:
-              "Hi — I'm Nazmli Assistant. I can organize your tasks, check prayer times and workload, and help plan your day. Type “help” to see what I can do.",
+              "Hi — I'm Nazmli Assistant. Ask in everyday English to add, finish, move, rename, or prioritize tasks, plan your day, or check prayer times. Type “help” for examples.",
           };
         }
         if (entry.message.includes("أنا مساعد نظملي المحلي")) {
@@ -620,7 +669,7 @@ export class NazmliAssistantEngine {
     return {
       who: "bot",
       message: this.sayText(
-        "Hi — I'm Nazmli Assistant. I can organize your tasks, check prayer times and workload, and help plan your day. Type “help” to see what I can do.",
+        "Hi — I'm Nazmli Assistant. Ask in everyday English to add, finish, move, rename, or prioritize tasks, plan your day, or check prayer times. Type “help” for examples.",
         "مرحباً — أنا مساعد نظملي. أستطيع تنظيم مهامك، ومراجعة مواقيت الصلاة وضغط العمل، ومساعدتك في تخطيط يومك. اكتب «مساعدة» لعرض الأوامر.",
       ),
       at: Date.now(),
@@ -651,14 +700,14 @@ export class NazmliAssistantEngine {
     this.flush();
   }
 
-  public submit(rawInput: string): void {
+  public submit(rawInput: string, interpretedInput = rawInput): void {
     const raw = rawInput.trim();
     if (!raw) return;
 
     this.batch = [];
     this.say("me", raw);
 
-    const lines = raw
+    const lines = interpretedInput
       .split(/[\n;؛]+/)
       .map((s) => s.trim())
       .filter(Boolean);
@@ -1810,7 +1859,7 @@ export class NazmliAssistantEngine {
       this.say(
         "bot",
         this.sayText(
-          "Here are some things you can ask me:\n• “Add study biology 90 minutes tomorrow”\n• “I finished biology”\n• “Delete biology” (I'll ask first)\n• “Move it to Friday at 5pm”\n• “Make it high priority”\n• “What's my next task?” / “Next prayer?”\n• “Show my tasks” / “What's due today?”\n• “How much work do I have left?”\n• “How much free time do I have?”\n• “Check my schedule”\n• “Start a focus session”\n• “What should I do now?” / “I have 30 minutes”\n• “Plan my day” / “Will I miss anything?”\n• “Something else” / “Why?”\n• “What's due this week?”\n• “Rename biology to genetics”\n• “When is biology?”\n• “Split biology into 3”\n• “Move all overdue to tomorrow”\n• “When I say bio I mean biology”\n• “Undo”",
+          "Here are some things you can ask me:\n• “I need to study biology for 90 minutes tomorrow”\n• “I'm done with biology”\n• “Could you delete biology?” (I'll ask first)\n• “Push my appointment to Friday at 5pm”\n• “Make biology high priority”\n• “What's my next task?” / “Next prayer?”\n• “Show my tasks” / “What's due tomorrow?”\n• “How much work do I have left?”\n• “How much free time do I have?”\n• “Check my schedule”\n• “Start a focus session”\n• “What should I do now?” / “I have 30 minutes”\n• “Plan my day” / “Will I miss anything?”\n• “Something else” / “Why?”\n• “What's due this week?”\n• “Rename biology to genetics”\n• “When is biology?”\n• “Split biology into 3”\n• “Move all overdue to tomorrow”\n• “When I say bio I mean biology”\n• “Undo”",
           "إليك بعض الأوامر التي يمكنك تجربتها:\n• «أضف مذاكرة أحياء 90 دقيقة بكرة»\n• «خلصت الأحياء»\n• «احذف الأحياء» (سأطلب التأكيد)\n• «انقلها للجمعة الساعة 5»\n• «اجعلها أولوية عالية»\n• «ما مهمتي القادمة؟» / «متى الصلاة القادمة؟»\n• «اعرض مهامي» / «إيه المطلوب النهارده؟»\n• «فاضل عليّ شغل قد إيه؟»\n• «عندي وقت فاضي قد إيه؟»\n• «راجع جدولي»\n• «ابدأ جلسة تركيز»\n• «أعمل إيه دلوقتي؟» / «عندي 30 دقيقة»\n• «رتب يومي» / «هلحق؟»\n• «حاجة تانية» / «ليه؟» / «الأسبوع ده»\n• «قسم الأحياء على 3»\n• «لما أقول bio قصدي الأحياء»\n• «تراجع»",
         ),
       );
@@ -1940,15 +1989,23 @@ export class NazmliAssistantEngine {
         raw,
       )
     ) {
-      const due = this.openTasks().filter(
-        (t) => t.dueDate && t.dueDate <= todayKey(),
+      const targetDate = this.parseTargetDate(raw);
+      const due = this.openTasks().filter((t) =>
+        targetDate
+          ? t.dueDate === targetDate
+          : t.dueDate && t.dueDate <= todayKey(),
       );
       this.listTasks(
         due,
-        this.sayText(
-          "Due today or overdue:",
-          "المهام المستحقة اليوم أو المتأخرة:",
-        ),
+        targetDate
+          ? this.sayText(
+              `Due on ${this.fmtDate(targetDate)}:`,
+              `المهام المستحقة في ${this.fmtDate(targetDate)}:`,
+            )
+          : this.sayText(
+              "Due today or overdue:",
+              "المهام المستحقة اليوم أو المتأخرة:",
+            ),
       );
       return true;
     }
