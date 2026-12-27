@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { timeStringToMinutes, useNazmli } from '../../context/NazmliContext';
 import { CITY_COORDS, offsetDateISO } from '../../data/defaults';
 import { formatCountdown, formatHijriDate } from '../../utils/prayerTimes';
@@ -63,12 +63,14 @@ export function HomeView() {
     toggleTimerRunning,
     switchTimerMode,
     openAddTaskModal,
+    addTask,
     setTaskDetailsId,
     setSetupModalOpen,
     showToast,
   } = useNazmli();
 
   const isAr = data.preferences.language === 'ar';
+  const [quickTaskTitle, setQuickTaskTitle] = useState('');
   const now = new Date();
   const dateLabel = now.toLocaleDateString(isAr ? 'ar-EG' : 'en-US', {
     weekday: 'short',
@@ -104,10 +106,28 @@ export function HomeView() {
   // Focus metrics
   const todaySessions = data.sessions.filter((s) => s.date === todayISO && s.mode === 'focus');
   const todayFocusMin = todaySessions.reduce((acc, s) => acc + s.durationMin, 0);
+  const dailyFocusTarget = Math.max(1, data.preferences.dailyFocusTarget || 120);
+  const focusTargetPct = Math.min(100, Math.round((todayFocusMin / dailyFocusTarget) * 100));
 
   // Habits metrics
   const habitsDoneToday = data.habits.filter((h) => h.completedDates.includes(todayISO)).length;
   const habitsLeft = Math.max(0, data.habits.length - habitsDoneToday);
+  const habitsPct = data.habits.length > 0 ? Math.round((habitsDoneToday / data.habits.length) * 100) : 0;
+
+  const handleQuickAddTask = (e: React.FormEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const clean = quickTaskTitle.trim();
+    if (!clean) return;
+    addTask({
+      title: clean,
+      dueDate: todayISO,
+      durationMin: 30,
+      priority: 'medium',
+      category: 'personal',
+    });
+    setQuickTaskTitle('');
+  };
 
   // Weekly streak & progress
   const weekCompletedTasks = useMemo(() => {
@@ -379,21 +399,10 @@ export function HomeView() {
                   </span>
                   <span className="font-body text-[12.5px] text-nz-on-surface-variant leading-relaxed">
                     {isAr
-                      ? 'أضف مهمة رئيسية للبدء، أو افتح عرض اليوم لترتيب ساعاتك.'
-                      : 'Add one anchor task to get started, or open Today to map out your hours.'}
+                      ? 'أضف مهمة رئيسية أدناه للبدء، أو افتح عرض اليوم لترتيب ساعاتك.'
+                      : 'Add one anchor task below to get started, or open Today to map out your hours.'}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openAddTaskModal(todayISO);
-                  }}
-                  className="relative nz-btn-glow inline-flex items-center gap-1.5 px-4 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold"
-                >
-                  <Icon name="add" size={14} />
-                  <span>{isAr ? 'أضف مهمة لليوم' : 'Add a task for today'}</span>
-                </button>
               </div>
             ) : (
               <div className="relative flex flex-col gap-3 ps-7">
@@ -544,6 +553,40 @@ export function HomeView() {
                 })}
               </div>
             )}
+
+            {/* Lightweight inline quick-add task input */}
+            <form
+              onSubmit={handleQuickAddTask}
+              onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => e.stopPropagation()}
+              className="mt-3.5 pt-3 border-t border-nz-outline-variant/55 flex items-center gap-2"
+            >
+              <Icon name="add" size={15} className="text-nz-primary/75 shrink-0" />
+              <input
+                type="text"
+                value={quickTaskTitle}
+                onChange={(e) => setQuickTaskTitle(e.target.value)}
+                placeholder={isAr ? 'أضف مهمة سريعة لليوم...' : 'Quick add a task for today...'}
+                aria-label={isAr ? 'أضف مهمة سريعة لليوم' : 'Quick add a task for today'}
+                className="flex-1 min-w-0 bg-transparent font-body text-[13px] text-nz-on-surface placeholder:text-nz-on-surface-variant/75 focus:outline-none py-1"
+              />
+              {quickTaskTitle.trim() ? (
+                <button
+                  type="submit"
+                  className="px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-primary text-nz-on-primary font-label text-[12px] font-semibold shrink-0 hover:opacity-90 transition-opacity"
+                >
+                  {isAr ? 'إضافة' : 'Add'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => openAddTaskModal(todayISO)}
+                  className="font-label text-[11.5px] text-nz-on-surface-variant hover:text-nz-primary transition-colors shrink-0 px-1.5 py-1"
+                >
+                  {isAr ? 'تفاصيل أكثر' : 'More options'}
+                </button>
+              )}
+            </form>
           </section>
         </div>
 
@@ -725,21 +768,33 @@ export function HomeView() {
                   {completedTodayCount}
                 </span>
                 <span className="font-mono text-[11px] text-nz-on-surface-variant tabular-nums shrink-0">
-                  {todayTasks.length > 0 ? `${totalDoneRatio}%` : `0 / 0`}
+                  {todayTasks.length > 0 ? `${completedTodayCount}/${todayTasks.length} · ${totalDoneRatio}%` : `0 / 0`}
                 </span>
               </div>
-              <div className="grid grid-cols-6 gap-1">
-                {Array.from({ length: 6 }, (_, i) => (
-                  <span
-                    key={i}
-                    className={`h-1.5 rounded-full transition-colors ${
-                      todayTasks.length > 0 && i < Math.round((totalDoneRatio / 100) * 6)
-                        ? 'bg-nz-primary'
-                        : 'bg-nz-surface-highest/85'
-                    }`}
+              {todayTasks.length === 0 ? (
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex-1 h-1 rounded-full bg-nz-surface-highest/80 overflow-hidden">
+                    <div className="h-full w-0 rounded-full bg-nz-primary" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openAddTaskModal(todayISO);
+                    }}
+                    className="font-label text-[11px] font-medium text-nz-primary hover:underline whitespace-nowrap shrink-0"
+                  >
+                    {isAr ? '+ أضف مهمة' : '+ Add task'}
+                  </button>
+                </div>
+              ) : (
+                <div className="w-full h-1.5 rounded-full bg-nz-surface-highest/85 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-nz-primary transition-all duration-300"
+                    style={{ width: `${totalDoneRatio}%` }}
                   />
-                ))}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* Tile 2: Remaining -> Tasks */}
@@ -778,13 +833,45 @@ export function HomeView() {
                   </span>
                 )}
               </div>
-              <div className="font-body text-[11.5px] text-nz-on-surface-variant leading-tight truncate">
-                {pendingToday.length === 0
-                  ? (isAr ? 'لا مهام معلقة اليوم' : 'No pending tasks')
-                  : nextScheduledTask?.startTime
-                    ? isAr ? `التالية: ${nextScheduledTask.startTime}` : `Next: ${nextScheduledTask.startTime}`
-                    : isAr ? 'بدون وقت محدد' : 'No timed task'}
-              </div>
+              {todayTasks.length === 0 ? (
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex-1 h-1 rounded-full bg-nz-surface-highest/80 overflow-hidden" />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openAddTaskModal(todayISO);
+                    }}
+                    className="font-label text-[11px] font-medium text-gold hover:underline whitespace-nowrap shrink-0"
+                  >
+                    {isAr ? '+ أضف مهمة' : '+ Add task'}
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-1">
+                  <div className="w-full h-1 rounded-full bg-nz-surface-highest/85 overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${
+                        pendingToday.length === 0 ? 'bg-nz-primary' : 'bg-gold'
+                      }`}
+                      style={{
+                        width: `${
+                          pendingToday.length === 0
+                            ? 100
+                            : Math.max(8, Math.round((pendingToday.length / todayTasks.length) * 100))
+                        }%`,
+                      }}
+                    />
+                  </div>
+                  <div className="font-body text-[11px] text-nz-on-surface-variant leading-tight truncate">
+                    {pendingToday.length === 0
+                      ? (isAr ? 'أنجزت كل مهام اليوم' : 'All caught up')
+                      : nextScheduledTask?.startTime
+                        ? isAr ? `التالية: ${nextScheduledTask.startTime}` : `Next: ${nextScheduledTask.startTime}`
+                        : isAr ? 'بدون وقت محدد' : 'Flexible timing'}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Tile 3: Focus Time -> Pomodoro */}
@@ -819,21 +906,35 @@ export function HomeView() {
                 </span>
                 <span className="font-mono text-[11px] text-nz-primary/90 tabular-nums shrink-0">
                   {todaySessions.length === 0
-                    ? `/ ${data.preferences.dailyFocusTarget}${isAr ? 'د' : 'm'}`
+                    ? `/ ${dailyFocusTarget}${isAr ? 'د' : 'm'}`
                     : isAr
                       ? `${data.pomodoroFocusMin ?? 25}د × ${todaySessions.length}`
                       : `${data.pomodoroFocusMin ?? 25}m × ${todaySessions.length}`}
                 </span>
               </div>
-              <div className="grid grid-cols-4 gap-1">
-                {Array.from({ length: 4 }, (_, i) => (
-                  <span
-                    key={i}
-                    className={`h-1.5 rounded-full transition-colors ${
-                      i < todaySessions.length ? 'bg-nz-primary/85' : 'bg-nz-surface-highest/85'
-                    }`}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex-1 h-1.5 rounded-full bg-nz-surface-highest/85 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-nz-primary transition-all duration-300"
+                    style={{ width: `${focusTargetPct}%` }}
                   />
-                ))}
+                </div>
+                {todaySessions.length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleTimerRunning();
+                    }}
+                    className="font-label text-[11px] font-medium text-nz-primary hover:underline whitespace-nowrap shrink-0"
+                  >
+                    {timerRunning ? (isAr ? 'جارٍ...' : 'Running') : (isAr ? 'بدء' : 'Start')}
+                  </button>
+                ) : (
+                  <span className="font-mono text-[10.5px] text-nz-on-surface-variant tabular-nums shrink-0">
+                    {focusTargetPct}%
+                  </span>
+                )}
               </div>
             </div>
 
@@ -874,36 +975,36 @@ export function HomeView() {
                 )}
               </div>
               {data.habits.length === 0 ? (
-                <div className="flex items-center gap-1.5">
-                  {Array.from({ length: 4 }, (_, i) => (
-                    <span
-                      key={i}
-                      className="w-2.5 h-2.5 rounded-full bg-nz-surface/60 border border-nz-outline-variant/65"
-                    />
-                  ))}
-                  <span className="font-body text-[11px] text-nz-on-surface-variant ms-1 truncate">
-                    {isAr ? 'لا عادات بعد' : 'No habits yet'}
-                  </span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex-1 h-1 rounded-full bg-nz-surface-highest/80 overflow-hidden" />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setActiveView('habits');
+                    }}
+                    className="font-label text-[11px] font-medium text-gold hover:underline whitespace-nowrap shrink-0"
+                  >
+                    {isAr ? '+ أضف عادة' : '+ Add habit'}
+                  </button>
                 </div>
               ) : (
-                <div className="flex items-center gap-1.5">
-                  {data.habits.slice(0, 6).map((h) => {
-                    const done = h.completedDates.includes(todayISO);
-                    return (
-                      <span
-                        key={h.id}
-                        className={`w-2.5 h-2.5 rounded-full ${
-                          done ? 'bg-gold' : 'bg-nz-surface-highest border border-nz-outline-variant'
-                        }`}
-                      />
-                    );
-                  })}
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 h-1.5 rounded-full bg-nz-surface-highest/85 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gold transition-all duration-300"
+                      style={{ width: `${habitsPct}%` }}
+                    />
+                  </div>
+                  <span className="font-mono text-[10.5px] text-gold tabular-nums shrink-0">
+                    {habitsPct}%
+                  </span>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Streak Card (shortcut to Analytics) */}
+          {/* Combined Momentum Card (Streak + Level/XP, shortcut to Analytics) */}
           <section
             onClick={() => setActiveView('analytics')}
             role="button"
@@ -914,158 +1015,129 @@ export function HomeView() {
                 setActiveView('analytics');
               }
             }}
-            aria-label={isAr ? 'سلسلة الأيام — فتح التحليلات' : 'Streak — Open Analytics'}
-            className="group nz-card-glow-gold cursor-pointer relative overflow-hidden rounded-[var(--nz-radius-md)] bg-gradient-to-br from-gold/[0.06] via-nz-surface-low to-nz-surface-low border border-gold/25 p-5 flex flex-col gap-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            aria-label={isAr ? 'الزخم والتقدم — فتح التحليلات' : 'Momentum — Open Analytics'}
+            className="group nz-card-glow-gold cursor-pointer relative overflow-hidden rounded-[var(--nz-radius-md)] bg-gradient-to-br from-gold/[0.08] via-nz-surface-low to-nz-surface-low border border-gold/28 p-4.5 flex flex-col gap-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
           >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-7 h-7 rounded-full bg-gold/15 border border-gold/35 flex items-center justify-center shrink-0 transition-colors duration-200 group-hover:bg-gold/22 group-hover:border-gold/50">
-                  <Icon name="flame" size={14} className="text-gold nz-flame-idle" />
-                </span>
-                <div className="flex items-center gap-1 min-w-0">
-                  <h2 className="font-display text-[17px] text-nz-on-surface truncate">
-                    {currentStreakCount === 0
-                      ? (isAr ? 'سلسلة الأيام' : 'Daily Streak')
-                      : isAr
-                        ? `سلسلة ${currentStreakCount} أيام`
-                        : `${currentStreakCount}-Day Streak`}
-                  </h2>
-                  <Icon
-                    name="chevron_right"
-                    size={13}
-                    className="text-gold/45 group-hover:text-gold shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-                  />
-                </div>
-              </div>
-              <span className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface/80 border border-nz-outline-variant/65 font-mono text-[11.5px] text-nz-primary tabular-nums shrink-0">
-                {isAr ? `${weekCompletedTasks}/${weeklyGoal}` : `${weekCompletedTasks}/${weeklyGoal} wk`}
-              </span>
-            </div>
+            <RosetteWatermark className="absolute -bottom-10 -end-8 w-36 h-36 text-gold opacity-[0.07] nz-rosette-idle-slow transition-opacity duration-300 group-hover:opacity-[0.13]" />
 
-            <div className="grid grid-cols-7 gap-2 text-center">
-              {streakDays.map((d) => (
-                <div key={d.iso} className="flex flex-col items-center gap-1.5">
-                  <span className="font-label text-[11px] text-nz-on-surface-variant">{d.label}</span>
-                  <div
-                    className={`w-7 h-7 rounded-full flex items-center justify-center border transition-all ${
-                      d.done
-                        ? 'bg-nz-primary border-nz-primary text-nz-on-primary shadow-[0_0_12px_rgba(var(--nz-accent-rgb),0.28)]'
-                        : d.isToday
-                          ? 'bg-nz-primary/15 border-nz-primary text-nz-primary nz-today-medallion'
-                          : 'bg-nz-surface/90 border-nz-outline-variant/75 text-transparent'
-                    }`}
-                  >
-                    {d.done ? (
-                      <Icon name="check" size={12} strokeWidth={2.8} />
-                    ) : d.isToday ? (
-                      <span className="w-1.5 h-1.5 rounded-full bg-nz-primary" />
-                    ) : (
-                      <span className="w-1 h-1 rounded-full bg-nz-outline-variant/70" />
-                    )}
+            {/* Top: Streak header + weekly goal ratio */}
+            <div className="relative flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-7 h-7 rounded-full bg-gold/15 border border-gold/35 flex items-center justify-center shrink-0 transition-colors duration-200 group-hover:bg-gold/22 group-hover:border-gold/50">
+                    <Icon name="flame" size={14} className="text-gold nz-flame-idle" />
+                  </span>
+                  <div className="flex items-center gap-1 min-w-0">
+                    <h2 className="font-display text-[17px] text-nz-on-surface truncate">
+                      {isAr ? 'الزخم' : 'Momentum'}
+                    </h2>
+                    <Icon
+                      name="chevron_right"
+                      size={13}
+                      className="text-gold/45 group-hover:text-gold shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                    />
                   </div>
                 </div>
-              ))}
+                <span className="font-mono text-[11.5px] text-nz-on-surface-variant tabular-nums shrink-0">
+                  <span className="text-gold font-semibold">
+                    {currentStreakCount === 0
+                      ? (isAr ? '٠ أيام' : '0d')
+                      : isAr ? `${currentStreakCount}ي` : `${currentStreakCount}d`}
+                  </span>
+                  {' · '}
+                  <span className="text-nz-primary">
+                    {isAr ? `${weekCompletedTasks}/${weeklyGoal}` : `${weekCompletedTasks}/${weeklyGoal} wk`}
+                  </span>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1.5 text-center">
+                {streakDays.map((d) => (
+                  <div key={d.iso} className="flex flex-col items-center gap-1">
+                    <span className="font-label text-[10.5px] text-nz-on-surface-variant">{d.label}</span>
+                    <div
+                      className={`w-6 h-6 rounded-full flex items-center justify-center border transition-all ${
+                        d.done
+                          ? 'bg-nz-primary border-nz-primary text-nz-on-primary shadow-[0_0_10px_rgba(var(--nz-accent-rgb),0.25)]'
+                          : d.isToday
+                            ? 'bg-nz-primary/15 border-nz-primary text-nz-primary nz-today-medallion'
+                            : 'bg-nz-surface/90 border-nz-outline-variant/75 text-transparent'
+                      }`}
+                    >
+                      {d.done ? (
+                        <Icon name="check" size={11} strokeWidth={2.8} />
+                      ) : d.isToday ? (
+                        <span className="w-1.5 h-1.5 rounded-full bg-nz-primary" />
+                      ) : (
+                        <span className="w-1 h-1 rounded-full bg-nz-outline-variant/70" />
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2.5">
+                <div className="flex-1 h-1.5 rounded-full bg-nz-surface-highest overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-nz-primary to-gold transition-all nz-bar-sheen"
+                    style={{ width: `${weeklyPct}%` }}
+                  />
+                </div>
+                <span className="font-mono text-[10.5px] text-nz-on-surface-variant tabular-nums shrink-0">
+                  {weeklyPct}%
+                </span>
+              </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            {/* Bottom: Level & XP hairline section */}
+            <div className="relative pt-3 border-t border-nz-outline-variant/55 flex flex-col gap-2">
+              <div className="flex items-baseline justify-between gap-2 min-w-0">
+                <span className="font-label text-[12.5px] font-semibold text-nz-on-surface truncate">
+                  {isAr
+                    ? `المستوى ${levelInfo.level} · ${levelInfo.titleAr}`
+                    : `Level ${levelInfo.level} · ${levelInfo.title}`}
+                </span>
+                <span className="font-mono text-[11px] text-gold tabular-nums shrink-0">
+                  {levelInfo.currentXP.toLocaleString()} / {levelInfo.nextLevelXP.toLocaleString()} XP
+                </span>
+              </div>
+
               <div className="w-full h-1.5 rounded-full bg-nz-surface-highest overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-nz-primary to-gold transition-all nz-bar-sheen"
-                  style={{ width: `${weeklyPct}%` }}
+                  className="h-full rounded-full bg-gradient-to-r from-gold/80 to-gold transition-all nz-bar-sheen nz-bar-sheen-delayed"
+                  style={{ width: `${levelInfo.pct}%` }}
                 />
               </div>
-              <span className="font-body text-[12px] text-nz-on-surface-variant">
-                {currentStreakCount === 0 && weekCompletedTasks === 0
-                  ? isAr
-                    ? 'أكمل مهمة أو عادة أو صلاة واحدة لتضيء اليوم الأول.'
-                    : 'Complete one task, habit, or prayer today to light up Day 1.'
-                  : isAr
-                    ? `تم تحقيق ${weeklyPct}% من الهدف الأسبوعي`
-                    : `${weeklyPct}% of weekly goal reached`}
-              </span>
-            </div>
-          </section>
 
-          {/* Level · Steadfast Card (shortcut to Analytics) */}
-          <section
-            onClick={() => setActiveView('analytics')}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                setActiveView('analytics');
-              }
-            }}
-            aria-label={isAr ? 'المستوى والنقاط — فتح التحليلات' : 'Level and XP — Open Analytics'}
-            className="group nz-card-glow-gold relative overflow-hidden rounded-[var(--nz-radius-md)] bg-gradient-to-br from-gold/[0.08] via-nz-surface-low to-nz-surface-low border border-gold/30 p-5 flex flex-col gap-3 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-          >
-            <RosetteWatermark className="absolute -bottom-10 -end-8 w-36 h-36 text-gold opacity-[0.08] nz-rosette-idle-slow transition-opacity duration-300 group-hover:opacity-[0.14]" />
-
-            <div className="relative flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="w-7 h-7 rounded-full bg-gold/15 border border-gold/35 flex items-center justify-center shrink-0 transition-colors duration-200 group-hover:bg-gold/22 group-hover:border-gold/50">
-                  <Icon name="award" size={14} className="text-gold" />
-                </span>
-                <div className="flex items-center gap-1 min-w-0">
-                  <h2 className="font-display text-[17px] text-nz-on-surface truncate">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <span className="font-body text-[11.5px] text-nz-on-surface-variant flex items-center gap-1 min-w-0">
+                  <Icon name="trending_up" size={12} className="text-nz-primary shrink-0" />
+                  <span className="truncate">
                     {isAr
-                      ? `المستوى ${levelInfo.level} · ${levelInfo.titleAr}`
-                      : `Level ${levelInfo.level} · ${levelInfo.title}`}
-                  </h2>
-                  <Icon
-                    name="chevron_right"
-                    size={13}
-                    className="text-gold/45 group-hover:text-gold shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-                  />
+                      ? `${xpToNext} نقطة للمستوى ${levelInfo.level + 1}`
+                      : `${xpToNext} XP to Lv. ${levelInfo.level + 1}`}
+                  </span>
+                </span>
+                <div className="flex items-center gap-2 shrink-0" aria-label={isAr ? 'مكافآت المستوى' : 'Level rewards'}>
+                  {LEVEL_REWARDS.map((reward) => {
+                    const unlocked = levelInfo.level >= reward.level;
+                    return (
+                      <span
+                        key={reward.level}
+                        title={`${isAr ? reward.labelAr : reward.label} · ${isAr ? `المستوى ${reward.level}` : `Lv. ${reward.level}`}`}
+                        className={`inline-flex items-center justify-center w-6 h-6 rounded-full border transition-colors ${
+                          unlocked
+                            ? 'border-gold/45 bg-gold/14 text-gold'
+                            : 'border-nz-outline-variant/65 bg-nz-surface/60 text-nz-on-surface-variant/60'
+                        }`}
+                      >
+                        <Icon name={reward.icon} size={12} />
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface/80 border border-gold/25 font-mono text-[11.5px] text-gold tabular-nums shrink-0">
-                {levelInfo.currentXP.toLocaleString()} / {levelInfo.nextLevelXP.toLocaleString()} XP
-              </span>
             </div>
-
-            <div className="relative w-full h-1.5 rounded-full bg-nz-surface-highest overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-gold/80 to-gold transition-all nz-bar-sheen nz-bar-sheen-delayed"
-                style={{ width: `${levelInfo.pct}%` }}
-              />
-            </div>
-
-            <div
-              className="relative grid grid-cols-2 sm:grid-cols-4 gap-2"
-              role="group"
-              aria-label={isAr ? 'مكافآت المستوى' : 'Level rewards'}
-            >
-              {LEVEL_REWARDS.map((reward) => {
-                const unlocked = levelInfo.level >= reward.level;
-                return (
-                  <div
-                    key={reward.level}
-                    title={isAr ? `تُفتح عند المستوى ${reward.level}` : `Unlocks at level ${reward.level}`}
-                    className={`flex items-center gap-1.5 min-w-0 rounded-[var(--nz-radius-sm)] border px-2 py-1.5 transition-colors ${
-                      unlocked
-                        ? 'border-gold/40 bg-gold/10 text-gold'
-                        : 'border-nz-outline-variant/70 bg-nz-surface/65 text-nz-on-surface-variant opacity-75'
-                    }`}
-                  >
-                    <Icon name={reward.icon} size={14} className="shrink-0" />
-                    <span className="font-label text-[10px] leading-tight truncate">
-                      {isAr ? reward.labelAr : reward.label}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <p className="relative font-body text-[12.5px] text-nz-on-surface-variant flex items-center gap-1.5">
-              <Icon name="trending_up" size={14} className="text-nz-primary shrink-0" />
-              <span>
-                {isAr
-                  ? `${xpToNext} نقطة للمستوى ${levelInfo.level + 1} — أكمل جلسة تركيز أو مهمتين اليوم.`
-                  : `${xpToNext} XP to Level ${levelInfo.level + 1} — finish 1 focus session or 2 tasks today.`}
-              </span>
-            </p>
           </section>
         </div>
       </div>

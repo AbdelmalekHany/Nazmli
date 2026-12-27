@@ -57,18 +57,12 @@ export function ToastStack() {
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-6">
           <div className="w-full max-w-md rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant p-6 flex flex-col gap-4 shadow-2xl">
             <div className="flex items-center gap-3">
-              <div className="relative w-10 h-10 flex items-center justify-center shrink-0">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -inset-1 rounded-full bg-[radial-gradient(circle,rgba(var(--nz-accent-rgb),0.2)_0%,transparent_72%)]"
-                />
-                <img
-                  src="/assets/nazmli-icon.png"
-                  alt=""
-                  aria-hidden="true"
-                  className="nz-brand-icon relative w-full h-full object-contain select-none"
-                />
-              </div>
+              <img
+                src="/assets/nazmli-icon.png"
+                alt=""
+                aria-hidden="true"
+                className="nz-brand-icon w-9 h-9 object-contain shrink-0 select-none"
+              />
               <div>
                 <h2 className="font-display text-[18px] text-nz-on-surface">
                   {isAr ? 'نظملي يعمل في شريط النظام' : 'Nazmli is running in the tray'}

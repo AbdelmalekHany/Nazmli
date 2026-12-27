@@ -162,49 +162,9 @@ export function Titlebar() {
     : isAr ? 'ملء الشاشة' : 'Fullscreen';
 
   return (
-    <header className="wails-drag-region shrink-0 relative z-30 h-[52px] flex items-center justify-between gap-4 px-4 bg-nz-surface-lowest border-b border-nz-outline-variant select-none">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_360px_120%_at_0%_50%,rgba(var(--nz-accent-rgb),0.08),transparent_72%)] rtl:bg-[radial-gradient(ellipse_360px_120%_at_100%_50%,rgba(var(--nz-accent-rgb),0.08),transparent_72%)]"
-      />
-
-      {/* Left: Brand */}
-      <div className="wails-no-drag relative flex items-center min-w-0 shrink-0">
-        <button
-          type="button"
-          onClick={() => setActiveView('home')}
-          className="group flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary rounded-[var(--nz-radius)] px-1.5 py-1 hover:bg-nz-surface/55 transition-colors"
-        >
-          <span className="relative w-[28px] h-[28px] flex items-center justify-center shrink-0">
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-1 rounded-full bg-[radial-gradient(circle,rgba(var(--nz-accent-rgb),0.22)_0%,transparent_72%)] opacity-80 group-hover:opacity-100 transition-opacity"
-            />
-            <img
-              src="/assets/nazmli-icon.png"
-              alt=""
-              aria-hidden="true"
-              className="nz-brand-icon relative w-full h-full object-contain select-none"
-            />
-          </span>
-          {data.preferences.language === 'ar' ? (
-            <span
-              role="img"
-              aria-label="نظملي"
-              className="nz-wordmark-ar h-[25px] shrink-0 select-none group-hover:brightness-110"
-            />
-          ) : (
-            <span
-              role="img"
-              aria-label="Nazmli"
-              className="nz-wordmark-en h-[18px] translate-y-[0.5px] shrink-0 select-none group-hover:brightness-110"
-            />
-          )}
-        </button>
-      </div>
-
-      {/* Center: Live Global Search Bar + Ctrl+K */}
-      <div ref={searchBoxRef} className="wails-no-drag relative flex-1 max-w-xl xl:max-w-2xl hidden sm:block">
+    <header className="wails-drag-region shrink-0 relative z-30 h-[56px] flex items-center justify-end sm:justify-between gap-4 px-4 sm:px-6 lg:px-8 2xl:px-12 bg-nz-bg/65 backdrop-blur-md border-b border-nz-outline-variant/40 select-none">
+      {/* Start: Live Global Search Bar + Ctrl+K aligned directly above workspace content */}
+      <div ref={searchBoxRef} className="wails-no-drag relative flex-1 max-w-lg xl:max-w-xl hidden sm:block">
         <label className="relative flex items-center w-full">
           <Icon
             name="search"

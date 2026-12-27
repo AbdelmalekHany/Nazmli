@@ -74,11 +74,60 @@ export function Sidebar() {
 
   return (
     <aside
-      className={`wails-no-drag bg-nz-surface-low border-e border-nz-outline-variant/80 transition-all duration-150 shrink-0 ${
-        sidebarCollapsed ? 'w-[68px]' : 'w-[210px] xl:w-[236px] 2xl:w-[256px]'
+      className={`relative z-20 h-full bg-nz-surface-low border-e border-nz-outline-variant/70 transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 flex flex-col overflow-hidden ${
+        sidebarCollapsed ? 'w-[68px]' : 'w-[216px] xl:w-[238px] 2xl:w-[256px]'
       }`}
     >
-      <div className="h-full overflow-y-auto px-2.5 py-2 flex flex-col justify-between gap-2">
+      {/* Pinned brand header — icon center stays locked at exactly 34px in both expanded and collapsed states */}
+      <div className="wails-drag-region shrink-0 h-[56px] px-2.5 flex flex-col justify-center select-none">
+        <button
+          type="button"
+          onClick={() => setActiveView('home')}
+          title={isAr ? 'نظملي — الرئيسية' : 'Nazmli — Home'}
+          className="wails-no-drag group w-full h-[40px] px-3 flex items-center rounded-[var(--nz-radius)] hover:bg-nz-surface/55 active:scale-[0.98] transition-[background-color,transform] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary overflow-hidden"
+        >
+          <span className="w-6 h-6 flex items-center justify-center shrink-0">
+            <img
+              src="/assets/nazmli-icon.png"
+              alt=""
+              aria-hidden="true"
+              className="nz-brand-icon w-[24px] h-[24px] object-contain shrink-0 select-none"
+            />
+          </span>
+          <span
+            aria-hidden={sidebarCollapsed}
+            className={`flex items-center overflow-hidden transition-[opacity,max-width,margin,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              sidebarCollapsed
+                ? 'opacity-0 max-w-0 ms-0 -translate-x-1 rtl:translate-x-1 pointer-events-none'
+                : 'opacity-100 max-w-[140px] ms-2.5 translate-x-0'
+            }`}
+          >
+            {data.preferences.language === 'ar' ? (
+              <span
+                role="img"
+                aria-label="نظملي"
+                className="nz-wordmark-ar h-[22px] shrink-0 select-none"
+              />
+            ) : (
+              <span
+                role="img"
+                aria-label="Nazmli"
+                className="nz-wordmark-en h-[16px] translate-y-[0.5px] shrink-0 select-none"
+              />
+            )}
+          </span>
+        </button>
+      </div>
+
+      {/* Subtle inset hairline tying logo cleanly to the nav list below */}
+      <div
+        aria-hidden="true"
+        className={`shrink-0 h-px bg-nz-outline-variant/40 transition-[margin] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          sidebarCollapsed ? 'mx-3.5' : 'mx-5'
+        }`}
+      />
+
+      <div className="wails-no-drag flex-1 min-h-0 overflow-y-auto px-2.5 pb-2 pt-2.5 flex flex-col justify-between gap-2">
         {/* Top uncategorized primary navigation with counts & live running Focus pill */}
         <nav aria-label={isAr ? 'القائمة الرئيسية' : 'Primary Navigation'} className="flex flex-col gap-0.5 shrink-0">
           {navItems.map((item) => {
@@ -90,39 +139,45 @@ export function Sidebar() {
                 onClick={() => setActiveView(item.id)}
                 title={sidebarCollapsed ? item.label : undefined}
                 aria-current={active ? 'page' : undefined}
-                className={`group nz-nav-glow flex items-center ${
-                  sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3'
-                } py-1.5 rounded-[var(--nz-radius)] whitespace-nowrap ${
+                className={`group nz-nav-glow h-[34px] w-full flex items-center justify-between px-3 rounded-[var(--nz-radius)] whitespace-nowrap overflow-hidden ${
                   active
                     ? 'bg-nz-surface-highest text-nz-primary nz-active-glow'
                     : 'text-nz-on-surface-variant hover:bg-nz-surface hover:text-nz-on-surface'
                 }`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <SidebarIcon
-                    name={item.id}
-                    active={active}
-                    running={item.id === 'pomodoro' && timerRunning}
-                    size={18}
-                    className="shrink-0 transition-transform duration-150 group-hover:scale-[1.06]"
-                  />
-                  {!sidebarCollapsed && (
-                    <span className="font-label text-[13px] font-medium truncate">{item.label}</span>
-                  )}
+                <span className="flex items-center min-w-0">
+                  <span className="w-6 h-6 flex items-center justify-center shrink-0">
+                    <SidebarIcon
+                      name={item.id}
+                      active={active}
+                      running={item.id === 'pomodoro' && timerRunning}
+                      size={18}
+                      className="shrink-0 transition-transform duration-150 group-hover:scale-[1.06]"
+                    />
+                  </span>
+                  <span
+                    className={`font-label text-[13px] font-medium truncate overflow-hidden transition-[opacity,max-width,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      sidebarCollapsed
+                        ? 'opacity-0 max-w-0 ms-0 pointer-events-none'
+                        : 'opacity-100 max-w-[140px] ms-2'
+                    }`}
+                  >
+                    {item.label}
+                  </span>
                 </span>
                 {!sidebarCollapsed && item.timerText && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-nz-primary/15 border border-nz-primary/40 text-nz-primary font-mono text-[10px] font-semibold tabular-nums">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-nz-primary/15 border border-nz-primary/40 text-nz-primary font-mono text-[10px] font-semibold tabular-nums shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-nz-primary" />
                     {item.timerText}
                   </span>
                 )}
                 {!sidebarCollapsed && !item.timerText && item.badge !== undefined && (
                   item.pill ? (
-                    <span className="inline-flex items-center justify-center min-w-5 h-4.5 px-1.5 rounded-full bg-nz-primary/15 text-nz-primary font-mono text-[10.5px] font-semibold tabular-nums">
+                    <span className="inline-flex items-center justify-center min-w-5 h-4.5 px-1.5 rounded-full bg-nz-primary/15 text-nz-primary font-mono text-[10.5px] font-semibold tabular-nums shrink-0">
                       {item.badge}
                     </span>
                   ) : (
-                    <span className="font-mono text-[11px] text-nz-on-surface-variant tabular-nums">
+                    <span className="font-mono text-[11px] text-nz-on-surface-variant tabular-nums shrink-0">
                       {item.badge}
                     </span>
                   )
@@ -412,13 +467,21 @@ export function Sidebar() {
             type="button"
             onClick={focusPlannerAssistant}
             title={sidebarCollapsed ? t.askNazmli : (isAr ? 'الانتقال إلى مساعد نظملي في المخطط' : 'Jump to Nazmli Assistant in Planner')}
-            className={`group nz-btn-glow w-full flex items-center ${
-              sidebarCollapsed ? 'justify-center px-0' : 'justify-between gap-2 px-3'
-            } py-2 mt-1 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-semibold whitespace-nowrap`}
+            className="group nz-btn-glow w-full h-[36px] px-3 mt-1 flex items-center justify-between rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-semibold whitespace-nowrap overflow-hidden"
           >
-            <span className="flex items-center gap-2 min-w-0">
-              <SidebarIcon name="ask" size={16} className="shrink-0 text-nz-on-primary" />
-              {!sidebarCollapsed && <span className="font-label text-[13px] font-semibold truncate">{t.askNazmli}</span>}
+            <span className="flex items-center min-w-0">
+              <span className="w-6 h-6 flex items-center justify-center shrink-0">
+                <SidebarIcon name="ask" size={16} className="shrink-0 text-nz-on-primary" />
+              </span>
+              <span
+                className={`font-label text-[13px] font-semibold truncate overflow-hidden transition-[opacity,max-width,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  sidebarCollapsed
+                    ? 'opacity-0 max-w-0 ms-0 pointer-events-none'
+                    : 'opacity-100 max-w-[140px] ms-2'
+                }`}
+              >
+                {t.askNazmli}
+              </span>
             </span>
             {!sidebarCollapsed && (
               <Icon
@@ -436,21 +499,29 @@ export function Sidebar() {
               onClick={() => setActiveView('preferences')}
               aria-current={activeView === 'preferences' ? 'page' : undefined}
               title={sidebarCollapsed ? t.nav.preferences : undefined}
-              className={`group nz-nav-glow w-full flex items-center ${
-                sidebarCollapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
-              } py-1.5 rounded-[var(--nz-radius)] whitespace-nowrap ${
+              className={`group nz-nav-glow h-[34px] w-full flex items-center px-3 rounded-[var(--nz-radius)] whitespace-nowrap overflow-hidden ${
                 activeView === 'preferences'
                   ? 'bg-nz-surface-highest text-nz-primary nz-active-glow'
                   : 'text-nz-on-surface-variant hover:bg-nz-surface hover:text-nz-on-surface'
               }`}
             >
-              <SidebarIcon
-                name="preferences"
-                active={activeView === 'preferences'}
-                size={17}
-                className="shrink-0 transition-transform duration-150 group-hover:rotate-[18deg]"
-              />
-              {!sidebarCollapsed && <span className="font-label text-[13px] font-medium truncate">{t.nav.preferences}</span>}
+              <span className="w-6 h-6 flex items-center justify-center shrink-0">
+                <SidebarIcon
+                  name="preferences"
+                  active={activeView === 'preferences'}
+                  size={17}
+                  className="shrink-0 transition-transform duration-150 group-hover:rotate-[18deg]"
+                />
+              </span>
+              <span
+                className={`font-label text-[13px] font-medium truncate overflow-hidden transition-[opacity,max-width,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  sidebarCollapsed
+                    ? 'opacity-0 max-w-0 ms-0 pointer-events-none'
+                    : 'opacity-100 max-w-[140px] ms-2'
+                }`}
+              >
+                {t.nav.preferences}
+              </span>
             </button>
           </div>
         </div>

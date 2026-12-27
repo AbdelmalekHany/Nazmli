@@ -109,29 +109,27 @@ function NazmliShell() {
   }, [bgStyle, patternIntensity, theme, bgColor, accentColor, secondaryColorMode, secondaryColor]);
 
   return (
-    <div className="h-screen overflow-hidden flex flex-col bg-nz-bg text-nz-on-surface font-body selection:bg-nz-primary-container selection:text-nz-on-primary-container">
-      <Titlebar />
-      <div className="relative flex-1 min-h-0 flex min-w-0 overflow-hidden">
+    <div className="h-screen overflow-hidden flex bg-nz-bg text-nz-on-surface font-body selection:bg-nz-primary-container selection:text-nz-on-primary-container">
+      <Sidebar />
+      <div className="relative flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
         <div aria-hidden="true" className={`pointer-events-none absolute inset-0 ${canvasClass}`} style={canvasInlineStyle} />
-        <div className="relative z-10 flex flex-1 min-h-0 min-w-0">
-          <Sidebar />
-          <main
-            ref={mainScrollRef}
-            id="nz-main-scroll"
-            className="wails-no-drag flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-y-contain px-4 sm:px-6 lg:px-8 2xl:px-12 py-5 lg:py-7"
-          >
-            <div key={activeView} className="nz-view-enter w-full min-h-full flex flex-col">
-              {activeView === 'home' && <HomeView />}
-              {activeView === 'today' && <TodayView />}
-              {activeView === 'planner' && <PlannerView />}
-              {activeView === 'tasks' && <TasksView />}
-              {activeView === 'pomodoro' && <PomodoroView />}
-              {activeView === 'habits' && <HabitsView />}
-              {activeView === 'analytics' && <AnalyticsView />}
-              {activeView === 'preferences' && <PreferencesView />}
-            </div>
-          </main>
-        </div>
+        <Titlebar />
+        <main
+          ref={mainScrollRef}
+          id="nz-main-scroll"
+          className="relative z-10 wails-no-drag flex-1 min-w-0 min-h-0 overflow-y-auto overscroll-y-contain px-4 sm:px-6 lg:px-8 2xl:px-12 py-5 lg:py-6"
+        >
+          <div key={activeView} className="nz-view-enter w-full min-h-full flex flex-col">
+            {activeView === 'home' && <HomeView />}
+            {activeView === 'today' && <TodayView />}
+            {activeView === 'planner' && <PlannerView />}
+            {activeView === 'tasks' && <TasksView />}
+            {activeView === 'pomodoro' && <PomodoroView />}
+            {activeView === 'habits' && <HabitsView />}
+            {activeView === 'analytics' && <AnalyticsView />}
+            {activeView === 'preferences' && <PreferencesView />}
+          </div>
+        </main>
       </div>
       <CommandPalette />
       <AddTaskModal />

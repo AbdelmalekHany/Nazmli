@@ -343,7 +343,7 @@ export function PlannerView() {
       {/* Split Layout */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
         {/* LEFT COLUMN: Add a Task (primary), Available Time (hairline), Assistant (collapsible), Unscheduled Tasks (calm anchor) */}
-        <div className="lg:col-span-5 lg:pe-6 py-3.5 flex flex-col gap-4 lg:border-e border-nz-outline-variant/75 min-w-0">
+        <div className="lg:col-span-5 lg:pe-6 py-3.5 flex flex-col gap-4 min-w-0">
           {/* 1. Add a Task (primary action panel) */}
           <section className="p-4 rounded-[var(--nz-radius-md)] bg-nz-surface-low/95 border border-nz-outline-variant/85 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">

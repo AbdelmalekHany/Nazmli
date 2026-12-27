@@ -220,27 +220,21 @@ html.nz-theme-transitioning *::after {
 }
 
 .nz-brand-icon {
-  filter: var(--nz-icon-filter, none) drop-shadow(0 2px 8px rgba(var(--nz-accent-rgb), 0.22));
+  filter: var(--nz-icon-filter, none);
   transition: filter 220ms ease, transform 200ms ease;
 }
 
 .nz-wordmark-en,
 .nz-wordmark-ar {
   display: inline-block;
-  background-image: linear-gradient(
-    108deg,
-    var(--nz-primary) 0%,
-    color-mix(in srgb, var(--nz-primary) 50%, var(--nz-on-surface)) 46%,
-    var(--nz-gold) 100%
-  );
+  background-color: var(--nz-primary);
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   -webkit-mask-position: center;
   mask-position: center;
   -webkit-mask-size: contain;
   mask-size: contain;
-  filter: drop-shadow(0 1px 8px rgba(var(--nz-accent-rgb), 0.14));
-  transition: filter 200ms ease, opacity 200ms ease;
+  transition: background-color 220ms ease, opacity 200ms ease;
 }
 
 .nz-wordmark-en {

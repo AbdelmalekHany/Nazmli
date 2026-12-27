@@ -681,18 +681,12 @@ export function FirstRunSetupModal() {
           <div className="relative px-6 pt-5 pb-3.5 border-b border-nz-outline-variant/65 flex flex-col gap-3.5 shrink-0">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="relative w-7 h-7 flex items-center justify-center shrink-0">
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -inset-1 rounded-full bg-[radial-gradient(circle,rgba(var(--nz-accent-rgb),0.2)_0%,transparent_72%)]"
-                  />
-                  <img
-                    src="/assets/nazmli-icon.png"
-                    alt=""
-                    aria-hidden="true"
-                    className="nz-brand-icon relative w-full h-full object-contain select-none"
-                  />
-                </span>
+                <img
+                  src="/assets/nazmli-icon.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="nz-brand-icon w-[26px] h-[26px] object-contain shrink-0 select-none"
+                />
                 {isAr ? (
                   <span role="img" aria-label="نظملي" className="nz-wordmark-ar h-[24px] shrink-0 select-none" />
                 ) : (
