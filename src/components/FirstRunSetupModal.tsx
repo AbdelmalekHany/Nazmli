@@ -1,0 +1,1454 @@
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useNazmli } from '../context/NazmliContext';
+import { ACCENT_PRESETS, BG_PRESETS, CITY_COORDS } from '../data/defaults';
+import { HABIT_PRESETS } from '../data/habitPresets';
+import type { AsrMethod, CalculationMethod, CityPreset, Language, WeekStart } from '../types/nazmli';
+import { calculatePrayerTimes } from '../utils/prayerTimes';
+import { hexToRgb, resolveThemeTokens } from '../utils/theme';
+import { CustomSelect } from './CustomSelect';
+import { TimePickerField } from './DateTimePickers';
+import { Icon } from './Icon';
+import { NumberStepper } from './NumberStepper';
+
+type SetupStep = 1 | 2 | 3 | 4;
+
+interface StarterPackDef {
+  id: 'islamic' | 'morning' | 'general';
+  labelEn: string;
+  labelAr: string;
+  descEn: string;
+  descAr: string;
+  presetIds: string[];
+  islamicOnly?: boolean;
+  icon: string;
+}
+
+const STARTER_PACKS: StarterPackDef[] = [
+  {
+    id: 'islamic',
+    labelEn: 'Islamic Essentials',
+    labelAr: 'الأساسيات الإسلامية',
+    descEn: 'Fajr on time · 1 page Quran · Morning Adhkar',
+    descAr: 'الفجر في وقته · صفحة قرآن · أذكار الصباح',
+    presetIds: ['isl-fajr', 'isl-quran-page', 'isl-morning-adhkar'],
+    islamicOnly: true,
+    icon: 'mosque',
+  },
+  {
+    id: 'morning',
+    labelEn: 'Calm Morning',
+    labelAr: 'صباح هادئ',
+    descEn: 'Drink water · Plan top 3 · No phone 20m',
+    descAr: 'شرب الماء · تخطيط أهم ٣ مهام · بدون هاتف',
+    presetIds: ['mor-water', 'mor-plan', 'mor-nophone'],
+    icon: 'sunrise',
+  },
+  {
+    id: 'general',
+    labelEn: 'Daily Focus',
+    labelAr: 'التركيز اليومي',
+    descEn: 'Deep work · Read 20m · Walk 30m',
+    descAr: 'جلسة عمل عميق · قراءة ٢٠د · مشي ٣٠د',
+    presetIds: ['gen-deepwork', 'gen-read', 'gen-walk'],
+    icon: 'bolt',
+  },
+];
+
+const PACE_PRESETS = [
+  { id: 'light', labelEn: 'Light', labelAr: 'خفيف', daily: 60, weekly: 10 },
+  { id: 'steady', labelEn: 'Steady', labelAr: 'متوازن', daily: 90, weekly: 16 },
+  { id: 'deep', labelEn: 'Deep', labelAr: 'عميق', daily: 150, weekly: 24 },
+];
+
+const METHOD_OPTIONS: Array<{ value: CalculationMethod; en: string; ar: string }> = [
+  { value: 'egypt', en: 'Egyptian General Authority', ar: 'الهيئة المصرية العامة للمساحة' },
+  { value: 'umm-al-qura', en: 'Umm al-Qura', ar: 'أم القرى' },
+  { value: 'mwl', en: 'Muslim World League', ar: 'رابطة العالم الإسلامي' },
+  { value: 'isna', en: 'ISNA (North America)', ar: 'ISNA (أمريكا الشمالية)' },
+];
+
+// Color calculations use shared resolveThemeTokens & hexToRgb utilities from ../utils/theme
+
+function parseTimeToMinutes(hhmm: string): number {
+  const m = /^(\d{1,2}):(\d{2})$/.exec((hhmm ?? '').trim());
+  if (!m) return 0;
+  return Math.max(0, Math.min(1439, Number(m[1]) * 60 + Number(m[2])));
+}
+
+function getMiniCurveY(x: number): number {
+  const mid = 140;
+  const sigma = 56;
+  const base = 76;
+  const peak = 16;
+  const d = (x - mid) / sigma;
+  return base - (base - peak) * Math.exp(-0.5 * d * d);
+}
+
+function buildMiniCurvePath(): string {
+  const pts: string[] = [];
+  for (let x = 0; x <= 280; x += 4) {
+    const y = getMiniCurveY(x);
+    pts.push(`${x === 0 ? 'M' : 'L'}${x},${y.toFixed(1)}`);
+  }
+  return pts.join(' ');
+}
+
+const MINI_CURVE_LINE = buildMiniCurvePath();
+const MINI_CURVE_FILL = `${MINI_CURVE_LINE} L280,90 L0,90 Z`;
+
+function getGreeting(isAr: boolean): string {
+  const hr = new Date().getHours();
+  if (hr < 12) return isAr ? 'صباح الخير' : 'Good morning';
+  if (hr < 17) return isAr ? 'طاب يومك' : 'Good afternoon';
+  return isAr ? 'مساء الخير' : 'Good evening';
+}
+
+function formatClock(isAr: boolean): string {
+  const now = new Date();
+  const h = now.getHours();
+  const m = String(now.getMinutes()).padStart(2, '0');
+  const h12 = h % 12 || 12;
+  const period = h < 12 ? (isAr ? 'ص' : 'AM') : isAr ? 'م' : 'PM';
+  return `${String(h12).padStart(2, '0')}:${m} ${period}`;
+}
+
+export function FirstRunSetupModal() {
+  const { data, setupModalOpen, setSetupModalOpen, completeOnboarding, addHabitPresets } = useNazmli();
+
+  const [step, setStep] = useState<SetupStep>(1);
+  const [direction, setDirection] = useState<'next' | 'prev'>('next');
+  const [finishing, setFinishing] = useState(false);
+  const finishTimerRef = useRef<number | null>(null);
+
+  const [lang, setLang] = useState<Language>(data.preferences.language);
+  const [name, setName] = useState(data.preferences.userName);
+  const [bgPresetName, setBgPresetName] = useState(data.preferences.bgPresetName);
+  const [bgColor, setBgColor] = useState(data.preferences.bgColor);
+  const [theme, setTheme] = useState(data.preferences.theme);
+  const [accentPresetName, setAccentPresetName] = useState(data.preferences.accentPresetName);
+  const [accentColor, setAccentColor] = useState(data.preferences.accentColor);
+
+  const [weeklyGoal, setWeeklyGoal] = useState(data.preferences.weeklyGoal);
+  const [dailyFocusTarget, setDailyFocusTarget] = useState(data.preferences.dailyFocusTarget);
+  const [weekStartsOn, setWeekStartsOn] = useState<WeekStart>(data.preferences.weekStartsOn);
+  const [eveningReviewEnabled, setEveningReviewEnabled] = useState(data.preferences.eveningReviewEnabled);
+  const [eveningReviewTime, setEveningReviewTime] = useState(data.preferences.eveningReviewTime);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(data.preferences.notificationsEnabled);
+
+  const [islamic, setIslamic] = useState(data.preferences.islamicMode);
+  const [city, setCity] = useState<CityPreset>(data.preferences.city);
+  const [method, setMethod] = useState<CalculationMethod>(data.preferences.calculationMethod);
+  const [asrMethod, setAsrMethod] = useState<AsrMethod>(data.preferences.asrMethod);
+  const [gentleReminders, setGentleReminders] = useState(
+    data.preferences.ayahEvery !== 'off' || data.preferences.azkarEvery !== 'off'
+  );
+
+  const [selectedPacks, setSelectedPacks] = useState<Set<StarterPackDef['id']>>(new Set());
+
+  useEffect(() => {
+    if (!setupModalOpen) return;
+    if (finishTimerRef.current) {
+      window.clearTimeout(finishTimerRef.current);
+      finishTimerRef.current = null;
+    }
+    setFinishing(false);
+    setStep(1);
+    setDirection('next');
+    setLang(data.preferences.language);
+    setName(data.preferences.userName);
+    setBgPresetName(data.preferences.bgPresetName);
+    setBgColor(data.preferences.bgColor);
+    setTheme(data.preferences.theme);
+    setAccentPresetName(data.preferences.accentPresetName);
+    setAccentColor(data.preferences.accentColor);
+    setWeeklyGoal(data.preferences.weeklyGoal);
+    setDailyFocusTarget(data.preferences.dailyFocusTarget);
+    setWeekStartsOn(data.preferences.weekStartsOn);
+    setEveningReviewEnabled(data.preferences.eveningReviewEnabled);
+    setEveningReviewTime(data.preferences.eveningReviewTime);
+    setNotificationsEnabled(data.preferences.notificationsEnabled);
+    setIslamic(data.preferences.islamicMode);
+    setCity(data.preferences.city);
+    setMethod(data.preferences.calculationMethod);
+    setAsrMethod(data.preferences.asrMethod);
+    setGentleReminders(data.preferences.ayahEvery !== 'off' || data.preferences.azkarEvery !== 'off');
+    setSelectedPacks(new Set());
+  }, [setupModalOpen, data.preferences]);
+
+  useEffect(() => {
+    return () => {
+      if (finishTimerRef.current) window.clearTimeout(finishTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!setupModalOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !finishing) setSetupModalOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [setupModalOpen, finishing, setSetupModalOpen]);
+
+  const previewPrayers = useMemo(() => {
+    return calculatePrayerTimes({
+      city,
+      customLat: data.preferences.customLat,
+      customLng: data.preferences.customLng,
+      customTimezone: data.preferences.customTimezone,
+      method,
+      asrMethod,
+    });
+  }, [city, data.preferences.customLat, data.preferences.customLng, data.preferences.customTimezone, method, asrMethod]);
+
+  if (!setupModalOpen) return null;
+
+  const isAr = lang === 'ar';
+  const displayName = name.trim() || (isAr ? 'زياد' : 'Ziad');
+
+  const goToStep = (next: SetupStep) => {
+    if (next === step || finishing) return;
+    setDirection(next > step ? 'next' : 'prev');
+    setStep(next);
+  };
+
+  const stepLabels: Array<{ id: SetupStep; label: string }> = [
+    { id: 1, label: isAr ? 'المظهر' : 'Look' },
+    { id: 2, label: isAr ? 'الإيقاع' : 'Rhythm' },
+    { id: 3, label: isAr ? 'الصلوات' : 'Prayers' },
+    { id: 4, label: isAr ? 'البدء' : 'Start' },
+  ];
+
+  const availablePacks = STARTER_PACKS.filter((pk) => (pk.islamicOnly ? islamic : true));
+
+  const togglePack = (id: StarterPackDef['id']) => {
+    setSelectedPacks((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const selectedHabitPresets = availablePacks
+    .filter((pk) => selectedPacks.has(pk.id))
+    .flatMap((pk) =>
+      pk.presetIds
+        .map((id) => HABIT_PRESETS.find((p) => p.id === id))
+        .filter((x): x is NonNullable<typeof x> => Boolean(x))
+    );
+
+  const cityLabel =
+    city === 'custom'
+      ? isAr ? 'مخصص' : 'Custom'
+      : isAr
+        ? CITY_COORDS[city].labelAr
+        : CITY_COORDS[city].shortLabel;
+
+  const activeBgLabel = isAr
+    ? BG_PRESETS.find((b) => b.name === bgPresetName)?.nameAr ?? bgPresetName
+    : bgPresetName;
+  const activeAccentLabel = isAr
+    ? ACCENT_PRESETS.find((a) => a.name === accentPresetName)?.nameAr ?? accentPresetName
+    : accentPresetName;
+
+  const commitFinish = () => {
+    completeOnboarding({
+      language: lang,
+      userName: displayName,
+      bgColor,
+      bgPresetName,
+      theme,
+      accentColor,
+      accentPresetName,
+      weeklyGoal,
+      dailyFocusTarget,
+      weekStartsOn,
+      eveningReviewEnabled,
+      eveningReviewTime,
+      notificationsEnabled,
+      islamicMode: islamic,
+      city,
+      calculationMethod: method,
+      asrMethod,
+      ...(islamic && gentleReminders
+        ? {
+            ayahEvery: data.preferences.ayahEvery === 'off' ? '1h' : data.preferences.ayahEvery,
+            azkarEvery: data.preferences.azkarEvery === 'off' ? '1h' : data.preferences.azkarEvery,
+          }
+        : !gentleReminders
+          ? { ayahEvery: 'off', azkarEvery: 'off' }
+          : {}),
+    });
+
+    const generalListId = data.habitLists.find((l) => !l.spiritual)?.id ?? data.habitLists[0]?.id ?? 'general';
+    const islamicListId = data.habitLists.find((l) => l.spiritual)?.id ?? 'islamic';
+
+    for (const pack of availablePacks) {
+      if (!selectedPacks.has(pack.id)) continue;
+      const items = pack.presetIds
+        .map((id) => HABIT_PRESETS.find((p) => p.id === id))
+        .filter((x): x is NonNullable<typeof x> => Boolean(x));
+      if (items.length > 0) {
+        addHabitPresets(items, pack.islamicOnly ? islamicListId : generalListId);
+      }
+    }
+  };
+
+  const handleFinish = () => {
+    if (finishing) return;
+    const prefersReduced =
+      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) {
+      commitFinish();
+      return;
+    }
+    setFinishing(true);
+    finishTimerRef.current = window.setTimeout(() => {
+      finishTimerRef.current = null;
+      commitFinish();
+    }, 680);
+  };
+
+  const progressFraction = (step - 1) / 3;
+  const weekOptions: Array<{ value: WeekStart; label: string }> = [
+    { value: 'saturday', label: isAr ? 'السبت' : 'Saturday' },
+    { value: 'sunday', label: isAr ? 'الأحد' : 'Sunday' },
+    { value: 'monday', label: isAr ? 'الإثنين' : 'Monday' },
+  ];
+
+  const prayerPreviewItems = [
+    { key: 'fajr', label: isAr ? 'الفجر' : 'Fajr', time: previewPrayers.fajr, icon: 'mosque' },
+    { key: 'sunrise', label: isAr ? 'الشروق' : 'Sunrise', time: previewPrayers.sunrise, icon: 'sunrise' },
+    { key: 'dhuhr', label: isAr ? 'الظهر' : 'Dhuhr', time: previewPrayers.dhuhr, icon: 'light_mode' },
+    { key: 'asr', label: isAr ? 'العصر' : 'Asr', time: previewPrayers.asr, icon: 'light_mode' },
+    { key: 'maghrib', label: isAr ? 'المغرب' : 'Maghrib', time: previewPrayers.maghrib, icon: 'sunset' },
+    { key: 'isha', label: isAr ? 'العشاء' : 'Isha', time: previewPrayers.isha, icon: 'mosque' },
+  ];
+
+  // Live Preview color calculations (100% isolated from active theme until Finish!)
+  const resolvedTokens = resolveThemeTokens({ theme, bgColor, accentColor });
+  const previewIsLight = theme === 'light';
+  const [acR, acG, acB] = hexToRgb(resolvedTokens.primary);
+  const previewText = resolvedTokens.onSurface;
+  const previewMuted = resolvedTokens.onSurfaceVariant;
+  const previewHairline = previewIsLight ? 'rgba(19, 29, 27, 0.11)' : 'rgba(218, 229, 225, 0.11)';
+  const previewSurface = previewIsLight ? 'rgba(255, 255, 255, 0.7)' : 'rgba(255, 255, 255, 0.035)';
+  const previewAccentInk = resolvedTokens.primary;
+  const previewBgWash = previewIsLight
+    ? `linear-gradient(160deg, rgba(${acR},${acG},${acB},0.13) 0%, ${bgColor} 58%, ${bgColor} 100%)`
+    : `radial-gradient(ellipse 95% 65% at 15% 0%, rgba(${acR},${acG},${acB},0.22), transparent 68%), radial-gradient(ellipse 75% 55% at 95% 100%, rgba(${resolvedTokens.goldRgb},0.09), transparent 62%), linear-gradient(168deg, rgba(255,255,255,0.025) 0%, ${bgColor} 48%, ${bgColor} 100%)`;
+
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const miniNowX = Math.max(18, Math.min(262, (nowMin / 1440) * 280));
+  const miniNowY = getMiniCurveY(miniNowX);
+
+  const miniPrayerDots = prayerPreviewItems.map((p) => {
+    const mins = parseTimeToMinutes(p.time);
+    const x = Math.max(20, Math.min(260, (mins / 1440) * 280));
+    return {
+      key: p.key,
+      x,
+      y: getMiniCurveY(x),
+      isNext: p.key === previewPrayers.nextPrayer.key,
+    };
+  });
+
+  const nextPrayerLabel =
+    prayerPreviewItems.find((p) => p.key === previewPrayers.nextPrayer.key)?.label ??
+    previewPrayers.nextPrayer.label;
+
+  const focusArcPct = Math.min(1, dailyFocusTarget / 180);
+  const focusArcCirc = 2 * Math.PI * 30;
+  const focusArcDash = focusArcCirc * (1 - Math.max(0.18, focusArcPct));
+
+  // Scope BOTH the chosen Atmosphere (canvas/light-dark) AND Accent color
+  // directly onto the modal so the entire dialog transforms live in real time
+  // without mutating the app behind it until Finish is clicked.
+  const isModalDark = resolvedTokens.isDark;
+  const modalThemeVars = {
+    colorScheme: isModalDark ? 'dark' : 'light',
+    '--nz-bg': resolvedTokens.bg,
+    '--nz-surface-lowest': resolvedTokens.surfaceLowest,
+    '--nz-surface-low': resolvedTokens.surfaceLow,
+    '--nz-surface': resolvedTokens.surface,
+    '--nz-surface-high': resolvedTokens.surfaceHigh,
+    '--nz-surface-highest': resolvedTokens.surfaceHighest,
+    '--nz-on-surface': resolvedTokens.onSurface,
+    '--nz-on-surface-variant': resolvedTokens.onSurfaceVariant,
+    '--nz-outline': resolvedTokens.outline,
+    '--nz-outline-variant': resolvedTokens.outlineVariant,
+    '--nz-primary': resolvedTokens.primary,
+    '--nz-primary-container': resolvedTokens.primaryContainer,
+    '--nz-on-primary': resolvedTokens.onPrimary,
+    '--nz-on-primary-container': resolvedTokens.onPrimaryContainer,
+    '--nz-secondary': resolvedTokens.secondary,
+    '--nz-on-secondary': resolvedTokens.onSecondary,
+    '--nz-secondary-container': resolvedTokens.secondaryContainer,
+    '--nz-on-secondary-container': resolvedTokens.onSecondaryContainer,
+    '--nz-gold': resolvedTokens.gold,
+    '--nz-on-gold': resolvedTokens.onGold,
+    '--nz-gold-rgb': resolvedTokens.goldRgb,
+    '--nz-tertiary': resolvedTokens.tertiary,
+    '--nz-tertiary-container': resolvedTokens.tertiaryContainer,
+    '--nz-accent-rgb': resolvedTokens.accentRgb,
+    '--nz-icon-filter': resolvedTokens.iconFilter,
+  } as CSSProperties;
+
+  const modal = (
+    <div
+      className="fixed inset-0 z-[95] flex items-center justify-center bg-black/74 p-3 sm:p-5"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !finishing) setSetupModalOpen(false);
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={isAr ? 'إعداد نظملي' : 'Nazmli Setup'}
+        dir={isAr ? 'rtl' : 'ltr'}
+        style={modalThemeVars}
+        className="nz-dropdown-in relative w-full max-w-[920px] max-h-[92vh] flex flex-col lg:flex-row overflow-hidden rounded-[20px] border border-nz-outline-variant/85 bg-nz-surface-low text-nz-on-surface shadow-[0_32px_84px_rgba(0,0,0,0.62)] transition-colors duration-250"
+      >
+        {/* LIVE REACTIVE SANCTUARY PREVIEW PANEL (Desktop) */}
+        <aside
+          aria-hidden="true"
+          className="hidden lg:flex lg:w-[344px] shrink-0 relative flex-col justify-between overflow-hidden p-6 transition-colors duration-300"
+          style={{
+            background: previewBgWash,
+            borderInlineEnd: `1px solid ${previewHairline}`,
+            color: previewText,
+          }}
+        >
+          {/* Delicate Rotating Geometric 8-Point Rosette */}
+          <svg
+            viewBox="0 0 220 220"
+            className="nz-rosette-idle pointer-events-none absolute -top-16 -end-16 w-[240px] h-[240px]"
+            style={{ opacity: previewIsLight ? 0.1 : 0.085, color: previewAccentInk }}
+          >
+            <g fill="none" stroke="currentColor" strokeWidth="1">
+              <rect x="48" y="48" width="124" height="124" />
+              <rect x="48" y="48" width="124" height="124" transform="rotate(45 110 110)" />
+              <circle cx="110" cy="110" r="88" strokeDasharray="3 5" />
+              <circle cx="110" cy="110" r="46" />
+              <circle cx="110" cy="110" r="14" />
+            </g>
+          </svg>
+
+          {/* Top Preview Brand + Live Clock */}
+          <div className="relative flex flex-col gap-6">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-2.5 h-2.5 rounded-full transition-colors duration-300"
+                  style={{
+                    backgroundColor: accentColor,
+                    boxShadow: `0 0 12px rgba(${acR},${acG},${acB},0.75)`,
+                  }}
+                />
+                <span
+                  className="text-[13px] font-semibold tracking-tight"
+                  style={{ fontFamily: isAr ? '"Amiri", serif' : '"Fredoka", sans-serif', fontSize: isAr ? 17 : 13.5 }}
+                >
+                  {isAr ? 'نظملي' : 'Nazmli'}
+                </span>
+              </div>
+              <span
+                className="font-mono text-[11px] tabular-nums"
+                style={{ color: previewMuted }}
+                dir="ltr"
+              >
+                {formatClock(isAr)}
+              </span>
+            </div>
+
+            {/* Live Personalized Greeting */}
+            <div className="flex flex-col gap-1">
+              <div className="font-label text-[11.5px]" style={{ color: previewAccentInk }}>
+                {isAr ? 'معاينة مساحتك' : 'Live workspace preview'}
+              </div>
+              <h3
+                className={`${isAr ? 'font-arabic text-[27px] leading-[1.25]' : 'font-display text-[23px] leading-[1.2]'} tracking-tight`}
+                style={{ color: previewText, textWrap: 'balance' }}
+              >
+                {getGreeting(isAr)},
+                <br />
+                <span>{displayName}</span>
+              </h3>
+            </div>
+
+            {/* Centerpiece Live Arc (Islamic Mode) OR Focus Horizon Ring */}
+            <div
+              className="rounded-[14px] p-3.5 transition-colors duration-300"
+              style={{
+                backgroundColor: previewSurface,
+                border: `1px solid ${previewHairline}`,
+              }}
+            >
+              {islamic ? (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-label text-[11px] font-medium" style={{ color: previewMuted }}>
+                      {isAr ? 'قوس النهار والصلاة' : 'Daylight & prayers'}
+                    </span>
+                    <span
+                      className="font-mono text-[11px] font-semibold tabular-nums"
+                      style={{ color: resolvedTokens.gold }}
+                    >
+                      {nextPrayerLabel} · {previewPrayers.nextPrayer.time}
+                    </span>
+                  </div>
+
+                  <svg viewBox="0 0 280 90" className="w-full h-[84px] overflow-visible" direction="ltr">
+                    <defs>
+                      <linearGradient id="setupSkyGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor={previewIsLight ? '#94a3b8' : '#1b2847'} stopOpacity={previewIsLight ? 0.25 : 0.72} />
+                        <stop offset="22%" stopColor="#f59e0b" stopOpacity={previewIsLight ? 0.42 : 0.62} />
+                        <stop offset="50%" stopColor="#38bdf8" stopOpacity={previewIsLight ? 0.45 : 0.68} />
+                        <stop offset="78%" stopColor="#fb7185" stopOpacity={previewIsLight ? 0.4 : 0.56} />
+                        <stop offset="100%" stopColor={previewIsLight ? '#94a3b8' : '#1b2847'} stopOpacity={previewIsLight ? 0.25 : 0.72} />
+                      </linearGradient>
+                      <linearGradient id="setupStrokeGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stopColor={previewIsLight ? '#64748b' : '#4f6294'} />
+                        <stop offset="24%" stopColor="#fbbf24" />
+                        <stop offset="50%" stopColor="#7dd3fc" />
+                        <stop offset="78%" stopColor="#fb923c" />
+                        <stop offset="100%" stopColor={previewIsLight ? '#64748b' : '#4f6294'} />
+                      </linearGradient>
+                      <linearGradient id="setupFadeMask" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="white" stopOpacity="1" />
+                        <stop offset="92%" stopColor="white" stopOpacity="0.06" />
+                      </linearGradient>
+                      <mask id="setupSkyMask">
+                        <rect x="0" y="0" width="280" height="90" fill="url(#setupFadeMask)" />
+                      </mask>
+                    </defs>
+
+                    <path d={MINI_CURVE_FILL} fill="url(#setupSkyGrad)" mask="url(#setupSkyMask)" />
+                    <path d={MINI_CURVE_LINE} fill="none" stroke="url(#setupStrokeGrad)" strokeWidth="2" strokeLinecap="round" />
+
+                    {miniPrayerDots.map((dot) => (
+                      <circle
+                        key={dot.key}
+                        cx={dot.x}
+                        cy={dot.y}
+                        r={dot.isNext ? 3.2 : 2.1}
+                        fill={dot.isNext ? '#f5b85c' : previewIsLight ? '#ffffff' : '#dbeafe'}
+                        stroke={dot.isNext ? '#fff3cf' : 'rgba(15,23,42,0.28)'}
+                        strokeWidth={dot.isNext ? 1.2 : 0.75}
+                      />
+                    ))}
+
+                    <line
+                      x1={miniNowX}
+                      y1={miniNowY}
+                      x2={miniNowX}
+                      y2={84}
+                      stroke={accentColor}
+                      strokeOpacity="0.45"
+                      strokeWidth="1"
+                      strokeDasharray="2 3"
+                    />
+                    <circle cx={miniNowX} cy={miniNowY} r="7" fill={accentColor} fillOpacity="0.22" />
+                    <circle cx={miniNowX} cy={miniNowY} r="3.6" fill={accentColor} stroke={previewIsLight ? '#ffffff' : '#081210'} strokeWidth="1.2" />
+                  </svg>
+
+                  <div
+                    className="flex items-center justify-between pt-2 font-mono text-[10.5px] tabular-nums"
+                    style={{ borderTop: `1px solid ${previewHairline}`, color: previewMuted }}
+                  >
+                    <span>{cityLabel}</span>
+                    <span>
+                      {isAr
+                        ? gentleReminders ? 'أذكار كل ساعة' : 'تذكير هادئ متوقف'
+                        : gentleReminders ? 'Hourly reminders' : 'Quiet mode'}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-3.5 py-1.5">
+                  <div className="relative w-[72px] h-[72px] shrink-0 flex items-center justify-center">
+                    <svg viewBox="0 0 72 72" className="w-full h-full -rotate-90">
+                      <circle cx="36" cy="36" r="30" fill="none" stroke={previewHairline} strokeWidth="5" />
+                      <circle
+                        cx="36"
+                        cy="36"
+                        r="30"
+                        fill="none"
+                        stroke={accentColor}
+                        strokeWidth="5"
+                        strokeLinecap="round"
+                        strokeDasharray={focusArcCirc}
+                        strokeDashoffset={focusArcDash}
+                        style={{ transition: 'stroke-dashoffset 400ms cubic-bezier(0.22, 1, 0.36, 1), stroke 250ms ease' }}
+                      />
+                    </svg>
+                    <span className="absolute font-mono text-[13px] font-bold tabular-nums" style={{ color: previewText }}>
+                      {dailyFocusTarget}
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex flex-col gap-0.5">
+                    <span className="font-label text-[12.5px] font-semibold" style={{ color: previewText }}>
+                      {isAr ? 'هدف التركيز اليومي' : 'Daily focus target'}
+                    </span>
+                    <span className="font-body text-[11.5px]" style={{ color: previewMuted }}>
+                      {isAr ? `${dailyFocusTarget} دقيقة تركيز · ${weeklyGoal} مهام أسبوعياً` : `${dailyFocusTarget} min focus · ${weeklyGoal} weekly tasks`}
+                    </span>
+                    <span className="font-mono text-[10.5px] mt-0.5" style={{ color: previewAccentInk }}>
+                      {eveningReviewEnabled
+                        ? isAr ? `مراجعة ${eveningReviewTime}` : `Review at ${eveningReviewTime}`
+                        : isAr ? 'بدون مراجعة مسائية' : 'No evening prompt'}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Live Starter Habits Preview List */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="font-label text-[11px] font-medium" style={{ color: previewMuted }}>
+                  {isAr ? 'عادات البداية' : 'Starter habits'}
+                </span>
+                <span className="font-mono text-[10.5px] tabular-nums" style={{ color: previewAccentInk }}>
+                  {selectedHabitPresets.length}
+                </span>
+              </div>
+
+              {selectedHabitPresets.length > 0 ? (
+                <div className="flex flex-col">
+                  {selectedHabitPresets.slice(0, 4).map((habit, idx) => (
+                    <div
+                      key={habit.id}
+                      className="flex items-center gap-2 py-1.5"
+                      style={{ borderTop: idx === 0 ? 'none' : `1px solid ${previewHairline}` }}
+                    >
+                      <span
+                        className="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0"
+                        style={{ backgroundColor: `rgba(${acR},${acG},${acB},0.2)`, color: previewAccentInk }}
+                      >
+                        <Icon name="check" size={9} strokeWidth={3} />
+                      </span>
+                      <span className="font-body text-[12px] truncate" style={{ color: previewText }}>
+                        {isAr ? habit.nameAr : habit.name}
+                      </span>
+                    </div>
+                  ))}
+                  {selectedHabitPresets.length > 4 && (
+                    <span className="font-mono text-[10.5px] pt-1" style={{ color: previewMuted }}>
+                      +{selectedHabitPresets.length - 4} {isAr ? 'عادات أخرى' : 'more habits'}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                <p
+                  className="font-body text-[12px] leading-relaxed"
+                  style={{ color: previewMuted }}
+                >
+                  {isAr
+                    ? 'بداية نظيفة وهادئة — يمكنك إضافة حزم عادات في الخطوة الأخيرة.'
+                    : 'A calm, uncluttered slate. Add optional starter packs on the final step.'}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Quiet Unboxed Footer Metadata */}
+          <div
+            className="relative pt-4 mt-6 flex items-center gap-2 font-mono text-[10.5px] tabular-nums flex-wrap"
+            style={{ borderTop: `1px solid ${previewHairline}`, color: previewMuted }}
+          >
+            <span>{activeBgLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span>{activeAccentLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span>{dailyFocusTarget}{isAr ? 'د' : 'm'}</span>
+          </div>
+        </aside>
+
+        {/* RIGHT/END: EFFORTLESS 4-STEP SETUP FLOW */}
+        <div
+          className="relative flex-1 min-w-0 flex flex-col max-h-[92vh] bg-nz-surface-low transition-colors duration-250"
+          style={{
+            backgroundImage: isModalDark
+              ? `radial-gradient(ellipse 80% 45% at 50% 0%, rgba(${acR}, ${acG}, ${acB}, 0.14), transparent 70%)`
+              : `radial-gradient(ellipse 80% 45% at 50% 0%, rgba(${acR}, ${acG}, ${acB}, 0.11), transparent 70%)`,
+          }}
+        >
+          {/* Clean Top Bar (No static pill clutter) */}
+          <div className="relative px-6 pt-5 pb-3.5 border-b border-nz-outline-variant/65 flex flex-col gap-3.5 shrink-0">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="relative w-7 h-7 flex items-center justify-center shrink-0">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -inset-1 rounded-full bg-[radial-gradient(circle,rgba(var(--nz-accent-rgb),0.2)_0%,transparent_72%)]"
+                  />
+                  <img
+                    src="/assets/nazmli-icon.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="nz-brand-icon relative w-full h-full object-contain select-none"
+                  />
+                </span>
+                {isAr ? (
+                  <span role="img" aria-label="نظملي" className="nz-wordmark-ar h-[24px] shrink-0 select-none" />
+                ) : (
+                  <span role="img" aria-label="Nazmli" className="nz-wordmark-en h-[17px] translate-y-[0.5px] shrink-0 select-none" />
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={finishing}
+                  onClick={() => setSetupModalOpen(false)}
+                  className="font-label text-[12px] text-nz-on-surface-variant hover:text-nz-on-surface px-2.5 py-1.5 rounded-[var(--nz-radius-sm)] transition-colors whitespace-nowrap"
+                >
+                  {isAr ? 'تخطي الإعداد' : 'Skip setup'}
+                </button>
+                <button
+                  type="button"
+                  disabled={finishing}
+                  onClick={() => setSetupModalOpen(false)}
+                  aria-label={isAr ? 'إغلاق' : 'Close'}
+                  className="w-8 h-8 rounded-[var(--nz-radius)] flex items-center justify-center text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high transition-colors"
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </div>
+            </div>
+
+            {/* Interactive 4-Step Hairline Rail */}
+            <div className="flex flex-col gap-2">
+              <div className="grid grid-cols-4 gap-1">
+                {stepLabels.map((s) => {
+                  const active = step === s.id;
+                  const done = step > s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => goToStep(s.id)}
+                      className={`flex items-center justify-center gap-1.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] transition-colors whitespace-nowrap ${
+                        active
+                          ? 'text-nz-primary font-semibold'
+                          : done
+                            ? 'text-nz-on-surface hover:text-nz-primary'
+                            : 'text-nz-on-surface-variant/70 hover:text-nz-on-surface'
+                      }`}
+                    >
+                      <span
+                        className={`inline-flex items-center justify-center w-4 h-4 rounded-full font-mono text-[9.5px] tabular-nums transition-colors ${
+                          active
+                            ? 'bg-nz-primary text-nz-on-primary font-semibold'
+                            : done
+                              ? 'bg-nz-primary/20 text-nz-primary'
+                              : 'bg-nz-surface-high text-nz-on-surface-variant'
+                        }`}
+                      >
+                        {done ? <Icon name="check" size={9.5} strokeWidth={3} /> : s.id}
+                      </span>
+                      <span className="truncate">{s.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="w-full h-[2px] rounded-full bg-nz-outline-variant/35 overflow-hidden">
+                <div
+                  className="h-full w-full rounded-full bg-nz-primary origin-left rtl:origin-right transition-transform duration-300 ease-out"
+                  style={{ transform: `scaleX(${Math.max(0.08, progressFraction)})` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Step Body */}
+          <div className="relative flex-1 overflow-y-auto px-6 py-5">
+            {finishing ? (
+              <div className="min-h-[300px] flex flex-col items-center justify-center text-center gap-4 py-8">
+                <div className="relative w-20 h-20 flex items-center justify-center">
+                  <span
+                    aria-hidden="true"
+                    className="nz-setup-celebrate-ring absolute inset-0 rounded-full border-2"
+                    style={{ borderColor: accentColor }}
+                  />
+                  <span
+                    className="nz-setup-celebrate-in w-14 h-14 rounded-full flex items-center justify-center shadow-lg"
+                    style={{
+                      backgroundColor: resolvedTokens.primary,
+                      color: resolvedTokens.onPrimary,
+                      boxShadow: `0 0 32px -4px rgba(${acR}, ${acG}, ${acB}, 0.65)`,
+                    }}
+                  >
+                    <Icon name="check" size={26} strokeWidth={2.8} className="nz-check-pop" />
+                  </span>
+                </div>
+                <div className="nz-setup-celebrate-in flex flex-col gap-1">
+                  <h2 className={`${isAr ? 'font-arabic text-[28px]' : 'font-display text-[24px]'} text-nz-on-surface`}>
+                    {isAr ? `أهلاً بك يا ${displayName}` : `Welcome home, ${displayName}`}
+                  </h2>
+                  <p className="font-body text-[13px] text-nz-on-surface-variant">
+                    {isAr ? 'مساحتك الهادئة جاهزة الآن.' : 'Your workspace is ready.'}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div
+                key={step}
+                className={direction === 'next' ? 'nz-setup-step-next' : 'nz-setup-step-prev'}
+              >
+                {step === 1 && (
+                  <div className="flex flex-col gap-5">
+                    <div>
+                      <h2 className={`${isAr ? 'font-arabic text-[27px] leading-[1.25]' : 'font-display text-[22px]'} text-nz-on-surface`}>
+                        {isAr ? 'اجعله يشبهك' : 'Make it yours'}
+                      </h2>
+                      <p className="font-body text-[13px] text-nz-on-surface-variant mt-1">
+                        {isAr
+                          ? 'اختر لغتك واسمك وألوانك — وشاهد المعاينة تتغير مباشرة.'
+                          : 'Pick your language, name, and colors — watch the preview update live.'}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setLang('en')}
+                        className={`nz-choice-btn p-3 rounded-[var(--nz-radius-md)] border text-start flex items-center justify-between ${
+                          lang === 'en'
+                            ? 'bg-nz-primary/12 border-nz-primary text-nz-on-surface shadow-[0_0_16px_-6px_rgba(var(--nz-accent-rgb),0.4)]'
+                            : 'bg-nz-surface/65 border-nz-outline-variant/65 text-nz-on-surface-variant hover:border-nz-outline hover:text-nz-on-surface'
+                        }`}
+                      >
+                        <div>
+                          <div className="font-label text-[13.5px] font-semibold">English</div>
+                          <div className="font-body text-[11px] opacity-80">Left-to-right</div>
+                        </div>
+                        {lang === 'en' && <Icon name="check_circle" size={16} className="text-nz-primary shrink-0" />}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLang('ar')}
+                        className={`nz-choice-btn p-3 rounded-[var(--nz-radius-md)] border text-start flex items-center justify-between ${
+                          lang === 'ar'
+                            ? 'bg-nz-primary/12 border-nz-primary text-nz-on-surface shadow-[0_0_16px_-6px_rgba(var(--nz-accent-rgb),0.4)]'
+                            : 'bg-nz-surface/65 border-nz-outline-variant/65 text-nz-on-surface-variant hover:border-nz-outline hover:text-nz-on-surface'
+                        }`}
+                      >
+                        <div>
+                          <div className="font-arabic text-[18px] leading-tight font-bold">العربية</div>
+                          <div className="font-body text-[11px] opacity-80">من اليمين لليسار</div>
+                        </div>
+                        {lang === 'ar' && <Icon name="check_circle" size={16} className="text-nz-primary shrink-0" />}
+                      </button>
+                    </div>
+
+                    <label className="flex flex-col gap-1.5">
+                      <span className="font-label text-[12px] text-nz-on-surface-variant">
+                        {isAr ? 'بماذا نناديك؟' : 'What should we call you?'}
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={24}
+                        value={name}
+                        placeholder={isAr ? 'اسمك…' : 'Your name…'}
+                        onChange={(e) => setName(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            goToStep(2);
+                          }
+                        }}
+                        className="px-3.5 py-2.5 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant/85 font-body text-[14px] text-nz-on-surface placeholder:text-nz-outline focus:outline-none focus:border-nz-primary focus:shadow-[0_0_0_3px_rgba(var(--nz-accent-rgb),0.14)] transition-[border-color,box-shadow]"
+                      />
+                    </label>
+
+                    {/* Clean Hairline-Separated Palette Picker (No nested card box!) */}
+                    <div className="pt-4 border-t border-nz-outline-variant/60 flex flex-col gap-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-label text-[12px] font-semibold text-nz-on-surface">
+                          {isAr ? 'المظهر واللون' : 'Atmosphere & accent'}
+                        </span>
+                        <span className="font-mono text-[11px] text-nz-on-surface-variant">
+                          {activeBgLabel} · {activeAccentLabel}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="flex flex-col gap-2">
+                          <span className="font-label text-[11px] text-nz-on-surface-variant">
+                            {isAr ? 'الخلفية' : 'Canvas'}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            {BG_PRESETS.map((preset) => {
+                              const selected = bgColor.toLowerCase() === preset.hex.toLowerCase();
+                              const isLightSwatch = preset.mode === 'light';
+                              return (
+                                <button
+                                  key={preset.name}
+                                  type="button"
+                                  title={isAr ? preset.nameAr : preset.name}
+                                  aria-label={isAr ? preset.nameAr : preset.name}
+                                  onClick={() => {
+                                    setBgColor(preset.hex);
+                                    setBgPresetName(preset.name);
+                                    setTheme(preset.mode);
+                                  }}
+                                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform hover:scale-110 ${
+                                    selected
+                                      ? 'ring-2 ring-nz-primary ring-offset-2 ring-offset-nz-surface-low'
+                                      : 'border border-nz-outline-variant/85'
+                                  }`}
+                                  style={{ backgroundColor: preset.hex }}
+                                >
+                                  {selected && (
+                                    <Icon
+                                      name="check"
+                                      size={13}
+                                      strokeWidth={2.8}
+                                      className={isLightSwatch ? 'text-[#131d1b]' : 'text-[#eaf2ef]'}
+                                    />
+                                  )}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                          <span className="font-label text-[11px] text-nz-on-surface-variant">
+                            {isAr ? 'اللون المميز' : 'Accent'}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            {ACCENT_PRESETS.map((preset) => {
+                              const selected = accentColor.toLowerCase() === preset.hex.toLowerCase();
+                              return (
+                                <button
+                                  key={preset.name}
+                                  type="button"
+                                  title={isAr ? preset.nameAr : preset.name}
+                                  aria-label={isAr ? preset.nameAr : preset.name}
+                                  onClick={() => {
+                                    setAccentColor(preset.hex);
+                                    setAccentPresetName(preset.name);
+                                  }}
+                                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform hover:scale-110 ${
+                                    selected
+                                      ? 'ring-2 ring-nz-on-surface ring-offset-2 ring-offset-nz-surface-low'
+                                      : 'border border-white/15'
+                                  }`}
+                                  style={{ backgroundColor: preset.hex }}
+                                >
+                                  {selected && <Icon name="check" size={13} strokeWidth={2.8} className="text-[#0c1614]" />}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {step === 2 && (
+                  <div className="flex flex-col gap-5">
+                    <div>
+                      <h2 className={`${isAr ? 'font-arabic text-[27px] leading-[1.25]' : 'font-display text-[22px]'} text-nz-on-surface`}>
+                        {isAr ? 'إيقاعك اليومي' : 'Your daily rhythm'}
+                      </h2>
+                      <p className="font-body text-[13px] text-nz-on-surface-variant mt-1">
+                        {isAr
+                          ? 'اختر وتيرة مريحة بنقرة واحدة، أو خصّص الأرقام كما تحب.'
+                          : 'Pick a comfortable pace in one tap, or fine-tune the numbers.'}
+                      </p>
+                    </div>
+
+                    {/* 1-Click Pace Presets */}
+                    <div className="grid grid-cols-3 gap-2">
+                      {PACE_PRESETS.map((p) => {
+                        const active = dailyFocusTarget === p.daily && weeklyGoal === p.weekly;
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setDailyFocusTarget(p.daily);
+                              setWeeklyGoal(p.weekly);
+                            }}
+                            className={`nz-choice-btn rounded-[var(--nz-radius)] border px-2.5 py-2 text-center ${
+                              active
+                                ? 'bg-nz-primary/12 border-nz-primary text-nz-primary'
+                                : 'bg-nz-surface/60 border-nz-outline-variant/60 text-nz-on-surface-variant hover:text-nz-on-surface hover:border-nz-outline'
+                            }`}
+                          >
+                            <div className="font-label text-[12.5px] font-semibold">
+                              {isAr ? p.labelAr : p.labelEn}
+                            </div>
+                            <div className="font-mono text-[10.5px] opacity-80 tabular-nums">
+                              {p.daily}{isAr ? 'د' : 'm'} · {p.weekly} {isAr ? 'مهام' : 'tasks'}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div className="flex flex-col gap-1.5">
+                        <span className="font-label text-[11.5px] text-nz-on-surface-variant">
+                          {isAr ? 'الهدف الأسبوعي (مهام)' : 'Weekly goal (tasks)'}
+                        </span>
+                        <NumberStepper
+                          min={1}
+                          max={200}
+                          step={1}
+                          value={weeklyGoal}
+                          onChange={setWeeklyGoal}
+                          ariaLabel={isAr ? 'الهدف الأسبوعي' : 'Weekly goal'}
+                          className="w-full"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1.5">
+                        <span className="font-label text-[11.5px] text-nz-on-surface-variant">
+                          {isAr ? 'هدف التركيز اليومي (د)' : 'Daily focus target (min)'}
+                        </span>
+                        <NumberStepper
+                          min={15}
+                          max={600}
+                          step={15}
+                          value={dailyFocusTarget}
+                          onChange={setDailyFocusTarget}
+                          ariaLabel={isAr ? 'هدف التركيز اليومي' : 'Daily focus target'}
+                          className="w-full"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                      <span className="font-label text-[11.5px] text-nz-on-surface-variant">
+                        {isAr ? 'بداية الأسبوع' : 'Week starts on'}
+                      </span>
+                      <div
+                        role="radiogroup"
+                        aria-label={isAr ? 'بداية الأسبوع' : 'Week starts on'}
+                        className="nz-seg-group grid-cols-3 bg-nz-surface-lowest border border-nz-outline-variant/75"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`nz-seg-thumb w-[calc((100%-4px)/3)] ${
+                            weekStartsOn === 'saturday'
+                              ? 'translate-x-0'
+                              : weekStartsOn === 'sunday'
+                                ? 'translate-x-full rtl:-translate-x-full'
+                                : 'translate-x-[200%] rtl:-translate-x-[200%]'
+                          }`}
+                        />
+                        {weekOptions.map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            role="radio"
+                            aria-checked={weekStartsOn === opt.value}
+                            onClick={() => setWeekStartsOn(opt.value)}
+                            className={`nz-seg-btn py-2 font-label text-[12.5px] font-medium whitespace-nowrap ${
+                              weekStartsOn === opt.value
+                                ? 'text-nz-primary font-semibold'
+                                : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col border-t border-nz-outline-variant/60">
+                      <div className="py-3 flex flex-wrap items-center justify-between gap-2.5 border-b border-nz-outline-variant/45">
+                        <div className="min-w-0">
+                          <div className="font-label text-[13px] font-medium text-nz-on-surface">
+                            {isAr ? 'تذكير المراجعة المسائية' : 'Evening review prompt'}
+                          </div>
+                          <div className="font-body text-[11.5px] text-nz-on-surface-variant">
+                            {isAr ? 'وقفة هادئة لإغلاق مهام اليوم' : 'A calm check-in to close out the day'}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          {eveningReviewEnabled && (
+                            <TimePickerField
+                              ariaLabel={isAr ? 'وقت المراجعة المسائية' : 'Evening review time'}
+                              value={eveningReviewTime}
+                              onChange={setEveningReviewTime}
+                              isAr={isAr}
+                              className="px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant/80 font-mono text-[11.5px] text-nz-on-surface"
+                            />
+                          )}
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={eveningReviewEnabled}
+                            onClick={() => setEveningReviewEnabled((v) => !v)}
+                            className="inline-flex items-center"
+                          >
+                            <span data-checked={eveningReviewEnabled} className="nz-switch-track w-9 h-5">
+                              <span className="nz-switch-knob w-4 h-4" />
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={notificationsEnabled}
+                        onClick={() => setNotificationsEnabled((v) => !v)}
+                        className="py-3 flex items-center justify-between gap-3 text-start"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-label text-[13px] font-medium text-nz-on-surface">
+                            {isAr ? 'التنبيهات العائمة داخل التطبيق' : 'Floating reminders'}
+                          </div>
+                          <div className="font-body text-[11.5px] text-nz-on-surface-variant">
+                            {isAr ? 'تنبيهات نظملي الهادئة للمهام والصلوات' : 'Gentle Nazmli popups for tasks and prayers'}
+                          </div>
+                        </div>
+                        <span data-checked={notificationsEnabled} className="nz-switch-track w-9 h-5 shrink-0">
+                          <span className="nz-switch-knob w-4 h-4" />
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {step === 3 && (
+                  <div className="flex flex-col gap-5">
+                    <div>
+                      <h2 className={`${isAr ? 'font-arabic text-[27px] leading-[1.25]' : 'font-display text-[22px]'} text-nz-on-surface`}>
+                        {isAr ? 'مواقيت الصلاة والأذكار' : 'Prayer times & reminders'}
+                      </h2>
+                      <p className="font-body text-[13px] text-nz-on-surface-variant mt-1">
+                        {isAr
+                          ? 'فعّل الوضع الإسلامي لعرض قوس النهار والتسبيح والأذكار.'
+                          : 'Turn on Islamic Mode for the Daylight & Prayers arc, Tasbih, and gentle reminders.'}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={islamic}
+                      onClick={() => setIslamic((v) => !v)}
+                      className={`rounded-[var(--nz-radius-md)] border px-3.5 py-3 flex items-center justify-between gap-3 text-start transition-colors ${
+                        islamic
+                          ? 'bg-nz-primary/[0.08] border-nz-primary/45'
+                          : 'bg-nz-surface/65 border-nz-outline-variant/65'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-9 h-9 rounded-[var(--nz-radius)] flex items-center justify-center shrink-0 transition-colors ${
+                            islamic ? 'bg-nz-primary/15 text-nz-primary' : 'bg-nz-surface-high text-nz-on-surface-variant'
+                          }`}
+                        >
+                          <Icon name="mosque" size={17} />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="font-label text-[13.5px] font-semibold text-nz-on-surface">
+                            {isAr ? 'تفعيل الوضع الإسلامي' : 'Islamic Mode'}
+                          </div>
+                          <div className="font-body text-[11.5px] text-nz-on-surface-variant">
+                            {isAr ? 'قوس الصلاة، التسبيح، الآيات والأذكار' : 'Prayer arc, Tasbih counter, Ayah & Azkar'}
+                          </div>
+                        </div>
+                      </div>
+                      <span data-checked={islamic} className="nz-switch-track w-9 h-5 shrink-0">
+                        <span className="nz-switch-knob w-4 h-4" />
+                      </span>
+                    </button>
+
+                    {islamic ? (
+                      <div className="flex flex-col gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="flex flex-col gap-1">
+                            <span className="font-label text-[11.5px] text-nz-on-surface-variant">{isAr ? 'المدينة' : 'City'}</span>
+                            <CustomSelect<CityPreset>
+                              value={city}
+                              onChange={setCity}
+                              ariaLabel={isAr ? 'المدينة' : 'City'}
+                              dir={isAr ? 'rtl' : 'ltr'}
+                              menuStyle={modalThemeVars}
+                              searchable
+                              searchPlaceholder={isAr ? 'ابحث عن مدينة…' : 'Search city…'}
+                              className="w-full"
+                              options={Object.entries(CITY_COORDS).map(([k, v]) => ({
+                                value: k as CityPreset,
+                                label: isAr ? v.labelAr : v.label,
+                                icon: 'location',
+                              }))}
+                            />
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            <span className="font-label text-[11.5px] text-nz-on-surface-variant">
+                              {isAr ? 'طريقة الحساب' : 'Calculation method'}
+                            </span>
+                            <CustomSelect<CalculationMethod>
+                              value={method}
+                              onChange={setMethod}
+                              ariaLabel={isAr ? 'طريقة الحساب' : 'Calculation method'}
+                              dir={isAr ? 'rtl' : 'ltr'}
+                              menuStyle={modalThemeVars}
+                              className="w-full"
+                              options={METHOD_OPTIONS.map((m) => ({
+                                value: m.value,
+                                label: isAr ? m.ar : m.en,
+                              }))}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2.5">
+                          <span className="font-label text-[11.5px] text-nz-on-surface-variant">
+                            {isAr ? 'مذهب صلاة العصر' : 'Asr calculation'}
+                          </span>
+                          <div className="nz-seg-group grid-cols-2 bg-nz-surface-lowest border border-nz-outline-variant/75 min-w-[200px]">
+                            <span
+                              aria-hidden="true"
+                              className={`nz-seg-thumb w-[calc((100%-4px)/2)] ${
+                                asrMethod === 'hanafi' ? 'translate-x-full rtl:-translate-x-full' : 'translate-x-0'
+                              }`}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setAsrMethod('shafi')}
+                              className={`nz-seg-btn px-3 py-1 font-label text-[11.5px] ${
+                                asrMethod === 'shafi' ? 'text-nz-primary font-semibold' : 'text-nz-on-surface-variant'
+                              }`}
+                            >
+                              {isAr ? 'الجمهور' : 'Standard'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAsrMethod('hanafi')}
+                              className={`nz-seg-btn px-3 py-1 font-label text-[11.5px] ${
+                                asrMethod === 'hanafi' ? 'text-nz-primary font-semibold' : 'text-nz-on-surface-variant'
+                              }`}
+                            >
+                              {isAr ? 'الحنفي' : 'Hanafi'}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Clean Prayer Times Preview Strip (Hairline grid, no box soup) */}
+                        <div className="pt-3 border-t border-nz-outline-variant/60 flex flex-col gap-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-label text-[11.5px] font-semibold text-nz-on-surface">
+                              {isAr ? 'مواقيت اليوم' : "Today's times"}
+                            </span>
+                            <span className="font-mono text-[11px] text-nz-on-surface-variant">{cityLabel}</span>
+                          </div>
+                          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                            {prayerPreviewItems.map((item) => {
+                              const isNext = item.key === previewPrayers.nextPrayer.key;
+                              return (
+                                <div
+                                  key={item.key}
+                                  className={`rounded-[var(--nz-radius)] border px-1.5 py-2 text-center flex flex-col items-center gap-0.5 transition-colors ${
+                                    isNext
+                                      ? 'bg-gold/12 border-gold/55 text-gold'
+                                      : 'bg-nz-surface/65 border-nz-outline-variant/55 text-nz-on-surface'
+                                  }`}
+                                >
+                                  <Icon name={item.icon} size={12} className="opacity-75 mb-0.5" />
+                                  <div className="font-label text-[10px] opacity-85 truncate max-w-full">{item.label}</div>
+                                  <div className="font-mono text-[11.5px] font-semibold tabular-nums">{item.time}</div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={gentleReminders}
+                          onClick={() => setGentleReminders((v) => !v)}
+                          className="pt-3 border-t border-nz-outline-variant/45 flex items-center justify-between gap-3 text-start"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-label text-[12.5px] font-medium text-nz-on-surface">
+                              {isAr ? 'تذكيرات لطيفة بالآيات والأذكار' : 'Gentle Ayah & Azkar reminders'}
+                            </div>
+                            <div className="font-body text-[11.5px] text-nz-on-surface-variant">
+                              {isAr ? 'كل ساعة — يمكنك تخصيص التوقيت لاحقاً' : 'Hourly — customize cadence anytime in Preferences'}
+                            </div>
+                          </div>
+                          <span data-checked={gentleReminders} className="nz-switch-track w-9 h-5 shrink-0">
+                            <span className="nz-switch-knob w-4 h-4" />
+                          </span>
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="py-6 border-t border-nz-outline-variant/40 text-center">
+                        <p className="font-body text-[13px] text-nz-on-surface-variant max-w-[38ch] mx-auto">
+                          {isAr
+                            ? 'ستبقى ميزات الصلاة والأذكار مخفية. يمكنك تفعيلها لاحقاً بنقرة واحدة من القائمة الجانبية.'
+                            : 'Prayer cards, Tasbih, and reminders stay hidden. You can enable Islamic Mode anytime from the sidebar.'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {step === 4 && (
+                  <div className="flex flex-col gap-5">
+                    <div>
+                      <h2 className={`${isAr ? 'font-arabic text-[27px] leading-[1.25]' : 'font-display text-[22px]'} text-nz-on-surface`}>
+                        {isAr ? 'كل شيء جاهز للانطلاق' : 'Ready when you are'}
+                      </h2>
+                      <p className="font-body text-[13px] text-nz-on-surface-variant mt-1">
+                        {isAr
+                          ? 'أضف حزمة عادات جاهزة إن أردت، أو ابدأ مباشرة.'
+                          : 'Optionally pick a starter habit pack below, or jump straight in.'}
+                      </p>
+                    </div>
+
+                    {/* Clean Unboxed Summary Strip with Hairline Dividers */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-3 border-y border-nz-outline-variant/60">
+                      <div className="min-w-0">
+                        <div className="font-label text-[10.5px] text-nz-on-surface-variant">{isAr ? 'الاسم' : 'Name'}</div>
+                        <div className="font-body text-[13px] font-semibold text-nz-on-surface truncate">{displayName}</div>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-label text-[10.5px] text-nz-on-surface-variant">{isAr ? 'المظهر' : 'Theme'}</div>
+                        <div className="font-body text-[13px] font-semibold text-nz-on-surface truncate flex items-center gap-1.5">
+                          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: accentColor }} />
+                          <span className="truncate">{isAr ? (theme === 'dark' ? 'داكن' : 'فاتح') : theme === 'dark' ? 'Dark' : 'Light'}</span>
+                        </div>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-label text-[10.5px] text-nz-on-surface-variant">{isAr ? 'هدف التركيز' : 'Focus goal'}</div>
+                        <div className="font-mono text-[13px] font-semibold text-nz-on-surface tabular-nums">
+                          {dailyFocusTarget} {isAr ? 'د' : 'min'}
+                        </div>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-label text-[10.5px] text-nz-on-surface-variant">{isAr ? 'الصلاة' : 'Prayers'}</div>
+                        <div className="font-body text-[13px] font-semibold text-nz-on-surface truncate">
+                          {islamic ? cityLabel : isAr ? 'مخفية' : 'Off'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Optional 1-Click Starter Habit Packs */}
+                    <div className="flex flex-col gap-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-label text-[12px] font-semibold text-nz-on-surface">
+                          {isAr ? 'حزم عادات اختيارية للبداية' : 'Optional starter habit packs'}
+                        </span>
+                        {selectedHabitPresets.length > 0 && (
+                          <span className="font-mono text-[11px] text-nz-primary tabular-nums">
+                            +{selectedHabitPresets.length} {isAr ? 'عادات' : 'habits'}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col gap-2">
+                        {availablePacks.map((pack) => {
+                          const checked = selectedPacks.has(pack.id);
+                          return (
+                            <button
+                              key={pack.id}
+                              type="button"
+                              onClick={() => togglePack(pack.id)}
+                              className={`nz-row-glow rounded-[var(--nz-radius-md)] border px-3.5 py-2.5 flex items-center justify-between gap-3 text-start transition-colors ${
+                                checked
+                                  ? 'bg-nz-primary/10 border-nz-primary/60'
+                                  : 'bg-nz-surface/55 border-nz-outline-variant/55 hover:border-nz-outline'
+                              }`}
+                            >
+                              <div className="flex items-center gap-3 min-w-0">
+                                <span
+                                  className={`w-8 h-8 rounded-[var(--nz-radius)] flex items-center justify-center shrink-0 transition-colors ${
+                                    checked
+                                      ? 'bg-nz-primary/20 text-nz-primary'
+                                      : 'bg-nz-surface-high text-nz-on-surface-variant'
+                                  }`}
+                                >
+                                  <Icon name={pack.icon} size={15} />
+                                </span>
+                                <div className="min-w-0">
+                                  <div className="font-label text-[13px] font-semibold text-nz-on-surface truncate">
+                                    {isAr ? pack.labelAr : pack.labelEn}
+                                  </div>
+                                  <div className="font-body text-[11.5px] text-nz-on-surface-variant truncate">
+                                    {isAr ? pack.descAr : pack.descEn}
+                                  </div>
+                                </div>
+                              </div>
+                              <span
+                                className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                                  checked
+                                    ? 'bg-nz-primary border-nz-primary text-nz-on-primary'
+                                    : 'border-nz-outline-variant bg-nz-surface-lowest'
+                                }`}
+                              >
+                                {checked && <Icon name="check" size={11.5} strokeWidth={3} className="nz-check-pop" />}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Footer Actions */}
+          {!finishing && (
+            <div className="relative px-6 py-3.5 border-t border-nz-outline-variant/65 bg-nz-surface-low/95 flex items-center justify-between gap-3 shrink-0">
+              {step > 1 ? (
+                <button
+                  type="button"
+                  onClick={() => goToStep((step - 1) as SetupStep)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--nz-radius)] font-label text-[12.5px] text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high transition-colors"
+                >
+                  <Icon name="chevron_left" size={14} className="rtl:rotate-180" />
+                  <span>{isAr ? 'رجوع' : 'Back'}</span>
+                </button>
+              ) : (
+                <span className="font-mono text-[11px] text-nz-on-surface-variant/75 tabular-nums">
+                  {isAr ? `${step} / ٤` : `Step ${step} of 4`}
+                </span>
+              )}
+
+              {step < 4 ? (
+                <button
+                  type="button"
+                  onClick={() => goToStep((step + 1) as SetupStep)}
+                  className="nz-btn-glow inline-flex items-center gap-1.5 px-4 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold whitespace-nowrap"
+                >
+                  <span>{isAr ? 'متابعة' : 'Continue'}</span>
+                  <Icon name="arrow_forward" size={14} strokeWidth={2.2} className="rtl:rotate-180" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleFinish}
+                  className="nz-btn-glow inline-flex items-center gap-1.5 px-5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold whitespace-nowrap"
+                >
+                  <span>{isAr ? 'ابدأ استخدام نظملي' : 'Start using Nazmli'}</span>
+                  <Icon name="arrow_forward" size={14} strokeWidth={2.2} className="rtl:rotate-180" />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
+}

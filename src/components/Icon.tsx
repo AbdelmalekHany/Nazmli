@@ -106,6 +106,7 @@ const ICON_MAP: Record<string, ComponentType<{ className?: string; size?: number
   restart_alt: RotateCcw,
   undo: Undo2,
   add: Plus,
+  remove: Minus,
   add_task: Plus,
   tune: SlidersHorizontal,
   bolt: Sparkles,

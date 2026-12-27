@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNazmli } from '../../context/NazmliContext';
 import {
   ACCENT_PRESETS,
   BG_PRESETS,
   CADENCE_PRESETS,
   CITY_COORDS,
+  SECONDARY_PRESETS,
   clampCustomCadenceMinutes,
   formatCadenceShort,
 } from '../../data/defaults';
 import { CustomSelect } from '../CustomSelect';
 import { TimePickerField } from '../DateTimePickers';
 import { Icon } from '../Icon';
+import { NumberStepper } from '../NumberStepper';
 import type {
   AlarmLength,
   AlarmTone,
@@ -48,6 +51,7 @@ import {
   SOUND_STYLE_OPTIONS,
 } from '../../utils/audio';
 import { getT, localizePrayerName } from '../../utils/i18n';
+import { pickReadableInkOnColor, resolveThemeTokens } from '../../utils/theme';
 
 function ToggleSwitch({
   checked,
@@ -65,17 +69,10 @@ function ToggleSwitch({
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`w-9 h-5 rounded-full p-0.5 flex items-center shrink-0 transition-colors duration-120 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary ${
-        checked
-          ? 'bg-nz-primary justify-end'
-          : 'bg-nz-surface-highest border border-nz-outline-variant justify-start'
-      }`}
+      data-checked={checked}
+      className="nz-switch-track nz-switch-track-md w-9 h-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
     >
-      <span
-        className={`w-4 h-4 rounded-full transition-transform ${
-          checked ? 'bg-nz-on-primary' : 'bg-nz-on-surface-variant'
-        }`}
-      />
+      <span className="nz-switch-knob w-4 h-4" />
     </button>
   );
 }
@@ -157,22 +154,28 @@ export function PreferencesView() {
     data: Partial<AppDataState>;
   } | null>(null);
 
+  const [advancedColorsOpen, setAdvancedColorsOpen] = useState(false);
   const bgColorInputRef = useRef<HTMLInputElement>(null);
   const accentColorInputRef = useRef<HTMLInputElement>(null);
+  const secondaryColorInputRef = useRef<HTMLInputElement>(null);
   const audioFileRef = useRef<HTMLInputElement>(null);
   const restoreFileRef = useRef<HTMLInputElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
+  const navFloatingRef = useRef(false);
+  const activeTabRef = useRef('pref-appearance');
+
   useEffect(() => {
     const nav = navRef.current;
     const btn = tabRefs.current[activeTab];
-    if (!nav || !btn) return;
+    if (!nav || !btn || nav.scrollWidth <= nav.clientWidth) return;
     const targetLeft = btn.offsetLeft - nav.clientWidth / 2 + btn.clientWidth / 2;
     nav.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
   }, [activeTab]);
 
   const jumpTo = (id: string) => {
+    activeTabRef.current = id;
     setActiveTab(id);
     const el = document.getElementById(id);
     el?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -187,22 +190,68 @@ export function PreferencesView() {
       'pref-window',
       'pref-backup',
     ];
-    const onScroll = () => {
-      setNavFloating(window.scrollY > 88);
-      const marker = 156;
-      let current = sectionIds[0];
-      for (const id of sectionIds) {
-        const el = document.getElementById(id);
-        if (!el) continue;
-        if (el.getBoundingClientRect().top <= marker) {
-          current = id;
-        }
-      }
-      setActiveTab(current);
+    const scrollEl = document.getElementById('nz-main-scroll');
+    let offsets: Array<{ id: string; top: number }> = [];
+    let rafId = 0;
+
+    const measureOffsets = () => {
+      const containerTop = scrollEl ? scrollEl.getBoundingClientRect().top : 0;
+      const baseScroll = scrollEl ? scrollEl.scrollTop : window.scrollY;
+      offsets = sectionIds
+        .map((id) => {
+          const el = document.getElementById(id);
+          if (!el) return null;
+          return { id, top: el.getBoundingClientRect().top - containerTop + baseScroll };
+        })
+        .filter((x): x is { id: string; top: number } => x !== null);
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener('scroll', onScroll);
+
+    const updateFromScroll = () => {
+      rafId = 0;
+      const scrollTop = scrollEl ? scrollEl.scrollTop : window.scrollY;
+      const nextFloating = scrollTop > 88;
+      if (nextFloating !== navFloatingRef.current) {
+        navFloatingRef.current = nextFloating;
+        setNavFloating(nextFloating);
+      }
+      const marker = scrollTop + 120;
+      let current = offsets[0]?.id ?? sectionIds[0];
+      for (const item of offsets) {
+        if (item.top <= marker) current = item.id;
+      }
+      if (current !== activeTabRef.current) {
+        activeTabRef.current = current;
+        setActiveTab(current);
+      }
+    };
+
+    const onScroll = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(updateFromScroll);
+    };
+
+    measureOffsets();
+    updateFromScroll();
+
+    const target: EventTarget = scrollEl ?? window;
+    target.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', measureOffsets, { passive: true });
+    const ro = typeof ResizeObserver !== 'undefined' && scrollEl?.firstElementChild
+      ? new ResizeObserver(() => {
+          measureOffsets();
+          onScroll();
+        })
+      : null;
+    if (ro && scrollEl?.firstElementChild) {
+      ro.observe(scrollEl.firstElementChild);
+    }
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      target.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', measureOffsets);
+      ro?.disconnect();
+    };
   }, []);
 
   const handleScreenModeChange = (mode: ScreenMode) => {
@@ -264,12 +313,25 @@ export function PreferencesView() {
     setPasteValue('');
   };
 
+  const tokens = resolveThemeTokens(p);
+  const isSecondaryAuto = p.secondaryColorMode !== 'custom';
+  const secondaryPresetMatch = SECONDARY_PRESETS.find(
+    (s) => s.hex.toLowerCase() === (p.secondaryColor || '').toLowerCase()
+  );
+  const secondaryStatusLabel = isSecondaryAuto
+    ? t.secondaryAutoLabel
+    : isAr
+      ? secondaryPresetMatch?.nameAr ?? (p.secondaryPresetName === 'Custom' ? 'مخصص' : p.secondaryPresetName)
+      : secondaryPresetMatch?.name ?? p.secondaryPresetName;
+  const primaryEnc = encodeURIComponent(tokens.primary);
+  const goldEnc = encodeURIComponent(tokens.gold);
+
   const styleOptions: Array<{ id: BackgroundStyle; label: string; previewStyle: React.CSSProperties }> = [
     {
       id: 'geometric',
       label: t.styles.geometric,
       previewStyle: {
-        backgroundImage: `radial-gradient(circle at 30% 20%, rgba(var(--nz-accent-rgb),0.18), transparent 65%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%2304E199' stroke-opacity='0.28' stroke-width='1.5'%3E%3Cpath d='M32 4 L38 26 L60 32 L38 38 L32 60 L26 38 L4 32 L26 26 Z'/%3E%3Crect x='20' y='20' width='24' height='24' stroke='%23E5B85C' stroke-opacity='0.22'/%3E%3C/g%3E%3C/svg%3E")`,
+        backgroundImage: `radial-gradient(circle at 30% 20%, rgba(${tokens.accentRgb},0.18), transparent 65%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='${primaryEnc}' stroke-opacity='0.34' stroke-width='1.5'%3E%3Cpath d='M32 4 L38 26 L60 32 L38 38 L32 60 L26 38 L4 32 L26 26 Z'/%3E%3Crect x='20' y='20' width='24' height='24' stroke='${goldEnc}' stroke-opacity='0.28'/%3E%3C/g%3E%3C/svg%3E")`,
         backgroundSize: '100% 100%, 28px 28px',
       },
     },
@@ -277,23 +339,62 @@ export function PreferencesView() {
       id: 'moving-glow',
       label: t.styles['moving-glow'],
       previewStyle: {
-        backgroundImage:
-          'radial-gradient(ellipse 80% 70% at 25% 25%, rgba(var(--nz-accent-rgb),0.28), transparent 60%), radial-gradient(ellipse 70% 60% at 80% 80%, rgba(229,184,92,0.2), transparent 60%)',
+        backgroundImage: `radial-gradient(ellipse 80% 70% at 25% 25%, rgba(${tokens.accentRgb},0.28), transparent 60%), radial-gradient(ellipse 70% 60% at 80% 80%, rgba(${tokens.goldRgb},0.22), transparent 60%)`,
       },
     },
     {
       id: 'soft-glow',
       label: t.styles['soft-glow'],
       previewStyle: {
-        backgroundImage: 'radial-gradient(ellipse 90% 60% at 50% 0%, rgba(var(--nz-accent-rgb),0.24), transparent 75%)',
+        backgroundImage: `radial-gradient(ellipse 90% 60% at 50% 0%, rgba(${tokens.accentRgb},0.26), transparent 75%)`,
       },
     },
     {
       id: 'dots',
       label: t.styles.dots,
       previewStyle: {
-        backgroundImage: 'radial-gradient(rgba(var(--nz-accent-rgb),0.32) 1px, transparent 1px)',
+        backgroundImage: `radial-gradient(rgba(${tokens.accentRgb},0.34) 1px, transparent 1px)`,
         backgroundSize: '10px 10px',
+      },
+    },
+    {
+      id: 'grid',
+      label: t.styles.grid,
+      previewStyle: {
+        backgroundImage: `linear-gradient(to right, rgba(${tokens.accentRgb},0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(${tokens.accentRgb},0.16) 1px, transparent 1px)`,
+        backgroundSize: '12px 12px',
+      },
+    },
+    {
+      id: 'waves',
+      label: t.styles.waves,
+      previewStyle: {
+        backgroundImage: `radial-gradient(ellipse 80% 50% at 50% 0%, rgba(${tokens.accentRgb},0.16), transparent 70%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 144 72'%3E%3Cg fill='none' stroke-width='2.4'%3E%3Cpath d='M0 20 Q 36 4, 72 20 T 144 20' stroke='${primaryEnc}' stroke-opacity='0.42'/%3E%3Cpath d='M0 44 Q 36 60, 72 44 T 144 44' stroke='${goldEnc}' stroke-opacity='0.34'/%3E%3Cpath d='M0 64 Q 36 54, 72 64 T 144 64' stroke='${primaryEnc}' stroke-opacity='0.24'/%3E%3C/g%3E%3C/svg%3E")`,
+        backgroundSize: '100% 100%, 64px 32px',
+      },
+    },
+    {
+      id: 'constellation',
+      label: t.styles.constellation,
+      previewStyle: {
+        backgroundImage: `radial-gradient(ellipse 80% 50% at 50% 0%, rgba(${tokens.accentRgb},0.16), transparent 70%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='76' height='56' viewBox='0 0 160 120'%3E%3Cg fill='none'%3E%3Cpath d='M22 24 L68 42 L112 20 M68 42 L94 86 L136 100' stroke='${primaryEnc}' stroke-opacity='0.24' stroke-width='1.5'/%3E%3Ccircle cx='22' cy='24' r='3' fill='${primaryEnc}' fill-opacity='0.55'/%3E%3Ccircle cx='68' cy='42' r='3.5' fill='${goldEnc}' fill-opacity='0.6'/%3E%3Ccircle cx='112' cy='20' r='2.5' fill='${primaryEnc}' fill-opacity='0.55'/%3E%3Ccircle cx='94' cy='86' r='3' fill='${primaryEnc}' fill-opacity='0.55'/%3E%3Ccircle cx='136' cy='100' r='2.5' fill='${goldEnc}' fill-opacity='0.55'/%3E%3Cpath d='M132 46 L135 54 L143 57 L135 60 L132 68 L129 60 L121 57 L129 54 Z' fill='${goldEnc}' fill-opacity='0.5'/%3E%3C/g%3E%3C/svg%3E")`,
+        backgroundSize: '100% 100%, 76px 56px',
+      },
+    },
+    {
+      id: 'lattice',
+      label: t.styles.lattice,
+      previewStyle: {
+        backgroundImage: `radial-gradient(ellipse 80% 50% at 50% 0%, rgba(${tokens.accentRgb},0.16), transparent 70%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke-width='1.8'%3E%3Cpath d='M0 32 L32 0 L64 32 L32 64 Z' stroke='${primaryEnc}' stroke-opacity='0.34'/%3E%3Cpath d='M16 16 L48 16 L48 48 L16 48 Z' stroke='${goldEnc}' stroke-opacity='0.28'/%3E%3Cpath d='M0 0 L16 16 M64 0 L48 16 M0 64 L16 48 M64 64 L48 48' stroke='${primaryEnc}' stroke-opacity='0.34'/%3E%3C/g%3E%3C/svg%3E")`,
+        backgroundSize: '100% 100%, 28px 28px',
+      },
+    },
+    {
+      id: 'rings',
+      label: t.styles.rings,
+      previewStyle: {
+        backgroundImage: `radial-gradient(circle at 50% 10%, rgba(${tokens.accentRgb},0.18), transparent 70%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='${primaryEnc}' stroke-opacity='0.34' stroke-width='2'%3E%3Ccircle cx='48' cy='48' r='20'/%3E%3Ccircle cx='48' cy='48' r='36' stroke='${goldEnc}' stroke-opacity='0.28'/%3E%3Ccircle cx='48' cy='48' r='4'/%3E%3C/g%3E%3C/svg%3E")`,
+        backgroundSize: '100% 100%, 36px 36px',
       },
     },
     {
@@ -334,14 +435,14 @@ export function PreferencesView() {
       </div>
 
       {/* Sticky / Floating Category Navigation */}
-      <div className="sticky top-[60px] z-20 -mt-2">
+      <div className="sticky top-0 z-20 -mt-2 pt-1">
         <nav
           ref={navRef}
           aria-label={isAr ? 'أقسام التفضيلات' : 'Preferences sections'}
-          className={`w-full flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-full border backdrop-blur-md transition-all duration-150 ${
+          className={`w-full flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-full border transition-all duration-150 ${
             navFloating
-              ? 'bg-nz-surface-low/95 border-nz-outline-variant shadow-[0_10px_28px_rgba(0,0,0,0.32)]'
-              : 'bg-nz-surface-low/80 border-nz-outline-variant/75'
+              ? 'bg-nz-surface-low border-nz-outline-variant shadow-[0_10px_24px_rgba(0,0,0,0.34)]'
+              : 'bg-nz-surface-low/95 border-nz-outline-variant/75'
           }`}
         >
           {tabs.map((tab) => (
@@ -352,9 +453,9 @@ export function PreferencesView() {
               }}
               type="button"
               onClick={() => jumpTo(tab.id)}
-              className={`flex-1 min-w-fit text-center px-3.5 py-1.5 rounded-full font-label text-label-sm transition-colors whitespace-nowrap ${
+              className={`nz-choice-btn flex-1 min-w-fit text-center px-3.5 py-1.5 rounded-full font-label text-label-sm whitespace-nowrap ${
                 activeTab === tab.id
-                  ? 'bg-nz-primary text-nz-on-primary font-semibold'
+                  ? 'bg-nz-primary text-nz-on-primary font-semibold shadow-[0_0_14px_-4px_rgba(var(--nz-accent-rgb),0.45)]'
                   : 'text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high'
               }`}
             >
@@ -365,7 +466,7 @@ export function PreferencesView() {
       </div>
 
       {/* 1. Appearance */}
-      <section id="pref-appearance" className="flex flex-col gap-gutter-lg pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[124px]">
+      <section id="pref-appearance" className="flex flex-col gap-gutter-lg pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[72px]">
         <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
           <div className="flex flex-col gap-0.5">
             <h2 className="font-display text-title-lg text-nz-on-surface">{t.appearanceTitle}</h2>
@@ -390,7 +491,8 @@ export function PreferencesView() {
                     key={preset.name}
                     type="button"
                     aria-label={preset.name}
-                    title={preset.name}
+                    aria-pressed={selected}
+                    title={isAr ? preset.nameAr : preset.name}
                     onClick={() =>
                       updatePreferences({
                         bgColor: preset.hex,
@@ -398,11 +500,13 @@ export function PreferencesView() {
                         theme: preset.mode,
                       })
                     }
-                    className={`w-8 h-8 rounded-full transition-transform hover:scale-105 ${
-                      selected ? 'border-2 border-nz-primary ring-2 ring-nz-primary/25' : 'border border-nz-outline-variant'
+                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 ${
+                      selected ? 'border-2 border-nz-primary ring-2 ring-nz-primary/30' : 'border border-nz-outline-variant'
                     }`}
-                    style={{ backgroundColor: preset.hex }}
-                  />
+                    style={{ backgroundColor: preset.hex, color: pickReadableInkOnColor(preset.hex) }}
+                  >
+                    {selected && <Icon name="check" size={14} strokeWidth={2.8} />}
+                  </button>
                 );
               })}
               <input
@@ -435,7 +539,29 @@ export function PreferencesView() {
           </div>
 
           <div className="flex flex-col gap-2.5">
-            <span className="font-label text-label-sm text-nz-on-surface-variant">{t.accentColor}</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-label text-label-sm text-nz-on-surface-variant">{t.accentColor}</span>
+              <button
+                type="button"
+                aria-expanded={advancedColorsOpen}
+                title={`${t.secondaryColor}: ${secondaryStatusLabel}`}
+                onClick={() => setAdvancedColorsOpen((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--nz-radius-sm)] border font-mono text-[11px] transition-colors ${
+                  advancedColorsOpen || !isSecondaryAuto
+                    ? 'bg-nz-surface-high border-nz-outline text-nz-on-surface'
+                    : 'bg-nz-surface/70 border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface hover:border-nz-outline'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-2.5 h-2.5 rounded-full border border-nz-outline-variant shrink-0"
+                  style={{ backgroundColor: tokens.gold }}
+                />
+                <span>{t.secondaryColor}</span>
+                <Icon name={advancedColorsOpen ? 'chevron_up' : 'chevron_down'} size={12} />
+              </button>
+            </div>
+
             <div className="flex flex-wrap items-center gap-2.5">
               {ACCENT_PRESETS.map((preset) => {
                 const selected = p.accentColor.toLowerCase() === preset.hex.toLowerCase();
@@ -444,18 +570,21 @@ export function PreferencesView() {
                     key={preset.name}
                     type="button"
                     aria-label={preset.name}
-                    title={preset.name}
+                    aria-pressed={selected}
+                    title={isAr ? preset.nameAr : preset.name}
                     onClick={() =>
                       updatePreferences({
                         accentColor: preset.hex,
                         accentPresetName: preset.name,
                       })
                     }
-                    className={`w-8 h-8 rounded-full transition-transform hover:scale-105 ${
-                      selected ? 'border-2 border-nz-on-surface ring-2 ring-nz-primary/25' : 'border border-nz-outline-variant'
+                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 ${
+                      selected ? 'border-2 border-nz-on-surface ring-2 ring-nz-primary/30' : 'border border-nz-outline-variant'
                     }`}
-                    style={{ backgroundColor: preset.hex }}
-                  />
+                    style={{ backgroundColor: preset.hex, color: pickReadableInkOnColor(preset.hex) }}
+                  >
+                    {selected && <Icon name="check" size={14} strokeWidth={2.8} />}
+                  </button>
                 );
               })}
               <input
@@ -479,6 +608,77 @@ export function PreferencesView() {
                 {t.custom}
               </button>
             </div>
+
+            {advancedColorsOpen && (
+              <div className="mt-1 p-3 rounded-[var(--nz-radius)] bg-nz-surface/85 border border-nz-outline-variant flex flex-col gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-label text-label-sm text-nz-on-surface">{t.secondaryAutoLabel}</span>
+                  <ToggleSwitch
+                    checked={isSecondaryAuto}
+                    onChange={(nextAuto) =>
+                      updatePreferences({
+                        secondaryColorMode: nextAuto ? 'auto' : 'custom',
+                        secondaryColor: p.secondaryColor || tokens.gold,
+                        secondaryPresetName: p.secondaryPresetName || 'Warm Gold',
+                      })
+                    }
+                    label={t.secondaryAutoLabel}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-nz-outline-variant/60">
+                  {SECONDARY_PRESETS.map((preset) => {
+                    const selected =
+                      !isSecondaryAuto && p.secondaryColor.toLowerCase() === preset.hex.toLowerCase();
+                    return (
+                      <button
+                        key={preset.name}
+                        type="button"
+                        aria-label={preset.name}
+                        aria-pressed={selected}
+                        title={isAr ? preset.nameAr : preset.name}
+                        onClick={() =>
+                          updatePreferences({
+                            secondaryColorMode: 'custom',
+                            secondaryColor: preset.hex,
+                            secondaryPresetName: preset.name,
+                          })
+                        }
+                        className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 ${
+                          selected
+                            ? 'border-2 border-nz-on-surface ring-2 ring-nz-primary/30'
+                            : 'border border-nz-outline-variant'
+                        }`}
+                        style={{ backgroundColor: preset.hex, color: pickReadableInkOnColor(preset.hex) }}
+                      >
+                        {selected && <Icon name="check" size={12} strokeWidth={2.8} />}
+                      </button>
+                    );
+                  })}
+                  <input
+                    ref={secondaryColorInputRef}
+                    type="color"
+                    value={p.secondaryColor || tokens.gold}
+                    onChange={(e) =>
+                      updatePreferences({
+                        secondaryColorMode: 'custom',
+                        secondaryColor: e.target.value,
+                        secondaryPresetName: 'Custom',
+                      })
+                    }
+                    className="sr-only"
+                    aria-label={isAr ? 'اختر لوناً ثانوياً مخصصاً' : 'Pick custom secondary color'}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => secondaryColorInputRef.current?.click()}
+                    className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant font-mono text-[11px] text-nz-on-surface-variant hover:text-nz-on-surface"
+                  >
+                    {t.custom}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -488,7 +688,7 @@ export function PreferencesView() {
             <span className="font-label text-label-sm text-nz-on-surface-variant">{t.bgStyle}</span>
             <span className="font-mono text-mono-sm text-nz-on-surface-variant">{t.stylesCount}</span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-gutter-sm">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-gutter-sm">
             {styleOptions.map((opt) => {
               const active = p.bgStyle === opt.id;
               return (
@@ -497,7 +697,7 @@ export function PreferencesView() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => updatePreferences({ bgStyle: opt.id })}
-                  className={`flex flex-col gap-1.5 p-2 rounded-[var(--nz-radius-md)] text-start transition-colors ${
+                  className={`nz-choice-btn flex flex-col gap-1.5 p-2 rounded-[var(--nz-radius-md)] text-start ${
                     active
                       ? 'bg-nz-surface-high border-2 border-nz-primary'
                       : 'bg-nz-surface border border-nz-outline-variant hover:border-nz-outline'
@@ -581,7 +781,7 @@ export function PreferencesView() {
       </section>
 
       {/* 2. Profile & Goals */}
-      <section id="pref-profile" className="flex flex-col gap-gutter-md pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[124px]">
+      <section id="pref-profile" className="flex flex-col gap-gutter-md pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[72px]">
         <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
           <div className="flex flex-col gap-0.5">
             <h2 className="font-display text-title-lg text-nz-on-surface">{t.profileTitle}</h2>
@@ -605,29 +805,30 @@ export function PreferencesView() {
               className={selectCls}
             />
           </label>
-          <label className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <span className="font-label text-label-sm text-nz-on-surface-variant">{t.weeklyGoal}</span>
-            <input
-              type="number"
+            <NumberStepper
               min={1}
               max={200}
+              step={1}
+              ariaLabel={t.weeklyGoal}
               value={p.weeklyGoal}
-              onChange={(e) => updatePreferences({ weeklyGoal: Math.max(1, Number(e.target.value) || 1) })}
-              className={`${selectCls} font-mono tabular-nums`}
+              onChange={(val) => updatePreferences({ weeklyGoal: val })}
+              className="w-full"
             />
-          </label>
-          <label className="flex flex-col gap-1.5">
+          </div>
+          <div className="flex flex-col gap-1.5">
             <span className="font-label text-label-sm text-nz-on-surface-variant">{t.dailyFocusTarget}</span>
-            <input
-              type="number"
+            <NumberStepper
               min={15}
               max={600}
               step={15}
+              ariaLabel={t.dailyFocusTarget}
               value={p.dailyFocusTarget}
-              onChange={(e) => updatePreferences({ dailyFocusTarget: Math.max(15, Number(e.target.value) || 15) })}
-              className={`${selectCls} font-mono tabular-nums`}
+              onChange={(val) => updatePreferences({ dailyFocusTarget: val })}
+              className="w-full"
             />
-          </label>
+          </div>
           <label className="flex flex-col gap-1.5">
             <span className="font-label text-label-sm text-nz-on-surface-variant">{t.weekStartsOn}</span>
             <CustomSelect<WeekStart>
@@ -646,7 +847,7 @@ export function PreferencesView() {
       </section>
 
       {/* 3. Alarms & Focus */}
-      <section id="pref-alarms" className="flex flex-col gap-gutter-md pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[124px]">
+      <section id="pref-alarms" className="flex flex-col gap-gutter-md pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[72px]">
         <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
           <div className="flex flex-col gap-0.5">
             <h2 className="font-display text-title-lg text-nz-on-surface">{t.alarmsTitle}</h2>
@@ -822,7 +1023,14 @@ export function PreferencesView() {
                 step={0.05}
                 value={p.voiceCuesVolume}
                 onChange={(e) => updatePreferences({ voiceCuesVolume: Number(e.target.value) })}
-                className="w-full accent-[var(--nz-primary)] mt-2"
+                className="nz-slider w-full mt-2"
+                style={{
+                  background: `linear-gradient(${isAr ? 'to left' : 'to right'}, var(--nz-primary) 0%, var(--nz-primary) ${Math.round(
+                    ((p.voiceCuesVolume - 0.1) / 0.9) * 100
+                  )}%, var(--nz-surface-highest) ${Math.round(
+                    ((p.voiceCuesVolume - 0.1) / 0.9) * 100
+                  )}%, var(--nz-surface-highest) 100%)`,
+                }}
               />
             </label>
           </div>
@@ -894,7 +1102,7 @@ export function PreferencesView() {
       </section>
 
       {/* 4. Islamic Notifications & Prayer Times */}
-      <section id="pref-islamic" className="flex flex-col gap-gutter-lg pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[124px]">
+      <section id="pref-islamic" className="flex flex-col gap-gutter-lg pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[72px]">
         <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
           <div className="flex flex-col gap-0.5">
             <h2 className="font-display text-title-lg text-nz-on-surface">{t.islamicTitle}</h2>
@@ -946,21 +1154,19 @@ export function PreferencesView() {
 
               {p.ayahEvery === 'custom' && (
                 <div className="flex items-center gap-1.5">
-                  <input
-                    type="number"
+                  <NumberStepper
                     min={ayahUnit === 'h' ? 1 : 5}
                     max={ayahUnit === 'h' ? 24 : 1440}
                     step={ayahUnit === 'h' ? 0.5 : 5}
-                    aria-label={`${t.ayahEvery} ${t.customInterval}`}
+                    allowDecimal={ayahUnit === 'h'}
+                    ariaLabel={`${t.ayahEvery} ${t.customInterval}`}
                     value={ayahUnit === 'h' ? Number((p.ayahCustomMinutes / 60).toFixed(2)) : p.ayahCustomMinutes}
-                    onChange={(e) => {
-                      const raw = Number(e.target.value);
-                      if (!Number.isFinite(raw) || raw <= 0) return;
+                    onChange={(raw) =>
                       updatePreferences({
                         ayahCustomMinutes: clampCustomCadenceMinutes(ayahUnit === 'h' ? raw * 60 : raw),
-                      });
-                    }}
-                    className="w-20 px-2.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface tabular-nums focus:outline-none focus:border-nz-primary"
+                      })
+                    }
+                    className="w-[126px]"
                   />
                   <CustomSelect<'m' | 'h'>
                     ariaLabel={isAr ? 'وحدة تكرار الآية' : 'Ayah custom unit'}
@@ -1050,21 +1256,19 @@ export function PreferencesView() {
 
               {p.azkarEvery === 'custom' && (
                 <div className="flex items-center gap-1.5">
-                  <input
-                    type="number"
+                  <NumberStepper
                     min={azkarUnit === 'h' ? 1 : 5}
                     max={azkarUnit === 'h' ? 24 : 1440}
                     step={azkarUnit === 'h' ? 0.5 : 5}
-                    aria-label={`${t.azkarEvery} ${t.customInterval}`}
+                    allowDecimal={azkarUnit === 'h'}
+                    ariaLabel={`${t.azkarEvery} ${t.customInterval}`}
                     value={azkarUnit === 'h' ? Number((p.azkarCustomMinutes / 60).toFixed(2)) : p.azkarCustomMinutes}
-                    onChange={(e) => {
-                      const raw = Number(e.target.value);
-                      if (!Number.isFinite(raw) || raw <= 0) return;
+                    onChange={(raw) =>
                       updatePreferences({
                         azkarCustomMinutes: clampCustomCadenceMinutes(azkarUnit === 'h' ? raw * 60 : raw),
-                      });
-                    }}
-                    className="w-20 px-2.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface tabular-nums focus:outline-none focus:border-gold"
+                      })
+                    }
+                    className="w-[126px]"
                   />
                   <CustomSelect<'m' | 'h'>
                     ariaLabel={isAr ? 'وحدة تكرار الأذكار' : 'Azkar custom unit'}
@@ -1182,21 +1386,19 @@ export function PreferencesView() {
 
               {p.duaaEvery === 'custom' && (
                 <div className="flex items-center gap-1.5">
-                  <input
-                    type="number"
+                  <NumberStepper
                     min={duaaUnit === 'h' ? 1 : 5}
                     max={duaaUnit === 'h' ? 24 : 1440}
                     step={duaaUnit === 'h' ? 0.5 : 5}
-                    aria-label={`${t.duaaEvery} ${t.customInterval}`}
+                    allowDecimal={duaaUnit === 'h'}
+                    ariaLabel={`${t.duaaEvery} ${t.customInterval}`}
                     value={duaaUnit === 'h' ? Number((p.duaaCustomMinutes / 60).toFixed(2)) : p.duaaCustomMinutes}
-                    onChange={(e) => {
-                      const raw = Number(e.target.value);
-                      if (!Number.isFinite(raw) || raw <= 0) return;
+                    onChange={(raw) =>
                       updatePreferences({
                         duaaCustomMinutes: clampCustomCadenceMinutes(duaaUnit === 'h' ? raw * 60 : raw),
-                      });
-                    }}
-                    className="w-20 px-2.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface tabular-nums focus:outline-none focus:border-nz-primary"
+                      })
+                    }
+                    className="w-[126px]"
                   />
                   <CustomSelect<'m' | 'h'>
                     ariaLabel={isAr ? 'وحدة تكرار الدعاء' : 'Duaa custom unit'}
@@ -1321,7 +1523,7 @@ export function PreferencesView() {
                   key={tab.id}
                   type="button"
                   onClick={() => setLibTab(tab.id)}
-                  className={`px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] transition-colors whitespace-nowrap ${
+                  className={`nz-choice-btn px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] whitespace-nowrap ${
                     libTab === tab.id
                       ? 'bg-nz-surface-highest text-nz-primary font-semibold'
                       : 'text-nz-on-surface-variant hover:text-nz-on-surface'
@@ -1482,7 +1684,7 @@ export function PreferencesView() {
                     key={cat}
                     type="button"
                     onClick={() => setAzkarLibFilter(cat)}
-                    className={`px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11px] border transition-colors ${
+                    className={`nz-choice-btn px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11px] border ${
                       azkarLibFilter === cat
                         ? 'bg-gold/15 text-gold border-gold/45 font-semibold'
                         : 'bg-nz-surface text-nz-on-surface-variant border-nz-outline-variant/60 hover:text-nz-on-surface'
@@ -1607,7 +1809,7 @@ export function PreferencesView() {
                     key={cat}
                     type="button"
                     onClick={() => setDuaaLibFilter(cat)}
-                    className={`px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11px] border transition-colors ${
+                    className={`nz-choice-btn px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11px] border ${
                       duaaLibFilter === cat
                         ? 'bg-nz-primary/15 text-nz-primary border-nz-primary/45 font-semibold'
                         : 'bg-nz-surface text-nz-on-surface-variant border-nz-outline-variant/60 hover:text-nz-on-surface'
@@ -1826,37 +2028,49 @@ export function PreferencesView() {
             />
           </label>
           {p.city === 'custom' && (
-            <div className="sm:col-span-2 grid grid-cols-3 gap-gutter-sm">
-              <label className="flex flex-col gap-1">
+            <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
+              <div className="flex flex-col gap-1">
                 <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'خط العرض' : 'Latitude'}</span>
-                <input
-                  type="number"
-                  step="0.01"
+                <NumberStepper
+                  min={-90}
+                  max={90}
+                  step={0.1}
+                  allowDecimal
+                  allowNegative
+                  ariaLabel={isAr ? 'خط العرض' : 'Latitude'}
                   value={p.customLat}
-                  onChange={(e) => updatePreferences({ customLat: Number(e.target.value) })}
-                  className={`${selectCls} font-mono tabular-nums`}
+                  onChange={(val) => updatePreferences({ customLat: val })}
+                  className="w-full"
                 />
-              </label>
-              <label className="flex flex-col gap-1">
+              </div>
+              <div className="flex flex-col gap-1">
                 <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'خط الطول' : 'Longitude'}</span>
-                <input
-                  type="number"
-                  step="0.01"
+                <NumberStepper
+                  min={-180}
+                  max={180}
+                  step={0.1}
+                  allowDecimal
+                  allowNegative
+                  ariaLabel={isAr ? 'خط الطول' : 'Longitude'}
                   value={p.customLng}
-                  onChange={(e) => updatePreferences({ customLng: Number(e.target.value) })}
-                  className={`${selectCls} font-mono tabular-nums`}
+                  onChange={(val) => updatePreferences({ customLng: val })}
+                  className="w-full"
                 />
-              </label>
-              <label className="flex flex-col gap-1">
+              </div>
+              <div className="flex flex-col gap-1">
                 <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'فارق التوقيت' : 'UTC Offset'}</span>
-                <input
-                  type="number"
-                  step="0.5"
+                <NumberStepper
+                  min={-12}
+                  max={14}
+                  step={0.5}
+                  allowDecimal
+                  allowNegative
+                  ariaLabel={isAr ? 'فارق التوقيت' : 'UTC Offset'}
                   value={p.customTimezone}
-                  onChange={(e) => updatePreferences({ customTimezone: Number(e.target.value) })}
-                  className={`${selectCls} font-mono tabular-nums`}
+                  onChange={(val) => updatePreferences({ customTimezone: val })}
+                  className="w-full"
                 />
-              </label>
+              </div>
             </div>
           )}
           <label className="flex flex-col gap-1.5">
@@ -1920,7 +2134,7 @@ export function PreferencesView() {
       </section>
 
       {/* 5. Window & System Tray */}
-      <section id="pref-window" className="flex flex-col gap-gutter-md pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[124px]">
+      <section id="pref-window" className="flex flex-col gap-gutter-md pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[72px]">
         <div className="flex flex-col gap-0.5">
           <h2 className="font-display text-title-lg text-nz-on-surface">{t.windowTitle}</h2>
           <p className="font-body text-body-md text-nz-on-surface-variant">{t.windowDesc}</p>
@@ -2027,7 +2241,7 @@ export function PreferencesView() {
       </section>
 
       {/* 6. Backup & Data */}
-      <section id="pref-backup" className="flex flex-col gap-gutter-md scroll-mt-[124px]">
+      <section id="pref-backup" className="flex flex-col gap-gutter-md scroll-mt-[72px]">
         <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
           <div className="flex flex-col gap-0.5">
             <h2 className="font-display text-title-lg text-nz-on-surface">{t.backupTitle}</h2>
@@ -2133,57 +2347,59 @@ export function PreferencesView() {
       </section>
 
       {/* Paste JSON Modal */}
-      {pasteModalOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setPasteModalOpen(false)}
-        >
+      {pasteModalOpen &&
+        createPortal(
           <div
-            className="w-full max-w-lg rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant p-5 flex flex-col gap-3 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-50 bg-black/72 flex items-center justify-center p-4"
+            onClick={() => setPasteModalOpen(false)}
           >
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-title-lg text-nz-on-surface">
-                {isAr ? 'استعادة نسخة احتياطية من JSON' : 'Restore Backup from JSON'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setPasteModalOpen(false)}
-                aria-label={isAr ? 'إغلاق' : 'Close'}
-                className="text-nz-on-surface-variant hover:text-nz-on-surface"
-              >
-                <Icon name="close" size={18} />
-              </button>
+            <div
+              className="nz-dropdown-in w-full max-w-lg rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant p-5 flex flex-col gap-3 shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-title-lg text-nz-on-surface">
+                  {isAr ? 'استعادة نسخة احتياطية من JSON' : 'Restore Backup from JSON'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setPasteModalOpen(false)}
+                  aria-label={isAr ? 'إغلاق' : 'Close'}
+                  className="text-nz-on-surface-variant hover:text-nz-on-surface"
+                >
+                  <Icon name="close" size={18} />
+                </button>
+              </div>
+              <textarea
+                rows={8}
+                value={pasteValue}
+                onChange={(e) => setPasteValue(e.target.value)}
+                placeholder={isAr ? 'الصق بيانات النسخة الاحتياطية JSON هنا...' : 'Paste exported Nazmli backup JSON here...'}
+                className="w-full p-3 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
+              />
+              {pasteError && (
+                <p className="font-body text-[12px] text-nz-secondary">{pasteError}</p>
+              )}
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPasteModalOpen(false)}
+                  className="px-4 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-label-sm text-nz-on-surface"
+                >
+                  {isAr ? 'إلغاء' : 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePasteRestore}
+                  className="px-4 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-label-sm"
+                >
+                  {isAr ? 'استعادة البيانات' : 'Restore Data'}
+                </button>
+              </div>
             </div>
-            <textarea
-              rows={8}
-              value={pasteValue}
-              onChange={(e) => setPasteValue(e.target.value)}
-              placeholder={isAr ? 'الصق بيانات النسخة الاحتياطية JSON هنا...' : 'Paste exported Nazmli backup JSON here...'}
-              className="w-full p-3 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
-            />
-            {pasteError && (
-              <p className="font-body text-[12px] text-nz-secondary">{pasteError}</p>
-            )}
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setPasteModalOpen(false)}
-                className="px-4 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-label-sm text-nz-on-surface"
-              >
-                {isAr ? 'إلغاء' : 'Cancel'}
-              </button>
-              <button
-                type="button"
-                onClick={handlePasteRestore}
-                className="px-4 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-label-sm"
-              >
-                {isAr ? 'استعادة البيانات' : 'Restore Data'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

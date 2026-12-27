@@ -10,7 +10,17 @@ export type ViewId =
 
 export type ThemeMode = 'dark' | 'light';
 export type Language = 'en' | 'ar';
-export type BackgroundStyle = 'geometric' | 'moving-glow' | 'soft-glow' | 'dots' | 'plain';
+export type BackgroundStyle =
+  | 'geometric'
+  | 'moving-glow'
+  | 'soft-glow'
+  | 'dots'
+  | 'grid'
+  | 'waves'
+  | 'constellation'
+  | 'lattice'
+  | 'rings'
+  | 'plain';
 export type PatternIntensity = 'subtle' | 'medium' | 'vivid';
 export type TextSize = 'compact' | 'default' | 'large';
 export type CornerRoundness = 'sharp' | 'rounded' | 'soft';
@@ -66,6 +76,9 @@ export interface PreferencesState {
   bgPresetName: string;
   accentColor: string;
   accentPresetName: string;
+  secondaryColorMode: 'auto' | 'custom';
+  secondaryColor: string;
+  secondaryPresetName: string;
   bgStyle: BackgroundStyle;
   patternIntensity: PatternIntensity;
   textSize: TextSize;
@@ -135,6 +148,7 @@ export interface SubtaskItem {
   id: string;
   title: string;
   done: boolean;
+  xpAwarded?: boolean;
 }
 
 export interface TaskItem {

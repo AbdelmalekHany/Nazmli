@@ -903,11 +903,9 @@ func (a *App) evaluateTimestampEvents(now time.Time) time.Duration {
 			if due(atID, slotTime) {
 				title := fmt.Sprintf("Time for %s", pName)
 				body := fmt.Sprintf("It is %s. Pause for a calm prayer break.", s.time)
-				markLabel := "Mark Prayed"
 				if isAr {
 					title = fmt.Sprintf("حان وقت صلاة %s", pName)
 					body = fmt.Sprintf("الساعة الآن %s. خذ استراحة هادئة للصلاة.", s.time)
-					markLabel = "تمت الصلاة"
 				}
 				alerts = append(alerts, DesktopPopupPayload{
 					ID:         fmt.Sprintf("popup-%d-%s-at", now.UnixNano(), s.key),
@@ -919,7 +917,6 @@ func (a *App) evaluateTimestampEvents(now time.Time) time.Duration {
 					DurationMs: 8000,
 					Priority:   5,
 					Language:   sched.Language,
-					Actions:    []PopupActionItem{{ID: "mark-prayed:" + s.key, Label: markLabel, Variant: "primary"}},
 				})
 			}
 

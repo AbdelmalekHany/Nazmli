@@ -64,6 +64,7 @@ import {
 } from '../utils/notificationScheduler';
 import { calculatePrayerTimes } from '../utils/prayerTimes';
 import { localizePrayerName } from '../utils/i18n';
+import { resolveThemeTokens } from '../utils/theme';
 
 const STORAGE_KEY = 'nazmli_desktop_state_v2';
 const AUTO_BACKUP_KEY = 'nazmli_desktop_auto_backup_latest';
@@ -143,6 +144,8 @@ interface NazmliContextValue {
   completeTimerSession: (manualEarly?: boolean) => void;
 
   isFocusing: boolean;
+  isFullscreen: boolean;
+  switchThemeMode: (mode: 'dark' | 'light') => void;
 
   updatePreferences: (patch: Partial<PreferencesState>) => void;
   resetPreferences: () => void;
@@ -155,6 +158,10 @@ interface NazmliContextValue {
   duplicateTask: (id: string) => TaskItem | null;
   deleteTask: (id: string) => void;
   clearCompletedTasks: () => void;
+  batchCompleteTasks: (ids: string[]) => void;
+  batchMoveTasksToToday: (ids: string[]) => void;
+  batchClearFailedTasks: (ids: string[]) => void;
+  batchDeleteTasks: (ids: string[]) => void;
   replaceTasks: (tasks: TaskItem[]) => void;
   restoreDataSnapshot: (snapshot: AppDataState) => void;
   carryOverTasksToTomorrow: (taskIds?: string[]) => void;
@@ -163,6 +170,10 @@ interface NazmliContextValue {
   deleteTaskSubtask: (taskId: string, subtaskId: string) => void;
 
   addHabit: (name: string, nameAr: string, category: TaskCategory, targetPerWeek: number, listId: string, spiritual?: boolean) => void;
+  addHabitPresets: (
+    presets: Array<{ name: string; nameAr: string; category: TaskCategory; targetPerWeek: number; spiritual?: boolean }>,
+    listId: string
+  ) => number;
   toggleHabitDate: (id: string, date: string) => void;
   deleteHabit: (id: string) => void;
   addHabitList: (name: string) => HabitList;
@@ -262,62 +273,6 @@ interface NazmliContextValue {
 
 const NazmliContext = createContext<NazmliContextValue | null>(null);
 
-function hexToRgbTuple(hex: string): string {
-  const clean = hex.replace('#', '');
-  if (clean.length !== 6) return '4, 225, 153';
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  if ([r, g, b].some(Number.isNaN)) return '4, 225, 153';
-  return `${r}, ${g}, ${b}`;
-}
-
-function computeIconFilter(hex: string): string {
-  const clean = hex.replace('#', '');
-  if (clean.length !== 6) return 'none';
-  const r = parseInt(clean.slice(0, 2), 16) / 255;
-  const g = parseInt(clean.slice(2, 4), 16) / 255;
-  const b = parseInt(clean.slice(4, 6), 16) / 255;
-  if ([r, g, b].some(Number.isNaN)) return 'none';
-
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const d = max - min;
-  const l = (max + min) / 2;
-  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
-
-  if (s < 0.08) {
-    return `saturate(${Math.max(0.08, s * 2).toFixed(2)})`;
-  }
-
-  let h = 0;
-  if (d !== 0) {
-    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
-    else if (max === g) h = ((b - r) / d + 2) * 60;
-    else h = ((r - g) / d + 4) * 60;
-  }
-
-  // Native emerald clip hue in /assets/nazmli-icon.png is 158.8deg, sat 0.95
-  let delta = h - 158.8;
-  while (delta > 180) delta -= 360;
-  while (delta < -180) delta += 360;
-
-  if (Math.abs(delta) < 3 && Math.abs(s - 0.95) < 0.1) return 'none';
-
-  const satScale = Math.max(0.25, Math.min(1.15, s / 0.9));
-  return `hue-rotate(${delta.toFixed(1)}deg) saturate(${satScale.toFixed(2)})`;
-}
-
-function shiftHex(hex: string, delta: number): string {
-  const clean = hex.replace('#', '');
-  if (clean.length !== 6) return hex;
-  const clamp = (n: number) => Math.max(0, Math.min(255, n));
-  const r = clamp(parseInt(clean.slice(0, 2), 16) + delta);
-  const g = clamp(parseInt(clean.slice(2, 4), 16) + delta);
-  const b = clamp(parseInt(clean.slice(4, 6), 16) + delta);
-  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
-}
-
 function migrateState(parsed: Partial<AppDataState>): AppDataState {
   const initial = createInitialData();
   const habitLists = Array.isArray(parsed.habitLists) && parsed.habitLists.length > 0 ? parsed.habitLists : DEFAULT_HABIT_LISTS.map((l) => ({ ...l }));
@@ -335,6 +290,10 @@ function migrateState(parsed: Partial<AppDataState>): AppDataState {
     preferences: {
       ...DEFAULT_PREFERENCES,
       ...(parsed.preferences ?? {}),
+      bgStyle:
+        (parsed.preferences?.bgStyle as string) === 'aurora'
+          ? 'waves'
+          : (parsed.preferences?.bgStyle ?? DEFAULT_PREFERENCES.bgStyle),
       ayahCustomMinutes: clampCustomCadenceMinutes(parsed.preferences?.ayahCustomMinutes ?? DEFAULT_PREFERENCES.ayahCustomMinutes),
       azkarCustomMinutes: clampCustomCadenceMinutes(parsed.preferences?.azkarCustomMinutes ?? DEFAULT_PREFERENCES.azkarCustomMinutes),
       duaaCustomMinutes: clampCustomCadenceMinutes(parsed.preferences?.duaaCustomMinutes ?? DEFAULT_PREFERENCES.duaaCustomMinutes),
@@ -469,6 +428,22 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
   });
 
   const isFocusing = timerRunning && timerMode === 'focus';
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
+    typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false
+  );
+  const preFullscreenScreenModeRef = useRef<'windowed' | 'maximized'>(
+    data.preferences.screenMode === 'maximized' ? 'maximized' : 'windowed'
+  );
+  const lastDarkBgRef = useRef<{ hex: string; name: string }>({
+    hex: data.preferences.theme === 'dark' ? data.preferences.bgColor : '#0B1513',
+    name: data.preferences.theme === 'dark' ? data.preferences.bgPresetName : 'Velvet Forest',
+  });
+  const lastLightBgRef = useRef<{ hex: string; name: string }>({
+    hex: data.preferences.theme === 'light' ? data.preferences.bgColor : '#F1FCF8',
+    name: data.preferences.theme === 'light' ? data.preferences.bgPresetName : 'Soft Mint',
+  });
+  const themeTransitionMountedRef = useRef(false);
+  const themeTransitionTimerRef = useRef<number | null>(null);
 
   const openAddTaskModal = useCallback((defaultDate?: string, defaultStartTime?: string) => {
     setAddTaskDefaultDate(defaultDate ?? getTodayISO());
@@ -786,86 +761,67 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
   );
   const levelInfo = useMemo(() => computeLevelFromXP(data.xp), [data.xp]);
 
-  // Apply live theme, bg color, accent color, font scale, corner roundness, RTL dir
-  // Uses exact Stitch Velvet Forest hex ladder when on default #0B1513
+  // Track user's preferred dark & light backgrounds when switching modes
+  useEffect(() => {
+    if (data.preferences.theme === 'dark') {
+      lastDarkBgRef.current = { hex: data.preferences.bgColor, name: data.preferences.bgPresetName };
+    } else {
+      lastLightBgRef.current = { hex: data.preferences.bgColor, name: data.preferences.bgPresetName };
+    }
+  }, [data.preferences.theme, data.preferences.bgColor, data.preferences.bgPresetName]);
+
+  // Apply live theme, bg color, accent color, companion accent, font scale, corner roundness, RTL dir
   useEffect(() => {
     const prefs = data.preferences;
     const root = document.documentElement;
-    const isDark = prefs.theme === 'dark';
 
-    root.classList.toggle('dark', isDark);
+    if (themeTransitionMountedRef.current) {
+      root.classList.add('nz-theme-transitioning');
+      if (themeTransitionTimerRef.current !== null) {
+        window.clearTimeout(themeTransitionTimerRef.current);
+      }
+      themeTransitionTimerRef.current = window.setTimeout(() => {
+        root.classList.remove('nz-theme-transitioning');
+        themeTransitionTimerRef.current = null;
+      }, 240);
+    } else {
+      themeTransitionMountedRef.current = true;
+    }
+
+    const tokens = resolveThemeTokens(prefs);
+    root.classList.toggle('dark', tokens.isDark);
     root.dir = prefs.language === 'ar' ? 'rtl' : 'ltr';
     root.lang = prefs.language;
 
-    const bg = prefs.bgColor.toUpperCase();
-    root.style.setProperty('--nz-bg', prefs.bgColor);
-    if (isDark) {
-      if (bg === '#0B1513') {
-        root.style.setProperty('--nz-surface-lowest', '#06100E');
-        root.style.setProperty('--nz-surface-low', '#131D1B');
-        root.style.setProperty('--nz-surface', '#17221F');
-        root.style.setProperty('--nz-surface-high', '#222C2A');
-        root.style.setProperty('--nz-surface-highest', '#2D3734');
-        root.style.setProperty('--nz-on-surface', '#DAE5E1');
-        root.style.setProperty('--nz-on-surface-variant', '#BACAC5');
-        root.style.setProperty('--nz-outline', '#859490');
-        root.style.setProperty('--nz-outline-variant', '#3C4A46');
-      } else {
-        root.style.setProperty('--nz-surface-lowest', shiftHex(prefs.bgColor, -6));
-        root.style.setProperty('--nz-surface-low', shiftHex(prefs.bgColor, 8));
-        root.style.setProperty('--nz-surface', shiftHex(prefs.bgColor, 13));
-        root.style.setProperty('--nz-surface-high', shiftHex(prefs.bgColor, 22));
-        root.style.setProperty('--nz-surface-highest', shiftHex(prefs.bgColor, 32));
-        root.style.setProperty('--nz-on-surface', '#DAE5E1');
-        root.style.setProperty('--nz-on-surface-variant', '#BACAC5');
-        root.style.setProperty('--nz-outline', '#859490');
-        root.style.setProperty('--nz-outline-variant', shiftHex(prefs.bgColor, 46));
-      }
-      root.style.setProperty('--nz-primary', prefs.accentColor);
-      root.style.setProperty('--nz-primary-container', prefs.accentColor);
-      root.style.setProperty('--nz-on-primary', '#003823');
-      root.style.setProperty('--nz-on-primary-container', '#003823');
-      root.style.setProperty('--nz-secondary', '#FFB2B9');
-      root.style.setProperty('--nz-secondary-container', '#891933');
-      root.style.setProperty('--nz-on-secondary-container', '#FFD9DC');
-    } else {
-      if (bg === '#F1FCF8') {
-        root.style.setProperty('--nz-surface-lowest', '#FFFFFF');
-        root.style.setProperty('--nz-surface-low', '#EBF6F2');
-        root.style.setProperty('--nz-surface', '#E5F0EC');
-        root.style.setProperty('--nz-surface-high', '#DFEBE7');
-        root.style.setProperty('--nz-surface-highest', '#DAE5E1');
-        root.style.setProperty('--nz-on-surface', '#131D1B');
-        root.style.setProperty('--nz-on-surface-variant', '#3C4A46');
-        root.style.setProperty('--nz-outline', '#6B7A76');
-        root.style.setProperty('--nz-outline-variant', '#BACAC5');
-      } else {
-        root.style.setProperty('--nz-surface-lowest', '#FFFFFF');
-        root.style.setProperty('--nz-surface-low', shiftHex(prefs.bgColor, -4));
-        root.style.setProperty('--nz-surface', shiftHex(prefs.bgColor, -9));
-        root.style.setProperty('--nz-surface-high', shiftHex(prefs.bgColor, -15));
-        root.style.setProperty('--nz-surface-highest', shiftHex(prefs.bgColor, -21));
-        root.style.setProperty('--nz-on-surface', '#131D1B');
-        root.style.setProperty('--nz-on-surface-variant', '#3C4A46');
-        root.style.setProperty('--nz-outline', '#6B7A76');
-        root.style.setProperty('--nz-outline-variant', shiftHex(prefs.bgColor, -38));
-      }
-      root.style.setProperty('--nz-primary', prefs.accentColor.toUpperCase() === '#04E199' ? '#006C47' : prefs.accentColor);
-      root.style.setProperty('--nz-primary-container', prefs.accentColor);
-      root.style.setProperty('--nz-on-primary', '#FFFFFF');
-      root.style.setProperty('--nz-on-primary-container', '#003823');
-      root.style.setProperty('--nz-secondary', '#A93349');
-      root.style.setProperty('--nz-secondary-container', '#FE7488');
-      root.style.setProperty('--nz-on-secondary-container', '#730425');
-    }
+    root.style.setProperty('--nz-bg', tokens.bg);
+    root.style.setProperty('--nz-surface-lowest', tokens.surfaceLowest);
+    root.style.setProperty('--nz-surface-low', tokens.surfaceLow);
+    root.style.setProperty('--nz-surface', tokens.surface);
+    root.style.setProperty('--nz-surface-high', tokens.surfaceHigh);
+    root.style.setProperty('--nz-surface-highest', tokens.surfaceHighest);
+    root.style.setProperty('--nz-on-surface', tokens.onSurface);
+    root.style.setProperty('--nz-on-surface-variant', tokens.onSurfaceVariant);
+    root.style.setProperty('--nz-outline', tokens.outline);
+    root.style.setProperty('--nz-outline-variant', tokens.outlineVariant);
 
-    const activeAccentHex = isDark
-      ? prefs.accentColor
-      : prefs.accentColor.toUpperCase() === '#04E199'
-        ? '#006C47'
-        : prefs.accentColor;
-    root.style.setProperty('--nz-accent-rgb', hexToRgbTuple(activeAccentHex));
-    root.style.setProperty('--nz-icon-filter', computeIconFilter(prefs.accentColor));
+    root.style.setProperty('--nz-primary', tokens.primary);
+    root.style.setProperty('--nz-on-primary', tokens.onPrimary);
+    root.style.setProperty('--nz-primary-container', tokens.primaryContainer);
+    root.style.setProperty('--nz-on-primary-container', tokens.onPrimaryContainer);
+
+    root.style.setProperty('--nz-secondary', tokens.secondary);
+    root.style.setProperty('--nz-on-secondary', tokens.onSecondary);
+    root.style.setProperty('--nz-secondary-container', tokens.secondaryContainer);
+    root.style.setProperty('--nz-on-secondary-container', tokens.onSecondaryContainer);
+
+    root.style.setProperty('--nz-gold', tokens.gold);
+    root.style.setProperty('--nz-on-gold', tokens.onGold);
+    root.style.setProperty('--nz-gold-rgb', tokens.goldRgb);
+    root.style.setProperty('--nz-tertiary', tokens.tertiary);
+    root.style.setProperty('--nz-tertiary-container', tokens.tertiaryContainer);
+
+    root.style.setProperty('--nz-accent-rgb', tokens.accentRgb);
+    root.style.setProperty('--nz-icon-filter', tokens.iconFilter);
 
     const intensityMap = {
       subtle: { glow: '0.09', gold: '0.048', dot: '0.16', pattern: '0.048' },
@@ -891,6 +847,14 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty('--nz-radius-md', radii.md);
     root.style.setProperty('--nz-radius-lg', radii.lg);
   }, [data.preferences]);
+
+  useEffect(() => {
+    return () => {
+      if (themeTransitionTimerRef.current !== null) {
+        window.clearTimeout(themeTransitionTimerRef.current);
+      }
+    };
+  }, []);
 
   // Taskbar / Document title badge sync
   useEffect(() => {
@@ -987,7 +951,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const appendActivity = (list: ActivityEntry[], entry: Omit<ActivityEntry, 'id' | 'timestamp'>): ActivityEntry[] => {
-    return [{ ...entry, id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, timestamp: new Date().toISOString() }, ...list].slice(0, 60);
+    return [{ ...entry, id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, timestamp: new Date().toISOString() }, ...list].slice(0, 200);
   };
 
   const pushNotification = useCallback(
@@ -1099,19 +1063,27 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       const xpGain = session.mode === 'focus' ? Math.max(10, Math.round(session.durationMin * 1.2)) : 0;
       setData((prev) => {
         const ar = prev.preferences.language === 'ar';
+        const activityTitle =
+          session.mode === 'focus'
+            ? ar
+              ? `جلسة تركيز · ${session.taskTitle || 'تركيز عميق'} (${session.durationMin}د)`
+              : `Focus session · ${session.taskTitle || 'Deep focus'} (${session.durationMin}m)`
+            : session.mode === 'long-break'
+              ? ar
+                ? `استراحة طويلة (${session.durationMin}د)`
+                : `Long break (${session.durationMin}m)`
+              : ar
+                ? `استراحة قصيرة (${session.durationMin}د)`
+                : `Short break (${session.durationMin}m)`;
         return {
           ...prev,
           sessions: [entry, ...prev.sessions],
           xp: prev.xp + xpGain,
-          activityLog: xpGain > 0
-            ? appendActivity(prev.activityLog, {
-                kind: 'focus',
-                title: ar
-                  ? `جلسة تركيز · ${session.taskTitle || 'تركيز عميق'} (${session.durationMin}د)`
-                  : `Focus session · ${session.taskTitle || 'Deep focus'} (${session.durationMin}m)`,
-                xp: xpGain,
-              })
-            : prev.activityLog,
+          activityLog: appendActivity(prev.activityLog, {
+            kind: 'focus',
+            title: activityTitle,
+            xp: xpGain,
+          }),
         };
       });
       if (xpGain > 0) {
@@ -1188,6 +1160,24 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       }
       playVoiceCue('focus-complete', data.preferences);
     } else {
+      const configuredBreakMin =
+        timerMode === 'long-break' ? (data.pomodoroLongMin ?? 15) : (data.pomodoroShortMin ?? 5);
+      const breakTotalSec = configuredBreakMin * 60;
+      const breakElapsedSec = Math.max(0, breakTotalSec - timerSecondsLeft);
+      const loggedBreakMin =
+        manualEarly && breakElapsedSec >= 60
+          ? Math.max(1, Math.round(breakElapsedSec / 60))
+          : manualEarly
+            ? 0
+            : configuredBreakMin;
+      if (loggedBreakMin > 0) {
+        logFocusSession({
+          taskId: task?.id,
+          taskTitle: isAr ? 'استراحة' : 'Break recovery',
+          mode: timerMode,
+          durationMin: loggedBreakMin,
+        });
+      }
       void pushNotification(
         isAr ? 'انتهت الاستراحة' : 'Break finished',
         isAr ? 'جاهز للعودة إلى جلسة التركيز التالية.' : 'Ready to return to your next focus session.',
@@ -1604,13 +1594,6 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
                 popupKind: 'prayer',
                 timestamp: ev.scheduledHHMM,
                 skipIfNativeScheduled: true,
-                actions: [
-                  {
-                    id: `mark-prayed:${ev.prayerKey}`,
-                    label: isAr ? 'تمت الصلاة' : 'Mark Prayed',
-                    variant: 'primary',
-                  },
-                ],
               }
             );
           } else if (ev.kind === 'post-prayer-azkar' && !quiet) {
@@ -1838,6 +1821,21 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const switchThemeMode = useCallback((mode: 'dark' | 'light') => {
+    setData((prev) => {
+      const fallback = mode === 'dark' ? lastDarkBgRef.current : lastLightBgRef.current;
+      return {
+        ...prev,
+        preferences: {
+          ...prev.preferences,
+          theme: mode,
+          bgColor: fallback.hex,
+          bgPresetName: fallback.name,
+        },
+      };
+    });
+  }, []);
+
   const completeOnboarding = useCallback((patch: Partial<PreferencesState>) => {
     setData((prev) => ({
       ...prev,
@@ -2062,6 +2060,160 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     );
   }, [data.tasks, isAr, showToast]);
 
+  const batchCompleteTasks = useCallback(
+    (ids: string[]) => {
+      const idSet = new Set(ids);
+      const targets = data.tasks.filter((t) => idSet.has(t.id) && !t.completed);
+      if (targets.length === 0) return;
+
+      const prevSnapshots = new Map(targets.map((t) => [t.id, t]));
+      const nowIso = new Date().toISOString();
+      const xpGain = targets.reduce((sum, t) => sum + (t.xpAwarded ? 0 : 25), 0);
+
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          prevSnapshots.has(t.id)
+            ? { ...t, completed: true, failed: false, completedAt: nowIso, xpAwarded: true }
+            : t
+        ),
+        xp: prev.xp + xpGain,
+        activityLog:
+          xpGain > 0
+            ? appendActivity(prev.activityLog, {
+                kind: 'task',
+                title: isAr
+                  ? `إكمال ${targets.length} مهام`
+                  : `Completed ${targets.length} task${targets.length === 1 ? '' : 's'}`,
+                xp: xpGain,
+              })
+            : prev.activityLog,
+      }));
+
+      if (xpGain > 0) {
+        playVoiceCue('task-done', data.preferences);
+      }
+
+      const msg = isAr
+        ? `تم إكمال ${targets.length} ${targets.length === 1 ? 'مهمة' : 'مهام'}${xpGain > 0 ? ` · +${xpGain} XP` : ''}`
+        : `${targets.length} task${targets.length === 1 ? '' : 's'} completed${xpGain > 0 ? ` · +${xpGain} XP` : ''}`;
+
+      showToast(msg, 'success', {
+        undoLabel: isAr ? 'تراجع' : 'Undo',
+        onUndo: () => {
+          setData((prev) => ({
+            ...prev,
+            tasks: prev.tasks.map((t) => prevSnapshots.get(t.id) ?? t),
+            xp: Math.max(0, prev.xp - xpGain),
+          }));
+        },
+      });
+    },
+    [data.tasks, data.preferences, isAr, showToast]
+  );
+
+  const batchMoveTasksToToday = useCallback(
+    (ids: string[]) => {
+      const today = getTodayISO();
+      const idSet = new Set(ids);
+      const targets = data.tasks.filter((t) => idSet.has(t.id) && (t.dueDate !== today || t.failed));
+      if (targets.length === 0) return;
+
+      const prevSnapshots = new Map(
+        targets.map((t) => [t.id, { dueDate: t.dueDate, failed: t.failed }])
+      );
+
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          prevSnapshots.has(t.id) ? { ...t, dueDate: today, failed: false } : t
+        ),
+      }));
+
+      showToast(
+        isAr
+          ? `تم نقل ${targets.length} ${targets.length === 1 ? 'مهمة' : 'مهام'} إلى اليوم`
+          : `${targets.length} task${targets.length === 1 ? '' : 's'} moved to today`,
+        'success',
+        {
+          undoLabel: isAr ? 'تراجع' : 'Undo',
+          onUndo: () => {
+            setData((prev) => ({
+              ...prev,
+              tasks: prev.tasks.map((t) => {
+                const snap = prevSnapshots.get(t.id);
+                return snap ? { ...t, dueDate: snap.dueDate, failed: snap.failed } : t;
+              }),
+            }));
+          },
+        }
+      );
+    },
+    [data.tasks, isAr, showToast]
+  );
+
+  const batchClearFailedTasks = useCallback(
+    (ids: string[]) => {
+      const idSet = new Set(ids);
+      const targets = data.tasks.filter((t) => idSet.has(t.id) && t.failed);
+      if (targets.length === 0) return;
+
+      const affectedIds = new Set(targets.map((t) => t.id));
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) => (affectedIds.has(t.id) ? { ...t, failed: false } : t)),
+      }));
+
+      showToast(
+        isAr
+          ? `تمت إزالة علامة الفوات عن ${targets.length} ${targets.length === 1 ? 'مهمة' : 'مهام'}`
+          : `Cleared missed flag on ${targets.length} task${targets.length === 1 ? '' : 's'}`,
+        'info',
+        {
+          undoLabel: isAr ? 'تراجع' : 'Undo',
+          onUndo: () => {
+            setData((prev) => ({
+              ...prev,
+              tasks: prev.tasks.map((t) => (affectedIds.has(t.id) ? { ...t, failed: true } : t)),
+            }));
+          },
+        }
+      );
+    },
+    [data.tasks, isAr, showToast]
+  );
+
+  const batchDeleteTasks = useCallback(
+    (ids: string[]) => {
+      const idSet = new Set(ids);
+      const removed = data.tasks.filter((t) => idSet.has(t.id));
+      if (removed.length === 0) return;
+
+      setData((prev) => ({ ...prev, tasks: prev.tasks.filter((t) => !idSet.has(t.id)) }));
+      if (taskDetailsId && idSet.has(taskDetailsId)) {
+        setTaskDetailsId(null);
+      }
+
+      showToast(
+        isAr
+          ? `تم حذف ${removed.length} ${removed.length === 1 ? 'مهمة' : 'مهام'}`
+          : `${removed.length} task${removed.length === 1 ? '' : 's'} deleted`,
+        'info',
+        {
+          undoLabel: isAr ? 'تراجع' : 'Undo',
+          onUndo: () => {
+            setData((prev) => {
+              const existing = new Set(prev.tasks.map((t) => t.id));
+              const restore = removed.filter((t) => !existing.has(t.id));
+              return { ...prev, tasks: [...restore, ...prev.tasks] };
+            });
+          },
+        }
+      );
+    },
+    [data.tasks, isAr, showToast, taskDetailsId]
+  );
+
   const replaceTasks = useCallback((tasks: TaskItem[]) => {
     setData((prev) => ({ ...prev, tasks }));
   }, []);
@@ -2096,19 +2248,48 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleTaskSubtask = useCallback((taskId: string, subtaskId: string) => {
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) => {
+    setData((prev) => {
+      let xpDelta = 0;
+      let subtaskTitle = '';
+      let taskTitle = '';
+      const ar = prev.preferences.language === 'ar';
+      const tasks = prev.tasks.map((t) => {
         if (t.id !== taskId || !t.subtasks) return t;
-        const subtasks = t.subtasks.map((s) => (s.id === subtaskId ? { ...s, done: !s.done } : s));
+        const subtasks = t.subtasks.map((s) => {
+          if (s.id !== subtaskId) return s;
+          const nextDone = !s.done;
+          let xpAwarded = s.xpAwarded;
+          if (nextDone && !s.xpAwarded) {
+            xpDelta = 5;
+            xpAwarded = true;
+            subtaskTitle = s.title;
+            taskTitle = t.title;
+          }
+          return { ...s, done: nextDone, xpAwarded };
+        });
         return {
           ...t,
           subtasks,
           stepsDone: subtasks.filter((s) => s.done).length,
           totalSteps: subtasks.length,
         };
-      }),
-    }));
+      });
+      return {
+        ...prev,
+        tasks,
+        xp: prev.xp + xpDelta,
+        activityLog:
+          xpDelta > 0
+            ? appendActivity(prev.activityLog, {
+                kind: 'task',
+                title: ar
+                  ? `خطوة "${subtaskTitle}" · ${taskTitle}`
+                  : `Completed step "${subtaskTitle}" · ${taskTitle}`,
+                xp: xpDelta,
+              })
+            : prev.activityLog,
+      };
+    });
   }, []);
 
   const addTaskSubtask = useCallback((taskId: string, title: string) => {
@@ -2147,8 +2328,9 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
 
   const addHabit = useCallback(
     (name: string, nameAr: string, category: TaskCategory, targetPerWeek: number, listId: string, spiritual = false) => {
+      const uid = `h-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const habit: HabitItem = {
-        id: `h-${Date.now()}`,
+        id: uid,
         name,
         nameAr: nameAr || name,
         category,
@@ -2158,23 +2340,67 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         spiritual,
       };
       setData((prev) => ({ ...prev, habits: [...prev.habits, habit] }));
-      showToast(isAr ? `تمت إضافة العادة "${name}"` : `Added habit "${name}"`);
+      showToast(isAr ? `تمت إضافة العادة "${nameAr || name}"` : `Added habit "${name}"`);
     },
     [isAr, showToast]
+  );
+
+  const addHabitPresets = useCallback(
+    (
+      presets: Array<{ name: string; nameAr: string; category: TaskCategory; targetPerWeek: number; spiritual?: boolean }>,
+      listId: string
+    ) => {
+      const existingKeys = new Set(
+        data.habits.flatMap((h) => [h.name.trim().toLowerCase(), h.nameAr.trim().toLowerCase()])
+      );
+      const now = Date.now();
+      const toAdd: HabitItem[] = [];
+      presets.forEach((p, idx) => {
+        const enKey = p.name.trim().toLowerCase();
+        const arKey = p.nameAr.trim().toLowerCase();
+        if (existingKeys.has(enKey) || existingKeys.has(arKey)) return;
+        existingKeys.add(enKey);
+        existingKeys.add(arKey);
+        toAdd.push({
+          id: `h-${now}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+          name: p.name,
+          nameAr: p.nameAr || p.name,
+          category: p.category,
+          listId,
+          targetPerWeek: p.targetPerWeek,
+          completedDates: [],
+          spiritual: Boolean(p.spiritual),
+        });
+      });
+      if (toAdd.length === 0) return 0;
+      setData((prev) => ({ ...prev, habits: [...prev.habits, ...toAdd] }));
+      if (toAdd.length === 1) {
+        const one = toAdd[0];
+        showToast(isAr ? `تمت إضافة "${one.nameAr || one.name}"` : `Added "${one.name}"`);
+      } else {
+        showToast(isAr ? `تمت إضافة ${toAdd.length} عادات جاهزة` : `Added ${toAdd.length} preset habits`);
+      }
+      return toAdd.length;
+    },
+    [data.habits, isAr, showToast]
   );
 
   const toggleHabitDate = useCallback((id: string, date: string) => {
     setData((prev) => {
       let xpDelta = 0;
-      let habitName = '';
+      let checkedHabitName = '';
+      let checkedOnDate = false;
       const ar = prev.preferences.language === 'ar';
       const today = getTodayISO();
       const habits = prev.habits.map((h) => {
         if (h.id !== id) return h;
         const exists = h.completedDates.includes(date);
-        if (!exists && date === today) {
-          xpDelta = 15;
-          habitName = ar ? h.nameAr : h.name;
+        if (!exists) {
+          checkedOnDate = true;
+          checkedHabitName = ar ? h.nameAr : h.name;
+          if (date === today) {
+            xpDelta = 15;
+          }
         }
         return {
           ...h,
@@ -2182,14 +2408,16 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         };
       });
 
-      let activityLog =
-        xpDelta > 0
-          ? appendActivity(prev.activityLog, {
-              kind: 'habit',
-              title: ar ? `إنجاز "${habitName}"` : `Checked off "${habitName}"`,
-              xp: xpDelta,
-            })
-          : prev.activityLog;
+      let activityLog = checkedOnDate
+        ? appendActivity(prev.activityLog, {
+            kind: 'habit',
+            title:
+              date === today
+                ? ar ? `إنجاز "${checkedHabitName}"` : `Checked off "${checkedHabitName}"`
+                : ar ? `تسجيل "${checkedHabitName}" (${date})` : `Logged "${checkedHabitName}" (${date})`,
+            xp: xpDelta,
+          })
+        : prev.activityLog;
 
       // Real weekly XP milestones (awarded once per ISO week)
       const weekKey = getWeekStartISO(today);
@@ -2547,15 +2775,57 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     [inspectBackupJSON, applyParsedBackup]
   );
 
+  // Track real browser fullscreen state across Esc exits, F11, and button toggles
+  useEffect(() => {
+    const syncFullscreen = () => {
+      const active = Boolean(document.fullscreenElement);
+      setIsFullscreen(active);
+      setData((prev) => {
+        if (active) {
+          if (prev.preferences.screenMode !== 'fullscreen') {
+            preFullscreenScreenModeRef.current =
+              prev.preferences.screenMode === 'maximized' ? 'maximized' : 'windowed';
+            return { ...prev, preferences: { ...prev.preferences, screenMode: 'fullscreen' } };
+          }
+          return prev;
+        }
+        if (prev.preferences.screenMode === 'fullscreen') {
+          return {
+            ...prev,
+            preferences: { ...prev.preferences, screenMode: preFullscreenScreenModeRef.current },
+          };
+        }
+        return prev;
+      });
+    };
+
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
   const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-      updatePreferences({ screenMode: 'fullscreen' });
+      if (data.preferences.screenMode !== 'fullscreen') {
+        preFullscreenScreenModeRef.current =
+          data.preferences.screenMode === 'maximized' ? 'maximized' : 'windowed';
+      }
+      const req = document.documentElement.requestFullscreen?.();
+      if (req) {
+        req
+          .then(() => setIsFullscreen(true))
+          .catch(() => {
+            setIsFullscreen(false);
+          });
+      }
     } else {
-      document.exitFullscreen?.().catch(() => {});
-      updatePreferences({ screenMode: 'windowed' });
+      const exit = document.exitFullscreen?.();
+      if (exit) {
+        exit
+          .then(() => setIsFullscreen(false))
+          .catch(() => {});
+      }
     }
-  }, [updatePreferences]);
+  }, [data.preferences.screenMode]);
 
   const handleWindowControl = useCallback(
     (action: 'minimize' | 'maximize' | 'close') => {
@@ -2649,6 +2919,8 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     extendTimerMinutes,
     completeTimerSession,
     isFocusing,
+    isFullscreen,
+    switchThemeMode,
     updatePreferences,
     resetPreferences,
     completeOnboarding,
@@ -2659,6 +2931,10 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     duplicateTask,
     deleteTask,
     clearCompletedTasks,
+    batchCompleteTasks,
+    batchMoveTasksToToday,
+    batchClearFailedTasks,
+    batchDeleteTasks,
     replaceTasks,
     restoreDataSnapshot,
     carryOverTasksToTomorrow,
@@ -2666,6 +2942,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     addTaskSubtask,
     deleteTaskSubtask,
     addHabit,
+    addHabitPresets,
     toggleHabitDate,
     deleteHabit,
     addHabitList,

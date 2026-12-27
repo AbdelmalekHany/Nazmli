@@ -23,6 +23,7 @@ export function Sidebar() {
     cycleTasbihPhrase,
     setTasbihPhrase,
     updatePreferences,
+    switchThemeMode,
     requestOSNotifications,
     focusPlannerAssistant,
   } = useNazmli();
@@ -73,11 +74,11 @@ export function Sidebar() {
 
   return (
     <aside
-      className={`bg-nz-surface-low border-e border-nz-outline-variant/80 transition-all duration-150 shrink-0 ${
+      className={`wails-no-drag bg-nz-surface-low border-e border-nz-outline-variant/80 transition-all duration-150 shrink-0 ${
         sidebarCollapsed ? 'w-[68px]' : 'w-[210px] xl:w-[236px] 2xl:w-[256px]'
       }`}
     >
-      <div className="sticky top-[52px] h-[calc(100vh-52px)] overflow-y-auto px-2.5 py-2 flex flex-col justify-between gap-2">
+      <div className="h-full overflow-y-auto px-2.5 py-2 flex flex-col justify-between gap-2">
         {/* Top uncategorized primary navigation with counts & live running Focus pill */}
         <nav aria-label={isAr ? 'القائمة الرئيسية' : 'Primary Navigation'} className="flex flex-col gap-0.5 shrink-0">
           {navItems.map((item) => {
@@ -89,11 +90,11 @@ export function Sidebar() {
                 onClick={() => setActiveView(item.id)}
                 title={sidebarCollapsed ? item.label : undefined}
                 aria-current={active ? 'page' : undefined}
-                className={`group flex items-center ${
+                className={`group nz-nav-glow flex items-center ${
                   sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3'
-                } py-1.5 rounded-[var(--nz-radius)] transition-colors duration-120 whitespace-nowrap ${
+                } py-1.5 rounded-[var(--nz-radius)] whitespace-nowrap ${
                   active
-                    ? 'bg-nz-surface-highest text-nz-primary shadow-[inset_0_0_0_1px_rgba(var(--nz-accent-rgb),0.18)]'
+                    ? 'bg-nz-surface-highest text-nz-primary nz-active-glow'
                     : 'text-nz-on-surface-variant hover:bg-nz-surface hover:text-nz-on-surface'
                 }`}
               >
@@ -236,7 +237,7 @@ export function Sidebar() {
                 <button
                   type="button"
                   onClick={tapTasbih}
-                  className="w-full py-1 px-3 rounded-[var(--nz-radius)] bg-nz-surface-low border border-nz-primary/40 hover:bg-nz-primary hover:text-nz-on-primary text-nz-primary font-label text-[12px] font-semibold flex items-center justify-center gap-1 transition-colors active:scale-[0.98]"
+                  className="nz-glow-chip w-full py-1 px-3 rounded-[var(--nz-radius)] bg-nz-surface-low border border-nz-primary/40 hover:bg-nz-primary hover:text-nz-on-primary text-nz-primary font-label text-[12px] font-semibold flex items-center justify-center gap-1"
                 >
                   <Icon name="add" size={13} />
                   <span>{t.tasbih.count}</span>
@@ -268,15 +269,11 @@ export function Sidebar() {
                       {t.quickAccess.islamicMode}
                     </span>
                     <span
-                      className={`w-8 h-4 rounded-full p-0.5 flex items-center shrink-0 transition-colors ${
-                        data.preferences.islamicMode && !confirmIslamicOff
-                          ? 'bg-nz-primary justify-end'
-                          : confirmIslamicOff
-                            ? 'bg-gold justify-end'
-                            : 'bg-nz-surface-highest border border-nz-outline-variant justify-start'
-                      }`}
+                      data-checked={data.preferences.islamicMode}
+                      data-tone={confirmIslamicOff ? 'gold' : undefined}
+                      className="nz-switch-track nz-switch-track-sm w-8 h-4"
                     >
-                      <span className={`w-3 h-3 rounded-full ${data.preferences.islamicMode ? 'bg-nz-on-primary' : 'bg-nz-on-surface-variant'}`} />
+                      <span className="nz-switch-knob w-3 h-3" />
                     </span>
                   </button>
                   {confirmIslamicOff && (
@@ -295,24 +292,30 @@ export function Sidebar() {
                     {t.quickAccess.theme}
                   </span>
                   <div
-                    className="inline-flex items-center p-0.5 rounded-[var(--nz-radius)] bg-nz-surface-low border border-nz-outline-variant shrink-0"
+                    className="nz-seg-group grid-cols-2 shrink-0 min-w-[92px]"
                     role="group"
                     aria-label="Theme"
                   >
+                    <span
+                      aria-hidden="true"
+                      className={`nz-seg-thumb w-[calc(50%-2px)] ${
+                        data.preferences.theme === 'light' ? 'translate-x-full rtl:-translate-x-full' : 'translate-x-0'
+                      }`}
+                    />
                     <button
                       type="button"
-                      onClick={() => updatePreferences({ theme: 'dark', bgColor: '#0B1513', bgPresetName: 'Velvet Forest' })}
-                      className={`px-2 py-0.5 rounded-[var(--nz-radius-sm)] font-label text-[11px] leading-none transition-colors ${
-                        data.preferences.theme === 'dark' ? 'bg-nz-surface-highest text-nz-primary' : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                      onClick={() => switchThemeMode('dark')}
+                      className={`nz-seg-btn px-2 py-0.5 rounded-[var(--nz-radius-sm)] font-label text-[11px] leading-none text-center ${
+                        data.preferences.theme === 'dark' ? 'text-nz-primary font-semibold' : 'text-nz-on-surface-variant hover:text-nz-on-surface'
                       }`}
                     >
                       {t.quickAccess.dark}
                     </button>
                     <button
                       type="button"
-                      onClick={() => updatePreferences({ theme: 'light', bgColor: '#F1FCF8', bgPresetName: 'Soft Mint' })}
-                      className={`px-2 py-0.5 rounded-[var(--nz-radius-sm)] font-label text-[11px] leading-none transition-colors ${
-                        data.preferences.theme === 'light' ? 'bg-nz-surface-highest text-nz-primary' : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                      onClick={() => switchThemeMode('light')}
+                      className={`nz-seg-btn px-2 py-0.5 rounded-[var(--nz-radius-sm)] font-label text-[11px] leading-none text-center ${
+                        data.preferences.theme === 'light' ? 'text-nz-primary font-semibold' : 'text-nz-on-surface-variant hover:text-nz-on-surface'
                       }`}
                     >
                       {t.quickAccess.light}
@@ -331,13 +334,10 @@ export function Sidebar() {
                     {t.quickAccess.notifications}
                   </span>
                   <span
-                    className={`w-8 h-4 rounded-full p-0.5 flex items-center shrink-0 transition-colors ${
-                      data.preferences.notificationsEnabled
-                        ? 'bg-nz-primary justify-end'
-                        : 'bg-nz-surface-highest border border-nz-outline-variant justify-start'
-                    }`}
+                    data-checked={data.preferences.notificationsEnabled}
+                    className="nz-switch-track nz-switch-track-sm w-8 h-4"
                   >
-                    <span className={`w-3 h-3 rounded-full ${data.preferences.notificationsEnabled ? 'bg-nz-on-primary' : 'bg-nz-on-surface-variant'}`} />
+                    <span className="nz-switch-knob w-3 h-3" />
                   </span>
                 </button>
               </div>
@@ -369,24 +369,41 @@ export function Sidebar() {
         {/* Bottom Controls: EN/عربي, Ask Nazmli -> Planner Assistant, Preferences */}
         <div className="flex flex-col gap-1 pt-2 border-t border-nz-outline-variant/60 shrink-0">
           {!sidebarCollapsed && (
-            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant" role="group" aria-label="Language">
+            <div className="flex items-center gap-1.5">
+              <div className="nz-seg-group flex-1 min-w-0 grid-cols-2 bg-nz-surface" role="group" aria-label="Language">
+                <span
+                  aria-hidden="true"
+                  className={`nz-seg-thumb w-[calc(50%-2px)] ${
+                    data.preferences.language === 'ar' ? 'translate-x-full rtl:-translate-x-full' : 'translate-x-0'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => updatePreferences({ language: 'en' })}
+                  className={`nz-seg-btn py-1 rounded-[var(--nz-radius-sm)] font-label text-[12px] font-semibold ${
+                    data.preferences.language === 'en' ? 'text-nz-primary' : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                  }`}
+                >
+                  EN
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updatePreferences({ language: 'ar' })}
+                  className={`nz-seg-btn py-1 rounded-[var(--nz-radius-sm)] font-arabic text-[14px] leading-none ${
+                    data.preferences.language === 'ar' ? 'text-nz-primary' : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                  }`}
+                >
+                  عربي
+                </button>
+              </div>
               <button
                 type="button"
-                onClick={() => updatePreferences({ language: 'en' })}
-                className={`py-0.5 rounded-[var(--nz-radius-sm)] font-label text-[12px] font-semibold transition-colors ${
-                  data.preferences.language === 'en' ? 'bg-nz-surface-highest text-nz-primary' : 'text-nz-on-surface-variant hover:text-nz-on-surface'
-                }`}
+                onClick={() => setSidebarCollapsed(true)}
+                aria-label={isAr ? 'طي القائمة الجانبية' : 'Collapse sidebar'}
+                title={isAr ? 'طي القائمة الجانبية' : 'Collapse sidebar'}
+                className="w-[30px] h-[30px] shrink-0 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/80 text-nz-on-surface-variant hover:text-nz-primary hover:border-nz-primary/40 hover:bg-nz-surface-high flex items-center justify-center transition-colors"
               >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => updatePreferences({ language: 'ar' })}
-                className={`py-0.5 rounded-[var(--nz-radius-sm)] font-arabic text-[14px] leading-none transition-colors ${
-                  data.preferences.language === 'ar' ? 'bg-nz-surface-highest text-nz-primary' : 'text-nz-on-surface-variant hover:text-nz-on-surface'
-                }`}
-              >
-                عربي
+                <SidebarIcon name="expand" size={16} className="rotate-180 rtl:rotate-0" />
               </button>
             </div>
           )}
@@ -395,35 +412,47 @@ export function Sidebar() {
             type="button"
             onClick={focusPlannerAssistant}
             title={sidebarCollapsed ? t.askNazmli : (isAr ? 'الانتقال إلى مساعد نظملي في المخطط' : 'Jump to Nazmli Assistant in Planner')}
-            className={`w-full flex items-center ${
-              sidebarCollapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
-            } py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:border-nz-primary/50 hover:bg-nz-surface-high transition-colors whitespace-nowrap`}
+            className={`group nz-btn-glow w-full flex items-center ${
+              sidebarCollapsed ? 'justify-center px-0' : 'justify-between gap-2 px-3'
+            } py-2 mt-1 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-semibold whitespace-nowrap`}
           >
-            <SidebarIcon name="ask" active size={17} className="text-nz-primary shrink-0" />
-            {!sidebarCollapsed && <span className="font-label text-[13px] font-medium truncate">{t.askNazmli}</span>}
+            <span className="flex items-center gap-2 min-w-0">
+              <SidebarIcon name="ask" size={16} className="shrink-0 text-nz-on-primary" />
+              {!sidebarCollapsed && <span className="font-label text-[13px] font-semibold truncate">{t.askNazmli}</span>}
+            </span>
+            {!sidebarCollapsed && (
+              <Icon
+                name="arrow_forward"
+                size={14}
+                strokeWidth={2.2}
+                className="shrink-0 opacity-80 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+              />
+            )}
           </button>
 
-          <button
-            type="button"
-            onClick={() => setActiveView('preferences')}
-            aria-current={activeView === 'preferences' ? 'page' : undefined}
-            title={sidebarCollapsed ? t.nav.preferences : undefined}
-            className={`group w-full flex items-center ${
-              sidebarCollapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
-            } py-1.5 rounded-[var(--nz-radius)] transition-colors whitespace-nowrap ${
-              activeView === 'preferences'
-                ? 'bg-nz-surface-highest text-nz-primary shadow-[inset_0_0_0_1px_rgba(var(--nz-accent-rgb),0.18)]'
-                : 'text-nz-on-surface-variant hover:bg-nz-surface hover:text-nz-on-surface'
-            }`}
-          >
-            <SidebarIcon
-              name="preferences"
-              active={activeView === 'preferences'}
-              size={17}
-              className="shrink-0 transition-transform duration-150 group-hover:rotate-[18deg]"
-            />
-            {!sidebarCollapsed && <span className="font-label text-[13px] font-medium truncate">{t.nav.preferences}</span>}
-          </button>
+          <div className="pt-1.5 mt-1 border-t border-nz-outline-variant/50">
+            <button
+              type="button"
+              onClick={() => setActiveView('preferences')}
+              aria-current={activeView === 'preferences' ? 'page' : undefined}
+              title={sidebarCollapsed ? t.nav.preferences : undefined}
+              className={`group nz-nav-glow w-full flex items-center ${
+                sidebarCollapsed ? 'justify-center px-0' : 'gap-2.5 px-3'
+              } py-1.5 rounded-[var(--nz-radius)] whitespace-nowrap ${
+                activeView === 'preferences'
+                  ? 'bg-nz-surface-highest text-nz-primary nz-active-glow'
+                  : 'text-nz-on-surface-variant hover:bg-nz-surface hover:text-nz-on-surface'
+              }`}
+            >
+              <SidebarIcon
+                name="preferences"
+                active={activeView === 'preferences'}
+                size={17}
+                className="shrink-0 transition-transform duration-150 group-hover:rotate-[18deg]"
+              />
+              {!sidebarCollapsed && <span className="font-label text-[13px] font-medium truncate">{t.nav.preferences}</span>}
+            </button>
+          </div>
         </div>
       </div>
     </aside>

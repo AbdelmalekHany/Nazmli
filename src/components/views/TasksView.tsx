@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNazmli } from '../../context/NazmliContext';
 import type { RepeatRule, TaskCategory, TaskPriority } from '../../types/nazmli';
-import { localizePriority, localizeRepeat } from '../../utils/i18n';
+import { localizeCategory, localizePriority, localizeRepeat } from '../../utils/i18n';
 import { CustomSelect } from '../CustomSelect';
+import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
 
 type SortOption = 'due' | 'priority' | 'duration' | 'title';
@@ -18,10 +19,16 @@ export function TasksView() {
   const {
     data,
     todayISO,
+    addTask,
     toggleTask,
+    toggleTaskSubtask,
     duplicateTask,
     deleteTask,
     clearCompletedTasks,
+    batchCompleteTasks,
+    batchMoveTasksToToday,
+    batchClearFailedTasks,
+    batchDeleteTasks,
     updateTask,
     setTaskDetailsId,
     openAddTaskModal,
@@ -37,6 +44,35 @@ export function TasksView() {
   const [priorityFilter, setPriorityFilter] = useState<'all' | TaskPriority>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | TaskCategory>('all');
   const [sortBy, setSortBy] = useState<SortOption>('due');
+
+  // Inline Quick Add state
+  const [quickTitle, setQuickTitle] = useState('');
+  const [quickTitleError, setQuickTitleError] = useState(false);
+  const quickInputRef = useRef<HTMLInputElement>(null);
+
+  // Expandable inline subtasks per task row
+  const [expandedTaskIds, setExpandedTaskIds] = useState<Set<string>>(() => new Set());
+
+  // Toggleable batch selection state
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+
+  // Auto-prune stale selected IDs when tasks change
+  useEffect(() => {
+    const validIds = new Set(data.tasks.map((t) => t.id));
+    setSelectedIds((prev) => {
+      let changed = false;
+      const next = new Set<string>();
+      prev.forEach((id) => {
+        if (validIds.has(id)) {
+          next.add(id);
+        } else {
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [data.tasks]);
 
   const overdueTasks = useMemo(
     () => data.tasks.filter((t) => !t.completed && t.dueDate < todayISO),
@@ -68,14 +104,56 @@ export function TasksView() {
 
   const moveOverdueToToday = () => {
     if (overdueTasks.length === 0) return;
-    overdueTasks.forEach((t) => updateTask(t.id, { dueDate: todayISO, failed: false }));
-    showToast(
-      isAr
-        ? `تم نقل ${overdueTasks.length} مهام متأخرة إلى اليوم`
-        : `Moved ${overdueTasks.length} overdue task${overdueTasks.length === 1 ? '' : 's'} to today`
-    );
+    batchMoveTasksToToday(overdueTasks.map((t) => t.id));
     if (statusFilter === 'overdue') setStatusFilter('active');
   };
+
+  const handleQuickAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = quickTitle.trim();
+    if (!clean) {
+      setQuickTitleError(true);
+      showToast(isAr ? 'اكتب اسم المهمة أولاً' : 'Enter a task name first', 'warning');
+      quickInputRef.current?.focus();
+      return;
+    }
+    setQuickTitleError(false);
+    addTask({
+      title: clean,
+      dueDate: todayISO,
+      durationMin: 30,
+      priority: priorityFilter === 'all' ? 'medium' : priorityFilter,
+      category: categoryFilter === 'all' ? 'work' : categoryFilter,
+    });
+    setQuickTitle('');
+  };
+
+  const toggleExpandedTask = (id: string) => {
+    setExpandedTaskIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectId = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const selectedArray = useMemo(() => Array.from(selectedIds), [selectedIds]);
+  const selectedTasks = useMemo(
+    () => data.tasks.filter((t) => selectedIds.has(t.id)),
+    [data.tasks, selectedIds]
+  );
+  const selectedIncompleteCount = selectedTasks.filter((t) => !t.completed).length;
+  const selectedMovableCount = selectedTasks.filter((t) => t.dueDate !== todayISO || t.failed).length;
+  const selectedFailedCount = selectedTasks.filter((t) => t.failed).length;
 
   const repeatingTasks = useMemo(
     () => data.tasks.filter((t) => t.repeat && t.repeat !== 'none'),
@@ -87,8 +165,15 @@ export function TasksView() {
   const highCount = data.tasks.filter((t) => !t.completed && t.priority === 'high').length;
   const totalEstMin = data.tasks.filter((t) => !t.completed).reduce((acc, t) => acc + t.durationMin, 0);
 
+  const resetAllFilters = () => {
+    setFilterText('');
+    setStatusFilter('all');
+    setPriorityFilter('all');
+    setCategoryFilter('all');
+  };
+
   return (
-    <div className="w-full min-h-[calc(100vh-108px)] flex flex-col">
+    <div className="w-full min-h-full flex flex-col">
       {/* Unboxed Header */}
       <header className="pb-4 border-b border-nz-outline-variant/75 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
@@ -106,7 +191,7 @@ export function TasksView() {
             <button
               type="button"
               onClick={moveOverdueToToday}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-secondary/45 font-label text-[12.5px] text-nz-secondary hover:bg-nz-secondary-container/25 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-secondary/45 font-label text-[12.5px] text-nz-secondary hover:bg-nz-secondary-container/25 transition-colors whitespace-nowrap shrink-0"
             >
               <Icon name="today" size={14} />
               <span>{isAr ? `نقل المتأخرة لليوم (${overdueTasks.length})` : `Move overdue (${overdueTasks.length})`}</span>
@@ -116,7 +201,7 @@ export function TasksView() {
             <button
               type="button"
               onClick={clearCompletedTasks}
-              className="px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12.5px] text-nz-on-surface-variant hover:text-nz-on-surface"
+              className="px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12.5px] text-nz-on-surface-variant hover:text-nz-on-surface whitespace-nowrap shrink-0"
             >
               {isAr ? `مسح المكتملة (${completedCount})` : `Clear completed (${completedCount})`}
             </button>
@@ -124,7 +209,7 @@ export function TasksView() {
           <button
             type="button"
             onClick={() => openAddTaskModal(todayISO)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold hover:opacity-90"
+            className="nz-btn-glow inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold whitespace-nowrap shrink-0"
           >
             <Icon name="add" size={15} />
             <span>{isAr ? 'إضافة مهمة' : 'Add Task'}</span>
@@ -134,42 +219,103 @@ export function TasksView() {
 
       {/* Unboxed Full-Height Split Layout */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
-        {/* LEFT: Hairline Task List */}
-        <section className="lg:col-span-8 lg:pe-6 py-4 flex flex-col gap-3 lg:border-e border-nz-outline-variant/75">
-          {/* Search & Filters */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-nz-outline-variant/55">
-            <div className="inline-flex items-center p-0.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant">
-              {(['all', 'active', 'overdue', 'completed'] as const).map((s) => (
+        {/* LEFT: Quick Add, Filters, Batch Bar, Hairline Task List */}
+        <section className="lg:col-span-8 lg:pe-6 py-4 flex flex-col gap-3.5 lg:border-e border-nz-outline-variant/75">
+          {/* Quick Add Bar */}
+          <form onSubmit={handleQuickAdd} className="flex flex-col gap-1">
+            <div className="flex items-center gap-2">
+              <input
+                ref={quickInputRef}
+                type="text"
+                value={quickTitle}
+                aria-invalid={quickTitleError}
+                onChange={(e) => {
+                  setQuickTitle(e.target.value);
+                  if (quickTitleError && e.target.value.trim()) setQuickTitleError(false);
+                }}
+                placeholder={
+                  isAr
+                    ? 'إضافة سريعة لليوم...'
+                    : 'Quick add a task for today...'
+                }
+                className={`flex-1 min-w-0 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border font-body text-[13.5px] text-nz-on-surface placeholder:text-nz-on-surface-variant/80 focus:outline-none transition-colors ${
+                  quickTitleError
+                    ? 'border-nz-secondary focus:border-nz-secondary'
+                    : 'border-nz-outline-variant focus:border-nz-primary'
+                }`}
+              />
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[13px] font-semibold text-nz-primary hover:border-nz-primary hover:bg-nz-primary/10 transition-colors whitespace-nowrap shrink-0"
+              >
+                <Icon name="add" size={14} />
+                <span>{isAr ? 'إضافة' : 'Add'}</span>
+              </button>
+            </div>
+            {quickTitleError && (
+              <p role="alert" className="font-body text-[12px] text-nz-secondary px-1">
+                {isAr ? 'يرجى كتابة اسم المهمة قبل الإضافة.' : 'Please enter a task name before adding.'}
+              </p>
+            )}
+          </form>
+
+          {/* Search, Filters & Select Mode Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-nz-outline-variant/55">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center p-0.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant">
+                {(['all', 'active', 'overdue', 'completed'] as const).map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setStatusFilter(s)}
+                    className={`px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[12px] capitalize transition-colors inline-flex items-center gap-1 ${
+                      statusFilter === s
+                        ? s === 'overdue'
+                          ? 'bg-nz-surface-highest text-nz-secondary font-semibold'
+                          : 'bg-nz-surface-highest text-nz-primary font-semibold'
+                        : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                    }`}
+                  >
+                    <span>
+                      {isAr
+                        ? s === 'all'
+                          ? 'الكل'
+                          : s === 'active'
+                            ? 'النشطة'
+                            : s === 'overdue'
+                              ? 'متأخرة'
+                              : 'المكتملة'
+                        : s}
+                    </span>
+                    {s === 'overdue' && overdueTasks.length > 0 && (
+                      <span className="font-mono text-[10px] text-nz-secondary tabular-nums">
+                        {overdueTasks.length}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+
+              {data.tasks.length > 0 && (
                 <button
-                  key={s}
                   type="button"
-                  onClick={() => setStatusFilter(s)}
-                  className={`px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[12px] capitalize transition-colors inline-flex items-center gap-1 ${
-                    statusFilter === s
-                      ? s === 'overdue'
-                        ? 'bg-nz-surface-highest text-nz-secondary font-semibold'
-                        : 'bg-nz-surface-highest text-nz-primary font-semibold'
-                      : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                  onClick={() => {
+                    setSelectMode((prev) => {
+                      if (prev) setSelectedIds(new Set());
+                      return !prev;
+                    });
+                  }}
+                  aria-pressed={selectMode}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--nz-radius)] border font-label text-[12px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    selectMode
+                      ? 'bg-nz-primary/14 border-nz-primary/45 text-nz-primary font-semibold'
+                      : 'bg-nz-surface border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface hover:border-nz-primary/40'
                   }`}
                 >
-                  <span>
-                    {isAr
-                      ? s === 'all'
-                        ? 'الكل'
-                        : s === 'active'
-                          ? 'النشطة'
-                          : s === 'overdue'
-                            ? 'متأخرة'
-                            : 'المكتملة'
-                      : s}
-                  </span>
-                  {s === 'overdue' && overdueTasks.length > 0 && (
-                    <span className="font-mono text-[10px] text-nz-secondary tabular-nums">
-                      {overdueTasks.length}
-                    </span>
-                  )}
+                  <Icon name="list_checks" size={13} />
+                  <span>{selectMode ? (isAr ? 'إنهاء التحديد' : 'Done') : (isAr ? 'تحديد' : 'Select')}</span>
                 </button>
-              ))}
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
@@ -178,7 +324,7 @@ export function TasksView() {
                 onChange={setCategoryFilter}
                 ariaLabel={isAr ? 'تصفية حسب الفئة' : 'Filter by category'}
                 size="sm"
-                className="min-w-[126px]"
+                className="min-w-[124px]"
                 options={[
                   { value: 'all', label: isAr ? 'كل الفئات' : 'All categories', icon: 'layers' },
                   { value: 'work', label: isAr ? 'عمل' : 'Work', icon: 'layers' },
@@ -193,11 +339,11 @@ export function TasksView() {
                 onChange={setPriorityFilter}
                 ariaLabel={isAr ? 'تصفية حسب الأولوية' : 'Filter by priority'}
                 size="sm"
-                className="min-w-[128px]"
+                className="min-w-[124px]"
                 options={[
                   { value: 'all', label: isAr ? 'كل الأولويات' : 'All priorities', icon: 'filter' },
                   { value: 'high', label: isAr ? 'عالية' : 'High', dotColor: 'var(--nz-secondary)' },
-                  { value: 'medium', label: isAr ? 'متوسطة' : 'Medium', dotColor: '#e5b85c' },
+                  { value: 'medium', label: isAr ? 'متوسطة' : 'Medium', dotColor: 'var(--nz-gold)' },
                   { value: 'low', label: isAr ? 'منخفضة' : 'Low', dotColor: 'var(--nz-outline)' },
                 ]}
               />
@@ -207,7 +353,7 @@ export function TasksView() {
                 onChange={setSortBy}
                 ariaLabel={isAr ? 'ترتيب المهام' : 'Sort tasks'}
                 size="sm"
-                className="min-w-[122px]"
+                className="min-w-[116px]"
                 options={[
                   { value: 'due', label: isAr ? 'الموعد' : 'Due date', icon: 'calendar_month' },
                   { value: 'priority', label: isAr ? 'الأولوية' : 'Priority', icon: 'flame' },
@@ -223,146 +369,318 @@ export function TasksView() {
                   value={filterText}
                   onChange={(e) => setFilterText(e.target.value)}
                   placeholder={isAr ? 'تصفية المهام...' : 'Filter tasks...'}
-                  className="ps-8 pe-3 py-1.5 w-44 sm:w-52 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-body text-[12.5px] text-nz-on-surface placeholder:text-nz-on-surface-variant focus:outline-none focus:border-nz-primary"
+                  className="ps-8 pe-3 py-1.5 w-44 sm:w-48 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-body text-[12.5px] text-nz-on-surface placeholder:text-nz-on-surface-variant focus:outline-none focus:border-nz-primary"
                 />
               </label>
             </div>
           </div>
 
+          {/* Contextual Batch Action Bar */}
+          {selectMode && (
+            <div className="nz-dropdown-in px-3 py-2.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-primary/35 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5">
+                <span className="font-mono text-[12px] font-semibold text-nz-primary tabular-nums">
+                  {isAr ? `${selectedIds.size} محدد` : `${selectedIds.size} selected`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds(new Set(filteredTasks.map((t) => t.id)))}
+                  disabled={filteredTasks.length === 0}
+                  className="font-label text-[12px] text-nz-on-surface-variant hover:text-nz-primary disabled:opacity-45"
+                >
+                  {isAr ? 'تحديد الكل' : 'Select all'}
+                </button>
+                {selectedIds.size > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds(new Set())}
+                    className="font-label text-[12px] text-nz-on-surface-variant hover:text-nz-on-surface"
+                  >
+                    {isAr ? 'مسح التحديد' : 'Clear'}
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={selectedIncompleteCount === 0}
+                  onClick={() => {
+                    batchCompleteTasks(selectedArray);
+                    setSelectedIds(new Set());
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-primary/15 border border-nz-primary/35 font-label text-[11.5px] font-semibold text-nz-primary hover:bg-nz-primary hover:text-nz-on-primary disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap"
+                >
+                  <Icon name="check" size={12} />
+                  <span>{isAr ? 'إكمال المحدد' : 'Complete selected'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={selectedMovableCount === 0}
+                  onClick={() => {
+                    batchMoveTasksToToday(selectedArray);
+                    setSelectedIds(new Set());
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant font-label text-[11.5px] font-medium text-nz-on-surface hover:border-nz-primary hover:text-nz-primary disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap"
+                >
+                  <Icon name="today" size={12} />
+                  <span>{isAr ? 'نقل لليوم' : 'Move to today'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={selectedFailedCount === 0}
+                  onClick={() => {
+                    batchClearFailedTasks(selectedArray);
+                    setSelectedIds(new Set());
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant font-label text-[11.5px] font-medium text-nz-on-surface-variant hover:border-nz-primary hover:text-nz-on-surface disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap"
+                >
+                  <Icon name="restart_alt" size={12} />
+                  <span>{isAr ? 'إزالة علامة الفوات' : 'Clear failed'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={selectedIds.size === 0}
+                  onClick={() => {
+                    batchDeleteTasks(selectedArray);
+                    setSelectedIds(new Set());
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant font-label text-[11.5px] font-medium text-nz-secondary hover:bg-nz-secondary-container/30 hover:border-nz-secondary disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap"
+                >
+                  <Icon name="delete" size={12} />
+                  <span>{isAr ? 'حذف المحدد' : 'Delete selected'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Hairline Rows */}
           {filteredTasks.length === 0 ? (
-            <div className="py-16 text-center flex flex-col items-center gap-2 border border-dashed border-nz-outline-variant rounded-[var(--nz-radius-md)]">
-              <Icon name="check_circle" size={26} className="text-nz-outline" />
-              <p className="font-body text-[14px] text-nz-on-surface">
-                {data.tasks.length === 0
-                  ? isAr
-                    ? 'قائمة المهام فارغة حالياً'
-                    : 'Your task list is empty'
-                  : isAr
-                    ? 'لا توجد مهام مطابقة للتصفية'
-                    : 'No tasks match your filters'}
-              </p>
-              <button
-                type="button"
-                onClick={() => openAddTaskModal(todayISO)}
-                className="mt-1 font-label text-[12.5px] font-semibold text-nz-primary hover:underline"
-              >
-                {isAr ? '+ أضف مهمة' : '+ Add a task'}
-              </button>
-            </div>
+            data.tasks.length === 0 ? (
+              <EmptyState
+                icon="check_circle"
+                title={isAr ? 'قائمة المهام فارغة حالياً' : 'Your task list is empty'}
+                description={
+                  isAr
+                    ? 'اكتب مهمة في الإضافة السريعة بالأعلى أو أضف مهمة مجدولة كاملة.'
+                    : 'Type a task in the quick-add bar above or open the full task form.'
+                }
+                actionLabel={isAr ? 'إضافة مهمة' : 'Add task'}
+                actionIcon="add"
+                onAction={() => openAddTaskModal(todayISO)}
+              />
+            ) : (
+              <EmptyState
+                tone="neutral"
+                icon="filter"
+                title={isAr ? 'لا توجد مهام مطابقة للتصفية' : 'No tasks match your filters'}
+                description={
+                  isAr
+                    ? 'أعد ضبط البحث أو الفئات لعرض جميع المهام.'
+                    : 'Reset your active filters or search query to view all tasks.'
+                }
+                actionLabel={isAr ? 'إعادة ضبط التصفية' : 'Reset filters'}
+                onAction={resetAllFilters}
+                secondaryActionLabel={isAr ? 'إضافة مهمة' : 'Add task'}
+                onSecondaryAction={() => openAddTaskModal(todayISO)}
+              />
+            )
           ) : (
             <div className="divide-y divide-nz-outline-variant/60">
               {filteredTasks.map((task) => {
                 const subTotal = task.subtasks?.length ?? 0;
                 const subDone = task.subtasks?.filter((s) => s.done).length ?? 0;
+                const isExpanded = expandedTaskIds.has(task.id);
+                const isSelected = selectedIds.has(task.id);
+                const isOverdue = !task.completed && task.dueDate < todayISO;
+
                 return (
                   <div
                     key={task.id}
-                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-nz-surface/30 px-2 -mx-2 rounded-[var(--nz-radius)] transition-colors"
+                    className={`nz-row-glow py-3 px-2 -mx-2 rounded-[var(--nz-radius)] flex flex-col gap-2 ${
+                      isSelected ? 'bg-nz-primary/[0.06]' : ''
+                    }`}
                   >
-                    <div className="flex items-start gap-3 min-w-0 flex-1">
-                      <button
-                        type="button"
-                        onClick={() => toggleTask(task.id)}
-                        aria-label={
-                          task.completed
-                            ? isAr ? 'تحديد كغير مكتملة' : 'Mark incomplete'
-                            : isAr ? 'تحديد كمكتملة' : 'Mark complete'
-                        }
-                        className={`mt-0.5 w-4.5 h-4.5 rounded-full border shrink-0 flex items-center justify-center transition-colors ${
-                          task.completed
-                            ? 'bg-nz-primary border-nz-primary text-nz-on-primary'
-                            : task.failed
-                              ? 'border-nz-secondary bg-nz-secondary-container text-nz-on-secondary-container'
-                              : 'border-nz-outline hover:border-nz-primary'
-                        }`}
-                      >
-                        {task.completed && <Icon name="check" size={11} strokeWidth={2.8} />}
-                      </button>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        {selectMode && (
                           <button
                             type="button"
-                            onClick={() => setTaskDetailsId(task.id)}
-                            className={`font-body text-[14px] font-medium text-start hover:underline truncate ${
-                              task.completed ? 'line-through text-nz-on-surface-variant' : 'text-nz-on-surface'
+                            onClick={() => toggleSelectId(task.id)}
+                            aria-label={isSelected ? (isAr ? 'إلغاء التحديد' : 'Deselect task') : (isAr ? 'تحديد المهمة' : 'Select task')}
+                            aria-pressed={isSelected}
+                            className={`mt-0.5 w-4 h-4 rounded-[4px] border shrink-0 flex items-center justify-center transition-colors ${
+                              isSelected
+                                ? 'bg-nz-primary border-nz-primary text-nz-on-primary'
+                                : 'bg-nz-surface border-nz-outline hover:border-nz-primary'
                             }`}
                           >
-                            {task.title}
+                            {isSelected && <Icon name="check" size={11} strokeWidth={3} />}
                           </button>
-                          {task.repeat && task.repeat !== 'none' && (
-                            <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-nz-primary">
-                              <Icon name="repeat" size={11} />
-                              {localizeRepeat(task.repeat, isAr)}
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => toggleTask(task.id)}
+                          aria-label={
+                            task.completed
+                              ? isAr ? 'تحديد كغير مكتملة' : 'Mark incomplete'
+                              : isAr ? 'تحديد كمكتملة' : 'Mark complete'
+                          }
+                          className={`nz-dot-glow mt-0.5 w-4.5 h-4.5 rounded-full border shrink-0 flex items-center justify-center ${
+                            task.completed
+                              ? 'bg-nz-primary border-nz-primary text-nz-on-primary nz-dot-checked-glow'
+                              : task.failed
+                                ? 'border-nz-secondary bg-nz-secondary-container text-nz-on-secondary-container'
+                                : 'border-nz-outline hover:border-nz-primary'
+                          }`}
+                        >
+                          {task.completed && <Icon name="check" size={11} strokeWidth={2.8} />}
+                        </button>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => setTaskDetailsId(task.id)}
+                              className={`font-body text-[14px] font-medium text-start hover:underline truncate ${
+                                task.completed ? 'line-through text-nz-on-surface-variant' : 'text-nz-on-surface'
+                              }`}
+                            >
+                              {task.title}
+                            </button>
+                            {task.repeat && task.repeat !== 'none' && (
+                              <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-nz-primary">
+                                <Icon name="repeat" size={11} />
+                                {localizeRepeat(task.repeat, isAr)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 mt-0.5 font-mono text-[11.5px] text-nz-on-surface-variant flex-wrap tabular-nums">
+                            <span className={isOverdue ? 'text-nz-secondary font-medium' : ''}>
+                              {task.dueDate === todayISO
+                                ? isAr ? 'اليوم' : 'Today'
+                                : isOverdue
+                                  ? isAr
+                                    ? `${task.dueDate} (متأخرة ${daysOverdue(task.dueDate, todayISO)}ي)`
+                                    : `${task.dueDate} (${daysOverdue(task.dueDate, todayISO)}d late)`
+                                  : task.dueDate}
                             </span>
-                          )}
+                            <span>· {localizeCategory(task.category, isAr)}</span>
+                            {task.startTime && <span>· {task.startTime}</span>}
+                            <span>· {task.durationMin}{isAr ? 'د' : 'm'}</span>
+                            {subTotal > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => toggleExpandedTask(task.id)}
+                                className="inline-flex items-center gap-1 text-nz-primary hover:underline font-medium"
+                              >
+                                <span>· {subDone}/{subTotal} {isAr ? 'خطوات' : 'steps'}</span>
+                                <Icon name={isExpanded ? 'chevron_up' : 'chevron_down'} size={12} />
+                              </button>
+                            )}
+                            <span className="text-gold">· +25 XP</span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-3 mt-0.5 font-mono text-[11.5px] text-nz-on-surface-variant flex-wrap">
-                          <span className={task.dueDate < todayISO && !task.completed ? 'text-nz-secondary font-medium' : ''}>
-                            {task.dueDate === todayISO
-                              ? isAr ? 'اليوم' : 'Today'
-                              : task.dueDate < todayISO && !task.completed
-                                ? isAr
-                                  ? `${task.dueDate} (متأخرة ${daysOverdue(task.dueDate, todayISO)}ي)`
-                                  : `${task.dueDate} (${daysOverdue(task.dueDate, todayISO)}d late)`
-                                : task.dueDate}
-                          </span>
-                          {task.startTime && <span>{task.startTime}</span>}
-                          <span>{task.durationMin}{isAr ? 'د' : 'm'}</span>
-                          {subTotal > 0 && (
-                            <span className="text-nz-primary">{subDone}/{subTotal} {isAr ? 'خطوات' : 'steps'}</span>
-                          )}
-                          <span className="text-gold">+25 XP</span>
-                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0 ps-7 sm:ps-0">
+                        {isOverdue && (
+                          <button
+                            type="button"
+                            onClick={() => batchMoveTasksToToday([task.id])}
+                            className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-secondary/40 font-label text-[11.5px] font-medium text-nz-secondary hover:bg-nz-secondary-container/25 transition-colors whitespace-nowrap shrink-0"
+                          >
+                            {isAr ? 'نقل لليوم' : 'Move to today'}
+                          </button>
+                        )}
+                        <span
+                          className={`w-2 h-2 rounded-full me-1 ${
+                            task.priority === 'high' ? 'bg-nz-secondary' : task.priority === 'medium' ? 'bg-gold' : 'bg-nz-outline'
+                          }`}
+                          title={isAr ? `أولوية ${localizePriority(task.priority, true)}` : `${task.priority} priority`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setTaskDetailsId(task.id)}
+                          className="px-2 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-on-surface"
+                        >
+                          {isAr ? 'التفاصيل' : 'Details'}
+                        </button>
+                        {!task.completed && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTimerTaskId(task.id);
+                              setActiveView('pomodoro');
+                            }}
+                            title={isAr ? 'بدء جلسة تركيز' : 'Start focus session'}
+                            className="w-7 h-7 rounded-[var(--nz-radius-sm)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-primary"
+                          >
+                            <Icon name="play_arrow" size={14} />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => duplicateTask(task.id)}
+                          title={isAr ? 'نسخ المهمة' : 'Duplicate task'}
+                          aria-label={isAr ? 'نسخ المهمة' : 'Duplicate task'}
+                          className="w-7 h-7 rounded-[var(--nz-radius-sm)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-on-surface"
+                        >
+                          <Icon name="copy" size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteTask(task.id)}
+                          aria-label={isAr ? 'حذف المهمة' : 'Delete task'}
+                          className="w-7 h-7 rounded-[var(--nz-radius-sm)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-secondary-container/40 hover:text-nz-secondary"
+                        >
+                          <Icon name="delete" size={14} />
+                        </button>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0 ps-7 sm:ps-0">
-                      <span
-                        className={`w-2 h-2 rounded-full me-1 ${
-                          task.priority === 'high' ? 'bg-nz-secondary' : task.priority === 'medium' ? 'bg-gold' : 'bg-nz-outline'
-                        }`}
-                        title={isAr ? `أولوية ${localizePriority(task.priority, true)}` : `${task.priority} priority`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setTaskDetailsId(task.id)}
-                        className="px-2 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-on-surface"
-                      >
-                        {isAr ? 'التفاصيل' : 'Details'}
-                      </button>
-                      {!task.completed && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTimerTaskId(task.id);
-                            setActiveView('pomodoro');
-                          }}
-                          title={isAr ? 'بدء جلسة تركيز' : 'Start focus session'}
-                          className="w-7 h-7 rounded-[var(--nz-radius-sm)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-primary"
-                        >
-                          <Icon name="play_arrow" size={14} />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => duplicateTask(task.id)}
-                        title={isAr ? 'نسخ المهمة' : 'Duplicate task'}
-                        aria-label={isAr ? 'نسخ المهمة' : 'Duplicate task'}
-                        className="w-7 h-7 rounded-[var(--nz-radius-sm)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-on-surface"
-                      >
-                        <Icon name="copy" size={13} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteTask(task.id)}
-                        aria-label={isAr ? 'حذف المهمة' : 'Delete task'}
-                        className="w-7 h-7 rounded-[var(--nz-radius-sm)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-secondary-container/40 hover:text-nz-secondary"
-                      >
-                        <Icon name="delete" size={14} />
-                      </button>
-                    </div>
+                    {/* Inline Expandable Subtasks */}
+                    {subTotal > 0 && isExpanded && task.subtasks && (
+                      <div className="ps-8 pe-2 pt-1 flex flex-col gap-1.5">
+                        <div className="h-[2px] w-full max-w-xs rounded-full bg-nz-surface-highest overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-nz-primary transition-all duration-300"
+                            style={{ width: `${Math.round((subDone / subTotal) * 100)}%` }}
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1 pt-0.5">
+                          {task.subtasks.map((st) => (
+                            <button
+                              key={st.id}
+                              type="button"
+                              onClick={() => toggleTaskSubtask(task.id, st.id)}
+                              className="flex items-center gap-2 py-0.5 text-start group"
+                            >
+                              <span
+                                className={`w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${
+                                  st.done
+                                    ? 'bg-nz-primary border-nz-primary text-nz-on-primary'
+                                    : 'border-nz-outline-variant group-hover:border-nz-primary'
+                                }`}
+                              >
+                                {st.done && <Icon name="check" size={10} strokeWidth={3} />}
+                              </span>
+                              <span
+                                className={`font-body text-[12.5px] truncate ${
+                                  st.done ? 'line-through text-nz-on-surface-variant' : 'text-nz-on-surface'
+                                }`}
+                              >
+                                {st.title}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -405,11 +723,17 @@ export function TasksView() {
             </div>
 
             {repeatingTasks.length === 0 ? (
-              <p className="font-body text-[12.5px] text-nz-on-surface-variant">
-                {isAr
-                  ? 'افتح تفاصيل أي مهمة لتعيين تكرار يومي أو أسبوعي.'
-                  : 'Open any task’s Details to set it to repeat daily, weekdays, or weekly.'}
-              </p>
+              <EmptyState
+                variant="compact"
+                tone="neutral"
+                icon="repeat"
+                title={isAr ? 'لا توجد مهام متكررة بعد' : 'No repeating tasks yet'}
+                description={
+                  isAr
+                    ? 'افتح تفاصيل أي مهمة لتعيين تكرار يومي أو أسبوعي.'
+                    : 'Open any task’s Details to set it to repeat daily, weekdays, or weekly.'
+                }
+              />
             ) : (
               <div className="divide-y divide-nz-outline-variant/55">
                 {repeatingTasks.map((t) => (
@@ -422,7 +746,7 @@ export function TasksView() {
                       >
                         {t.title}
                       </button>
-                      <span className="font-mono text-[11px] text-nz-on-surface-variant capitalize">
+                      <span className="font-mono text-[11px] text-nz-on-surface-variant capitalize tabular-nums">
                         {localizeRepeat(t.repeat ?? 'none', isAr)} · {t.durationMin}{isAr ? 'د' : 'm'}
                       </span>
                     </div>

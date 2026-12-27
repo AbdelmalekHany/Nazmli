@@ -3,6 +3,7 @@ import { timeStringToMinutes, useNazmli } from '../../context/NazmliContext';
 import type { PrayerKey, TaskItem } from '../../types/nazmli';
 import { formatCountdown, formatHijriDate } from '../../utils/prayerTimes';
 import { localizeCategory } from '../../utils/i18n';
+import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
 
 type TimelineRow =
@@ -339,7 +340,7 @@ export function TodayView() {
   };
 
   return (
-    <div className="w-full min-h-[calc(100vh-108px)] flex flex-col">
+    <div className="w-full flex-1 min-h-0 flex flex-col">
       {/* Unboxed Header with Progress Meter */}
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-3 pb-4 border-b border-nz-outline-variant/75">
         <div className="flex flex-col gap-1 min-w-0">
@@ -394,7 +395,7 @@ export function TodayView() {
           <button
             type="button"
             onClick={() => openAddTaskModal(todayISO)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold hover:opacity-90 transition-opacity"
+            className="nz-btn-glow inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold"
           >
             <Icon name="add" size={15} />
             <span>{isAr ? 'إضافة مهمة' : 'Add Task'}</span>
@@ -405,7 +406,7 @@ export function TodayView() {
       {/* Full-Width Split Layout */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
         {/* LEFT: Spatial Day Timeline */}
-        <section className="lg:col-span-7 xl:col-span-8 flex flex-col lg:pe-6 py-4 lg:border-e border-nz-outline-variant/75">
+        <section className="lg:col-span-7 xl:col-span-8 flex flex-col min-w-0 lg:pe-6 py-4 lg:border-e border-nz-outline-variant/75">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <span className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-on-surface-variant">
               {isAr ? 'الجدول الزمني الكامل' : 'Day Timeline'}
@@ -425,22 +426,15 @@ export function TodayView() {
           </div>
 
           {timelineRows.length === 0 ? (
-            <div className="flex-1 flex flex-col items-center justify-center py-16 text-center gap-2 border border-dashed border-nz-outline-variant rounded-[var(--nz-radius-md)]">
-              <Icon name="today" size={26} className="text-nz-outline" />
-              <p className="font-body text-[14px] text-nz-on-surface">
-                {isAr ? 'لا توجد مهام مجدولة اليوم بعد' : 'Nothing scheduled yet today'}
-              </p>
-              <p className="font-body text-[12.5px] text-nz-on-surface-variant">
-                {isAr ? 'أضف مهمة بوقت محدد لبناء خطة يومك.' : 'Add a timed task to build your day plan.'}
-              </p>
-              <button
-                type="button"
-                onClick={() => openAddTaskModal(todayISO)}
-                className="mt-2 px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold"
-              >
-                {isAr ? 'إضافة أول مهمة' : 'Add first task'}
-              </button>
-            </div>
+            <EmptyState
+              icon="today"
+              title={isAr ? 'لا توجد مهام مجدولة اليوم بعد' : 'Nothing scheduled yet today'}
+              description={isAr ? 'أضف مهمة بوقت محدد لبناء خطة يومك.' : 'Add a timed task to build your day plan.'}
+              actionLabel={isAr ? 'إضافة أول مهمة' : 'Add first task'}
+              actionIcon="add"
+              onAction={() => openAddTaskModal(todayISO)}
+              className="flex-1"
+            />
           ) : (
             <div className="relative flex-1 flex flex-col justify-between gap-1.5 min-h-[540px]">
               {/* Soft gradient vertical spine (8px px-2 + 50px time + 16px gap + 7px half-dot = 81px) */}
@@ -568,7 +562,7 @@ export function TodayView() {
                           isPrayed
                             ? 'bg-nz-primary border-nz-primary nz-check-pop'
                             : isNext
-                              ? 'bg-gold border-gold shadow-[0_0_0_5px_rgba(229,184,92,0.14)]'
+                              ? 'bg-gold border-gold shadow-[0_0_0_5px_rgba(var(--nz-gold-rgb),0.14)]'
                               : 'bg-nz-bg border-nz-outline-variant/80'
                         }`}
                       >
@@ -602,13 +596,14 @@ export function TodayView() {
                           <button
                             type="button"
                             onClick={() => togglePrayerLogged(row.key)}
-                            className={`px-2.5 py-1 rounded-full font-label text-[11.5px] font-medium transition-all duration-200 shrink-0 ${
+                            className={`nz-choice-btn px-2.5 py-1 rounded-full font-label text-[11.5px] font-medium shrink-0 inline-flex items-center gap-1 ${
                               isPrayed
-                                ? 'bg-nz-primary/14 text-nz-primary'
-                                : 'bg-nz-surface/70 text-nz-on-surface-variant hover:bg-nz-primary/14 hover:text-nz-primary'
+                                ? 'nz-prayer-pop bg-nz-primary/14 text-nz-primary border border-nz-primary/35'
+                                : 'bg-nz-surface/70 border border-transparent text-nz-on-surface-variant hover:bg-nz-primary/14 hover:text-nz-primary hover:border-nz-primary/35'
                             }`}
                           >
-                            {isPrayed ? (isAr ? 'تمت الصلاة' : 'Prayed') : isAr ? 'تحديد كصُليت' : 'Mark prayed'}
+                            {isPrayed && <Icon name="check" size={11} strokeWidth={2.6} className="nz-check-pop" />}
+                            <span>{isPrayed ? (isAr ? 'تمت الصلاة' : 'Prayed') : isAr ? 'تحديد كصُليت' : 'Mark prayed'}</span>
                           </button>
                         ) : (
                           <span className="font-mono text-[11px] text-nz-outline/80 shrink-0">
@@ -791,9 +786,9 @@ export function TodayView() {
         </section>
 
         {/* RIGHT: Inspector Panel (Active Task, Flexible Queue, Evening Review) */}
-        <aside className="lg:col-span-5 xl:col-span-4 lg:ps-6 py-4 flex flex-col divide-y divide-nz-outline-variant/75">
+        <aside className="lg:col-span-5 xl:col-span-4 lg:ps-6 py-4 flex flex-col min-w-0 min-h-0 divide-y divide-nz-outline-variant/75">
           {/* Active Task */}
-          <section className="pb-5 flex flex-col gap-3">
+          <section className="pb-3.5 flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <span className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-primary">
                 {isAr ? 'المهمة المحددة' : 'Active Task'}
@@ -806,11 +801,20 @@ export function TodayView() {
             </div>
 
             {!activeTask ? (
-              <p className="font-body text-[13px] text-nz-on-surface-variant py-2">
-                {isAr
-                  ? 'لا توجد مهمة نشطة لليوم. اختر مهمة من المخطط أو أضف واحدة.'
-                  : 'No active task for today. Pick one from the planner or add a task.'}
-              </p>
+              <EmptyState
+                variant="compact"
+                icon="check_circle"
+                title={isAr ? 'لا توجد مهمة نشطة لليوم' : 'No active task for today'}
+                description={
+                  isAr
+                    ? 'اختر مهمة من المخطط أو أضف واحدة للبدء.'
+                    : 'Pick one from the timeline or add a new task to get started.'
+                }
+                actionLabel={isAr ? 'إضافة مهمة' : 'Add task'}
+                actionIcon="add"
+                onAction={() => openAddTaskModal(todayISO)}
+                className="!py-4"
+              />
             ) : (
               <>
                 <h2 className="font-display text-[20px] leading-snug text-nz-on-surface">
@@ -881,7 +885,7 @@ export function TodayView() {
                   </form>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2 pt-2">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -944,7 +948,7 @@ export function TodayView() {
                 'info'
               );
             }}
-            className={`py-5 flex flex-col gap-2.5 rounded-[var(--nz-radius)] transition-colors ${
+            className={`py-3.5 flex flex-col gap-2 rounded-[var(--nz-radius)] transition-colors ${
               dropTargetKey === 'flex-zone' ? 'bg-nz-primary/10 px-2 -mx-2 ring-1 ring-inset ring-nz-primary' : ''
             }`}
           >
@@ -969,11 +973,18 @@ export function TodayView() {
               )}
             </div>
             {flexibleTasks.length === 0 ? (
-              <p className="font-body text-[12.5px] text-nz-on-surface-variant">
-                {isAr
-                  ? 'جميع مهام اليوم لها أوقات محددة. اسحب مهمة هنا لجعلها مرنة.'
-                  : 'All of today’s tasks have fixed times. Drop a task here to unschedule its time.'}
-              </p>
+              <EmptyState
+                variant="compact"
+                tone="neutral"
+                icon="layers"
+                title={isAr ? 'لا توجد مهام مرنة في القائمة' : 'No flexible tasks queued'}
+                description={
+                  isAr
+                    ? 'جميع مهام اليوم لها أوقات محددة. اسحب مهمة هنا لجعلها مرنة.'
+                    : 'All today’s tasks have fixed times, or drop any task here to make it flexible.'
+                }
+                className="!py-4"
+              />
             ) : (
               <div className="divide-y divide-nz-outline-variant/50">
                 {flexibleTasks.map((t) => (
@@ -990,7 +1001,7 @@ export function TodayView() {
                       setDragTaskId(null);
                       setDropTargetKey(null);
                     }}
-                    className={`py-2 px-1.5 -mx-1.5 rounded-[var(--nz-radius-sm)] flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing transition-colors ${
+                    className={`py-1.5 px-1.5 -mx-1.5 rounded-[var(--nz-radius-sm)] flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing transition-colors ${
                       activeTask?.id === t.id ? 'bg-nz-surface' : 'hover:bg-nz-surface/40'
                     }`}
                   >
@@ -1038,7 +1049,7 @@ export function TodayView() {
           </section>
 
           {/* Evening Review */}
-          <section className="pt-5 flex flex-col gap-3 flex-1">
+          <section className="pt-3.5 flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <span className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-on-surface-variant">
                 {isAr ? 'المراجعة المسائية' : 'Evening Review'}
@@ -1054,13 +1065,13 @@ export function TodayView() {
             <textarea
               value={data.eveningReviewNote}
               onChange={(e) => setEveningReviewNote(e.target.value)}
-              rows={4}
+              rows={3}
               placeholder={
                 isAr
                   ? 'اكتب ملاحظة سريعة عمّا سار بشكل جيد اليوم وما تريد نقله للغد...'
                   : 'Write a quick note on what went well today and what to move to tomorrow...'
               }
-              className="w-full p-3 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/80 font-body text-[13px] text-nz-on-surface placeholder:text-nz-on-surface-variant/80 focus:outline-none focus:border-nz-primary resize-none"
+              className="w-full p-2.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/80 font-body text-[13px] text-nz-on-surface placeholder:text-nz-on-surface-variant/80 focus:outline-none focus:border-nz-primary resize-none"
             />
           </section>
         </aside>

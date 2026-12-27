@@ -44,6 +44,16 @@ export const ACCENT_PRESETS = [
   { name: 'Soft Lavender', nameAr: 'لافندر هادئ', hex: '#A78BFA' },
 ];
 
+export const SECONDARY_PRESETS = [
+  { name: 'Warm Gold', nameAr: 'ذهبي دافئ', hex: '#E5B85C' },
+  { name: 'Emerald', nameAr: 'زمردي', hex: '#04E199' },
+  { name: 'Sky Teal', nameAr: 'أزرق سماوي', hex: '#38BDF8' },
+  { name: 'Indigo', nameAr: 'نيلي', hex: '#818CF8' },
+  { name: 'Aqua Teal', nameAr: 'فيروزي', hex: '#2DD4BF' },
+  { name: 'Soft Lavender', nameAr: 'لافندر هادئ', hex: '#A78BFA' },
+  { name: 'Coral Rose', nameAr: 'وردي مرجاني', hex: '#FB7185' },
+];
+
 export const CITY_COORDS: Record<
   Exclude<CityPreset, 'custom'>,
   { label: string; shortLabel: string; labelAr: string; lat: number; lng: number; tz: number }
@@ -580,6 +590,9 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
   bgPresetName: 'Velvet Forest',
   accentColor: '#04E199',
   accentPresetName: 'Emerald',
+  secondaryColorMode: 'auto',
+  secondaryColor: '#E5B85C',
+  secondaryPresetName: 'Warm Gold',
   bgStyle: 'geometric',
   patternIntensity: 'subtle',
   textSize: 'default',

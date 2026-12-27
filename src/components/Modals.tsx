@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNazmli } from '../context/NazmliContext';
-import { CITY_COORDS, getTodayISO } from '../data/defaults';
-import type { CalculationMethod, CityPreset, Language, RepeatRule, TaskCategory, TaskPriority } from '../types/nazmli';
+import { getTodayISO } from '../data/defaults';
+import type { RepeatRule, TaskCategory, TaskPriority } from '../types/nazmli';
 import { CustomSelect } from './CustomSelect';
 import { DatePickerField, TimePickerField } from './DateTimePickers';
 import { Icon } from './Icon';
+import { NumberStepper } from './NumberStepper';
 
 function ModalBackdrop({ onClose, children, label, maxWidth = 'max-w-lg' }: { onClose: () => void; children: React.ReactNode; label: string; maxWidth?: string }) {
   return (
@@ -118,21 +119,19 @@ export function AddTaskModal() {
               className="px-2.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-mono text-[12px] text-nz-on-surface"
             />
           </div>
-          <label className="flex flex-col gap-1 col-span-2 sm:col-span-1">
+          <div className="flex flex-col gap-1 col-span-2 sm:col-span-1">
             <span className="font-label text-[11.5px] text-nz-on-surface-variant">{isAr ? 'المدة (د)' : 'Duration (min)'}</span>
-            <input
-              type="number"
+            <NumberStepper
               min={5}
               max={240}
               step={5}
+              size="sm"
+              ariaLabel={isAr ? 'المدة (د)' : 'Duration (min)'}
               value={durationMin}
-              onChange={(e) => {
-                const raw = Number(e.target.value);
-                setDurationMin(Number.isFinite(raw) ? Math.max(5, Math.min(240, raw)) : 25);
-              }}
-              className="px-2.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-mono text-[12px] text-nz-on-surface"
+              onChange={setDurationMin}
+              className="w-full"
             />
-          </label>
+          </div>
         </div>
 
         <div className="grid grid-cols-3 gap-2.5">
@@ -146,7 +145,7 @@ export function AddTaskModal() {
               className="w-full bg-nz-surface-lowest"
               options={[
                 { value: 'high', label: isAr ? 'عالية' : 'High', dotColor: 'var(--nz-secondary)' },
-                { value: 'medium', label: isAr ? 'متوسطة' : 'Medium', dotColor: '#e5b85c' },
+                { value: 'medium', label: isAr ? 'متوسطة' : 'Medium', dotColor: 'var(--nz-gold)' },
                 { value: 'low', label: isAr ? 'منخفضة' : 'Low', dotColor: 'var(--nz-outline)' },
               ]}
             />
@@ -303,23 +302,19 @@ export function TaskDetailsModal() {
               className="px-2 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-[12px] text-nz-on-surface"
             />
           </div>
-          <label className="flex flex-col gap-1">
-            <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'المدة (د)' : 'Duration'}</span>
-            <input
-              type="number"
+          <div className="flex flex-col gap-1">
+            <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'المدة (د)' : 'Duration (min)'}</span>
+            <NumberStepper
               min={5}
               max={240}
               step={5}
+              size="sm"
+              ariaLabel={isAr ? 'المدة (د)' : 'Duration (min)'}
               value={task.durationMin}
-              onChange={(e) => {
-                const raw = Number(e.target.value);
-                updateTask(task.id, {
-                  durationMin: Number.isFinite(raw) ? Math.max(5, Math.min(240, raw)) : 25,
-                });
-              }}
-              className="px-2 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-[12px] text-nz-on-surface"
+              onChange={(val) => updateTask(task.id, { durationMin: val })}
+              className="w-full"
             />
-          </label>
+          </div>
           <label className="flex flex-col gap-1">
             <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'التكرار' : 'Repeat'}</span>
             <CustomSelect<RepeatRule>
@@ -349,7 +344,7 @@ export function TaskDetailsModal() {
               className="w-full"
               options={[
                 { value: 'high', label: isAr ? 'عالية' : 'High', dotColor: 'var(--nz-secondary)' },
-                { value: 'medium', label: isAr ? 'متوسطة' : 'Medium', dotColor: '#e5b85c' },
+                { value: 'medium', label: isAr ? 'متوسطة' : 'Medium', dotColor: 'var(--nz-gold)' },
                 { value: 'low', label: isAr ? 'منخفضة' : 'Low', dotColor: 'var(--nz-outline)' },
               ]}
             />
@@ -699,214 +694,5 @@ export function HabitCalendarModal() {
   );
 }
 
-/* 5. First-Run Setup Modal (3 steps + Skip setup) */
-export function FirstRunSetupModal() {
-  const { data, setupModalOpen, setSetupModalOpen, completeOnboarding } = useNazmli();
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [lang, setLang] = useState<Language>(data.preferences.language);
-  const [islamic, setIslamic] = useState(data.preferences.islamicMode);
-  const [city, setCity] = useState<CityPreset>(data.preferences.city);
-  const [method, setMethod] = useState<CalculationMethod>(data.preferences.calculationMethod);
-  const [name, setName] = useState(data.preferences.userName);
-
-  useEffect(() => {
-    if (setupModalOpen) {
-      setStep(1);
-      setLang(data.preferences.language);
-      setIslamic(data.preferences.islamicMode);
-      setCity(data.preferences.city);
-      setMethod(data.preferences.calculationMethod);
-      setName(data.preferences.userName);
-    }
-  }, [setupModalOpen, data.preferences]);
-
-  if (!setupModalOpen) return null;
-
-  const isAr = lang === 'ar';
-
-  return (
-    <ModalBackdrop onClose={() => setSetupModalOpen(false)} label={isAr ? 'الإعداد الأولي' : 'First-Run Setup'} maxWidth="max-w-md">
-      <div className="p-6 flex flex-col gap-5" dir={isAr ? 'rtl' : 'ltr'}>
-        <div className="flex items-center justify-between">
-          <span className="font-mono text-[11.5px] text-nz-primary">
-            {isAr ? `الخطوة ${step} من ٣` : `Step ${step} of 3`}
-          </span>
-          <button
-            type="button"
-            onClick={() => setSetupModalOpen(false)}
-            className="font-label text-[12px] text-nz-on-surface-variant hover:text-nz-on-surface"
-          >
-            {isAr ? 'تخطي الإعداد' : 'Skip setup'}
-          </button>
-        </div>
-
-        {step === 1 && (
-          <div className="flex flex-col gap-4">
-            <div>
-              <h2 className="font-display text-[22px] text-nz-on-surface">
-                {isAr ? 'مرحباً بك في نظملي' : 'Welcome to Nazmli'}
-              </h2>
-              <p className="font-body text-[13px] text-nz-on-surface-variant mt-1">
-                {isAr ? 'اختر لغتك واسمك لتخصيص التحية اليومية.' : 'Pick your language and name to personalize greetings.'}
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                className={`p-3 rounded-[var(--nz-radius)] border text-center font-label text-[13.5px] font-semibold ${
-                  lang === 'en' ? 'bg-nz-primary/15 border-nz-primary text-nz-primary' : 'bg-nz-surface border-nz-outline-variant text-nz-on-surface'
-                }`}
-              >
-                English
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('ar')}
-                className={`p-3 rounded-[var(--nz-radius)] border text-center font-arabic text-[18px] font-bold ${
-                  lang === 'ar' ? 'bg-nz-primary/15 border-nz-primary text-nz-primary' : 'bg-nz-surface border-nz-outline-variant text-nz-on-surface'
-                }`}
-              >
-                العربية
-              </button>
-            </div>
-            <label className="flex flex-col gap-1">
-              <span className="font-label text-[12px] text-nz-on-surface-variant">{isAr ? 'اسمك' : 'Your name'}</span>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-body text-[14px] text-nz-on-surface"
-              />
-            </label>
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="flex flex-col gap-4">
-            <div>
-              <h2 className="font-display text-[22px] text-nz-on-surface">
-                {isAr ? 'إظهار مواقيت الصلاة؟' : 'Show prayer times?'}
-              </h2>
-              <p className="font-body text-[13px] text-nz-on-surface-variant mt-1">
-                {isAr
-                  ? 'فعّل الوضع الإسلامي واختر مدينتك لحساب دقيق للمواقيت.'
-                  : 'Toggle Islamic Mode and choose your city for accurate schedules.'}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={islamic}
-              onClick={() => setIslamic((v) => !v)}
-              className="flex items-center justify-between p-3 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant"
-            >
-              <span className="font-label text-[13px] text-nz-on-surface">
-                {isAr ? 'تفعيل الوضع الإسلامي' : 'Enable Islamic Mode'}
-              </span>
-              <span
-                className={`w-9 h-5 rounded-full p-0.5 flex items-center transition-colors ${
-                  islamic ? 'bg-nz-primary justify-end' : 'bg-nz-surface-highest border border-nz-outline-variant justify-start'
-                }`}
-              >
-                <span className={`w-4 h-4 rounded-full ${islamic ? 'bg-nz-on-primary' : 'bg-nz-on-surface-variant'}`} />
-              </span>
-            </button>
-
-            {islamic && (
-              <div className="grid grid-cols-1 gap-2.5">
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[11.5px] text-nz-on-surface-variant">{isAr ? 'المدينة' : 'City'}</span>
-                  <CustomSelect<CityPreset>
-                    value={city}
-                    onChange={setCity}
-                    ariaLabel={isAr ? 'المدينة' : 'City'}
-                    searchable
-                    searchPlaceholder={isAr ? 'ابحث عن مدينة…' : 'Search city…'}
-                    className="w-full bg-nz-surface-lowest"
-                    options={Object.entries(CITY_COORDS).map(([k, v]) => ({
-                      value: k as CityPreset,
-                      label: isAr ? v.labelAr : v.label,
-                      icon: 'location',
-                    }))}
-                  />
-                </label>
-                <label className="flex flex-col gap-1">
-                  <span className="font-label text-[11.5px] text-nz-on-surface-variant">{isAr ? 'طريقة الحساب' : 'Calculation method'}</span>
-                  <CustomSelect<CalculationMethod>
-                    value={method}
-                    onChange={setMethod}
-                    ariaLabel={isAr ? 'طريقة الحساب' : 'Calculation method'}
-                    className="w-full bg-nz-surface-lowest"
-                    options={[
-                      { value: 'egypt', label: isAr ? 'الهيئة المصرية العامة للمساحة' : 'Egyptian General Authority' },
-                      { value: 'umm-al-qura', label: isAr ? 'أم القرى' : 'Umm al-Qura' },
-                      { value: 'mwl', label: isAr ? 'رابطة العالم الإسلامي' : 'Muslim World League' },
-                      { value: 'isna', label: isAr ? 'ISNA (أمريكا الشمالية)' : 'ISNA' },
-                    ]}
-                  />
-                </label>
-              </div>
-            )}
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="flex flex-col items-center text-center gap-3 py-3">
-            <span className="w-12 h-12 rounded-full bg-nz-primary/15 border border-nz-primary/50 flex items-center justify-center">
-              <Icon name="check_circle" size={24} className="text-nz-primary" />
-            </span>
-            <h2 className="font-display text-[22px] text-nz-on-surface">
-              {isAr ? 'كل شيء جاهز' : "You're all set"}
-            </h2>
-            <p className="font-body text-[13px] text-nz-on-surface-variant max-w-xs">
-              {isAr
-                ? 'تُحفظ بياناتك محلياً على جهازك ويمكنك تعديل أي إعداد في أي وقت.'
-                : 'Everything is saved locally on your device and you can change any preference at any time.'}
-            </p>
-          </div>
-        )}
-
-        <div className="flex items-center justify-between pt-2 border-t border-nz-outline-variant/65">
-          {step > 1 ? (
-            <button
-              type="button"
-              onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3)}
-              className="font-label text-[12.5px] text-nz-on-surface-variant hover:text-nz-on-surface"
-            >
-              {isAr ? 'رجوع' : 'Back'}
-            </button>
-          ) : (
-            <span />
-          )}
-          {step < 3 ? (
-            <button
-              type="button"
-              onClick={() => setStep((s) => (s + 1) as 1 | 2 | 3)}
-              className="px-4 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold"
-            >
-              {isAr ? 'متابعة' : 'Continue'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() =>
-                completeOnboarding({
-                  language: lang,
-                  userName: name.trim() || (isAr ? 'زياد' : 'Ziad'),
-                  islamicMode: islamic,
-                  city,
-                  calculationMethod: method,
-                })
-              }
-              className="px-5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold"
-            >
-              {isAr ? 'ابدأ استخدام نظملي' : 'Start using Nazmli'}
-            </button>
-          )}
-        </div>
-      </div>
-    </ModalBackdrop>
-  );
-}
+/* 5. First-Run Setup Modal (re-exported from dedicated module) */
+export { FirstRunSetupModal } from './FirstRunSetupModal';

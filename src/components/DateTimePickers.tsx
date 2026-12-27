@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNazmli } from '../context/NazmliContext';
 import { Icon } from './Icon';
 
@@ -54,9 +55,9 @@ function ModalFrame({
   onClose: () => void;
   children: React.ReactNode;
 }) {
-  return (
+  const modal = (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/72 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -68,7 +69,7 @@ function ModalFrame({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="w-full max-w-[420px] overflow-hidden rounded-[var(--nz-radius-md)] border border-nz-outline-variant bg-nz-surface-low shadow-2xl"
+        className="nz-dropdown-in w-full max-w-[420px] overflow-hidden rounded-[var(--nz-radius-md)] border border-nz-outline-variant bg-nz-surface-low shadow-2xl"
       >
         <header className="flex items-center justify-between gap-3 border-b border-nz-outline-variant px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -93,6 +94,7 @@ function ModalFrame({
       </section>
     </div>
   );
+  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 }
 
 export function DatePickerField({

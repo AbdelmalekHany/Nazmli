@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
@@ -27,6 +27,8 @@ export interface CustomSelectProps<T extends string = string> {
   align?: 'auto' | 'start' | 'end';
   searchable?: boolean;
   searchPlaceholder?: string;
+  dir?: 'ltr' | 'rtl';
+  menuStyle?: CSSProperties;
 }
 
 interface MenuCoords {
@@ -54,6 +56,8 @@ export function CustomSelect<T extends string = string>({
   align = 'auto',
   searchable,
   searchPlaceholder,
+  dir,
+  menuStyle,
 }: CustomSelectProps<T>) {
   const listboxId = useId();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -94,7 +98,7 @@ export function CustomSelect<T extends string = string>({
     const vh = window.innerHeight;
     const margin = 8;
     const gap = 6;
-    const isRtl = document.documentElement.dir === 'rtl';
+    const isRtl = dir ? dir === 'rtl' : document.documentElement.dir === 'rtl';
 
     const spaceBelow = vh - rect.bottom - margin - gap;
     const spaceAbove = rect.top - margin - gap;
@@ -136,7 +140,7 @@ export function CustomSelect<T extends string = string>({
       maxHeight,
       placement: 'bottom',
     };
-  }, [align, filteredOptions.length, showSearch]);
+  }, [align, dir, filteredOptions.length, showSearch]);
 
   const closeMenu = useCallback((returnFocus = false) => {
     setOpen(false);
@@ -331,22 +335,25 @@ export function CustomSelect<T extends string = string>({
       ? 'px-2.5 py-1.5 text-[12px] min-h-[30px] gap-1.5'
       : 'px-3 py-2 text-[13px] min-h-[38px] gap-2';
 
-  const isArabicDoc = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
+  const isArabicDoc =
+    dir ? dir === 'rtl' : typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
 
   const menuNode =
     open && coords
       ? createPortal(
           <div
             ref={menuRef}
+            dir={dir}
             onKeyDown={handleKeyDown}
             style={{
+              ...menuStyle,
               position: 'fixed',
               top: coords.top,
               bottom: coords.bottom,
               left: coords.left,
               minWidth: coords.minWidth,
               maxWidth: coords.maxWidth,
-              zIndex: 90,
+              zIndex: 120,
             }}
             className={`rounded-[var(--nz-radius-md)] border border-nz-outline-variant bg-nz-surface-low/96 backdrop-blur-xl shadow-[0_18px_46px_rgba(0,0,0,0.28)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.58),0_0_0_1px_rgba(var(--nz-accent-rgb),0.10)] overflow-hidden ${
               coords.placement === 'top' ? 'nz-dropdown-in-up' : 'nz-dropdown-in'

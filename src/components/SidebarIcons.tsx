@@ -63,7 +63,7 @@ export function SidebarIcon({
             cx="12"
             cy="7.8"
             r={active ? 1.35 : 1.05}
-            fill={active ? '#e5b85c' : 'currentColor'}
+            fill={active ? 'var(--nz-gold)' : 'currentColor'}
           />
         </svg>
       );
@@ -92,9 +92,9 @@ export function SidebarIcon({
             cx="12"
             cy="12.2"
             r="2.6"
-            fill={active ? '#e5b85c' : 'none'}
+            fill={active ? 'var(--nz-gold)' : 'none'}
             fillOpacity={active ? 0.3 : 0}
-            stroke={active ? '#e5b85c' : 'currentColor'}
+            stroke={active ? 'var(--nz-gold)' : 'currentColor'}
             strokeWidth={sw}
           />
           {/* Crisp twin horizon lines representing today's schedule */}
@@ -114,7 +114,7 @@ export function SidebarIcon({
           {/* Zenith ray */}
           <path
             d="M12 3.8V5.6M5.8 6.8L7 8M18.2 6.8L17 8"
-            stroke={active ? '#e5b85c' : 'currentColor'}
+            stroke={active ? 'var(--nz-gold)' : 'currentColor'}
             strokeWidth={sw}
             strokeLinecap="round"
           />
@@ -155,7 +155,7 @@ export function SidebarIcon({
           {/* Structured time-block bars */}
           <path
             d="M7.4 13.1H12.4"
-            stroke={active ? '#e5b85c' : 'currentColor'}
+            stroke={active ? 'var(--nz-gold)' : 'currentColor'}
             strokeWidth={sw + 0.3}
             strokeLinecap="round"
           />
@@ -210,7 +210,7 @@ export function SidebarIcon({
             strokeLinejoin="round"
           />
           {/* Tiny corner star glint when active */}
-          {active && <circle cx="17.8" cy="6.2" r="1.25" fill="#e5b85c" />}
+          {active && <circle cx="17.8" cy="6.2" r="1.25" fill="var(--nz-gold)" />}
         </svg>
       );
 
@@ -248,7 +248,7 @@ export function SidebarIcon({
             cx="12"
             cy="14.5"
             r="1.15"
-            fill={running || active ? '#e5b85c' : 'currentColor'}
+            fill={running || active ? 'var(--nz-gold)' : 'currentColor'}
           />
         </svg>
       );
@@ -266,7 +266,7 @@ export function SidebarIcon({
           {/* Grounded crescent cradle */}
           <path
             d="M6.8 18.8C8.4 19.7 10.1 20.1 12 20.1C13.9 20.1 15.6 19.7 17.2 18.8"
-            stroke={active ? '#e5b85c' : 'currentColor'}
+            stroke={active ? 'var(--nz-gold)' : 'currentColor'}
             strokeWidth={sw}
             strokeLinecap="round"
           />
@@ -300,7 +300,7 @@ export function SidebarIcon({
             cx="12"
             cy="5.4"
             r="1.35"
-            fill={active ? '#e5b85c' : 'currentColor'}
+            fill={active ? 'var(--nz-gold)' : 'currentColor'}
           />
         </svg>
       );
@@ -359,7 +359,7 @@ export function SidebarIcon({
           {/* Flowing ascent arc */}
           <path
             d="M5.5 10.6C8.5 9.8 11.4 7.8 14.5 4.8"
-            stroke={active ? '#e5b85c' : 'currentColor'}
+            stroke={active ? 'var(--nz-gold)' : 'currentColor'}
             strokeWidth={sw}
             strokeLinecap="round"
             opacity={active ? 1 : 0.72}
@@ -367,7 +367,7 @@ export function SidebarIcon({
           {/* Peak diamond jewel */}
           <path
             d="M17 3.1L18.2 4.3L17 5.5L15.8 4.3L17 3.1Z"
-            fill={active ? '#e5b85c' : 'currentColor'}
+            fill={active ? 'var(--nz-gold)' : 'currentColor'}
           />
         </svg>
       );
@@ -382,32 +382,20 @@ export function SidebarIcon({
           aria-hidden="true"
           className={className}
         >
-          {/* Classic interlocking 8-pointed Rub el Hizb star */}
-          <rect
-            x="6.4"
-            y="6.4"
-            width="11.2"
-            height="11.2"
-            rx="1.6"
+          {/* Crisp geometric chat/prompt bubble */}
+          <path
+            d="M5.5 6.5C5.5 5.4 6.4 4.5 7.5 4.5H16.5C17.6 4.5 18.5 5.4 18.5 6.5V13.5C18.5 14.6 17.6 15.5 16.5 15.5H11L7 19V15.5H7.5C6.4 15.5 5.5 14.6 5.5 13.5V6.5Z"
             fill="currentColor"
             fillOpacity={0.14}
             stroke="currentColor"
             strokeWidth={sw}
+            strokeLinejoin="round"
           />
-          <rect
-            x="6.4"
-            y="6.4"
-            width="11.2"
-            height="11.2"
-            rx="1.6"
-            transform="rotate(45 12 12)"
+          {/* Minimal 4-point guiding spark inside */}
+          <path
+            d="M12 7.2L12.85 9.15L14.8 10L12.85 10.85L12 12.8L11.15 10.85L9.2 10L11.15 9.15L12 7.2Z"
             fill="currentColor"
-            fillOpacity={0.14}
-            stroke="currentColor"
-            strokeWidth={sw}
           />
-          {/* Luminous center aperture */}
-          <circle cx="12" cy="12" r="2.2" fill="#e5b85c" />
         </svg>
       );
 
@@ -435,10 +423,10 @@ export function SidebarIcon({
             cx="12"
             cy="12"
             r="3.2"
-            stroke={active ? '#e5b85c' : 'currentColor'}
+            stroke={active ? 'var(--nz-gold)' : 'currentColor'}
             strokeWidth={sw}
           />
-          {active && <circle cx="12" cy="12" r="1.2" fill="#e5b85c" />}
+          {active && <circle cx="12" cy="12" r="1.2" fill="var(--nz-gold)" />}
         </svg>
       );
 
@@ -460,7 +448,7 @@ export function SidebarIcon({
             opacity="0.55"
           />
           <path d="M9 5.2L11.2 7.5L9 9.8L6.8 7.5L9 5.2Z" fill="currentColor" />
-          <path d="M15.2 9.7L17.4 12L15.2 14.3L13 12L15.2 9.7Z" fill="#e5b85c" />
+          <path d="M15.2 9.7L17.4 12L15.2 14.3L13 12L15.2 9.7Z" fill="var(--nz-gold)" />
           <path d="M10.4 14.2L12.6 16.5L10.4 18.8L8.2 16.5L10.4 14.2Z" fill="currentColor" />
         </svg>
       );

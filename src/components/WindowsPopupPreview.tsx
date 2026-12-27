@@ -56,10 +56,6 @@ export function WindowsPopupPreview() {
             ? 'أوقف مؤقت التركيز مؤقتاً وخذ استراحة هادئة للصلاة.'
             : 'Pause your focus timer and take a calm break for prayer.',
           timestamp: prayers.nextPrayer.time,
-          actions: [
-            { id: 'mark-prayed', label: isAr ? 'تمت الصلاة' : 'Mark Prayed', variant: 'primary' },
-            { id: 'snooze', label: isAr ? 'تأجيل ١٠د' : 'Snooze 10m', variant: 'secondary' },
-          ],
         };
       case 'ayah':
         return {
