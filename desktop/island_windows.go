@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"os"
 	"os/exec"
 	"sync"
@@ -68,12 +69,16 @@ const (
 	islandSWPFrameChanged = 0x0020
 	islandSWPShowWindow   = 0x0040
 
+	islandDWMANCRenderingPolicy  = 2
+	islandDWMNCRPDisabled        = 1
+	islandDWMWAWindowCornerPref  = 33
+	islandDWMWCPDoNotRound       = 1
 	islandDWMWASystemBackdropType = 38
 	islandDWMSBTNone              = 1
 
 	islandMonitorDefaultToPrimary = 1
 	islandMonitorDefaultToNearest = 2
-	islandPositionMarginDIP       = 12
+	islandPositionMarginDIP       = 6
 )
 
 type islandWindowHost struct {
@@ -277,6 +282,13 @@ func applyIslandWindowPlacementForParent(parentHWND uintptr, parentPID uint32) {
 	}
 }
 
+func roundIslandDIP(dip int32, dpi uintptr) int32 {
+	if dpi == 0 {
+		dpi = 96
+	}
+	return int32(math.Round(float64(dip) * float64(dpi) / 96.0))
+}
+
 func ensureIslandWindowBackdrop(hwnd uintptr) {
 	islandWindowState.regionMu.Lock()
 	if islandWindowState.backdrop == hwnd {
@@ -286,6 +298,22 @@ func ensureIslandWindowBackdrop(hwnd uintptr) {
 	islandWindowState.backdrop = hwnd
 	islandWindowState.regionMu.Unlock()
 
+	// Strip Windows DWM non-client shadow, OS window rounding, and system backdrop so
+	// transparent WebView2 DirectComposition renders the CSS glass card cleanly.
+	ncPolicy := uint32(islandDWMNCRPDisabled)
+	_, _, _ = islandProcDwmSetWindowAttr.Call(
+		hwnd,
+		uintptr(islandDWMANCRenderingPolicy),
+		uintptr(unsafe.Pointer(&ncPolicy)),
+		unsafe.Sizeof(ncPolicy),
+	)
+	cornerPref := uint32(islandDWMWCPDoNotRound)
+	_, _, _ = islandProcDwmSetWindowAttr.Call(
+		hwnd,
+		uintptr(islandDWMWAWindowCornerPref),
+		uintptr(unsafe.Pointer(&cornerPref)),
+		unsafe.Sizeof(cornerPref),
+	)
 	backdropType := uint32(islandDWMSBTNone)
 	result, _, _ := islandProcDwmSetWindowAttr.Call(
 		hwnd,
@@ -297,10 +325,9 @@ func ensureIslandWindowBackdrop(hwnd uintptr) {
 		return
 	}
 	if uint32(result) == 0x80070057 {
-		log.Printf("[nazmli] Desktop Acrylic is unavailable; using the CSS glass fallback")
 		return
 	}
-	log.Printf("[nazmli] failed to apply Desktop Acrylic backdrop (HRESULT 0x%08X)", uint32(result))
+	log.Printf("[nazmli] failed to configure Desktop Island DWM attributes (HRESULT 0x%08X)", uint32(result))
 }
 
 func startIslandRegionWatcher(ctx context.Context) {
@@ -431,35 +458,53 @@ func updateIslandWindowRegion(hwnd uintptr, width, height int32, dpi uintptr, ex
 		return nil
 	}
 
-	scale := int32(dpi)
-	insetX := int32(12) * scale / 96
-	insetY := int32(10) * scale / 96
-	left, top, right, bottom := insetX, insetY, width-insetX, height-insetY
-	radius := int32(20) * scale / 96
-	if !isExpanded {
-		pillWidth := int32(168) * scale / 96
-		pillHeight := int32(52) * scale / 96
-		left = (width - pillWidth) / 2
-		top = insetY
-		right = left + pillWidth
-		bottom = top + pillHeight
-		radius = int32(52) * scale / 96
-	}
-	region, _, _ := islandProcCreateRoundRectRgn.Call(
-		uintptr(left),
-		uintptr(top),
-		uintptr(right),
-		uintptr(bottom),
-		uintptr(radius),
-		uintptr(radius),
-	)
-	if region == 0 {
-		return fmt.Errorf("failed to create Desktop Island window region")
-	}
-	result, _, _ := islandProcSetWindowRgn.Call(hwnd, region, 1)
-	if result == 0 {
-		_, _, _ = islandProcDeleteObject.Call(region)
-		return fmt.Errorf("failed to set Desktop Island window region")
+	if isExpanded {
+		// Clear the GDI region while expanded so DirectComposition composites
+		// all 20px rounded corners and soft shadows without 1-bit edge clipping.
+		_, _, _ = islandProcSetWindowRgn.Call(hwnd, 0, 1)
+	} else {
+		pillWidth := roundIslandDIP(168, dpi)
+		pillHeight := roundIslandDIP(52, dpi)
+		padX := roundIslandDIP(8, dpi)
+		padTop := roundIslandDIP(6, dpi)
+		padBottom := roundIslandDIP(10, dpi)
+		viewportTop := roundIslandDIP(16, dpi)
+
+		regionW := pillWidth + padX*2
+		regionH := pillHeight + padTop + padBottom
+		left := (width - regionW) / 2
+		if left < 0 {
+			left = 0
+		}
+		top := viewportTop - padTop
+		if top < 0 {
+			top = 0
+		}
+		right := left + regionW
+		if right > width {
+			right = width
+		}
+		bottom := top + regionH
+		if bottom > height {
+			bottom = height
+		}
+		ellipse := bottom - top
+		region, _, _ := islandProcCreateRoundRectRgn.Call(
+			uintptr(left),
+			uintptr(top),
+			uintptr(right),
+			uintptr(bottom),
+			uintptr(ellipse),
+			uintptr(ellipse),
+		)
+		if region == 0 {
+			return fmt.Errorf("failed to create Desktop Island window region")
+		}
+		result, _, _ := islandProcSetWindowRgn.Call(hwnd, region, 1)
+		if result == 0 {
+			_, _, _ = islandProcDeleteObject.Call(region)
+			return fmt.Errorf("failed to set Desktop Island window region")
+		}
 	}
 	islandWindowState.hwnd = hwnd
 	islandWindowState.width = width

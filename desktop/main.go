@@ -150,12 +150,12 @@ func main() {
 			bridge := NewDesktopIslandBridge()
 			err := wails.Run(&options.App{
 				Title:       "Nazmli Desktop Island",
-				Width:       428,
-				Height:      308,
-				MinWidth:    428,
-				MinHeight:   308,
-				MaxWidth:    428,
-				MaxHeight:   308,
+				Width:       444,
+				Height:      332,
+				MinWidth:    444,
+				MinHeight:   332,
+				MaxWidth:    444,
+				MaxHeight:   332,
 				Frameless:   true,
 				AlwaysOnTop: true,
 				StartHidden: true,
@@ -171,7 +171,7 @@ func main() {
 						})
 					},
 				},
-				BackgroundColour: &options.RGBA{R: 19, G: 29, B: 27, A: 0},
+				BackgroundColour: &options.RGBA{R: 0, G: 0, B: 0, A: 0},
 				OnStartup:        bridge.startup,
 				Bind: []interface{}{
 					bridge,

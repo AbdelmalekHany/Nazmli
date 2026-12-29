@@ -43,8 +43,9 @@ import type {
 } from '../utils/desktopBridge';
 import type { AppDataState, DesktopIslandCollapsedContent, PrayerKey, PrayerSchedule } from '../types/nazmli';
 
-const ANIMATION_MS = 320;
+const ANIMATION_MS = 260;
 const HOVER_EXIT_DELAY_MS = 320;
+const COLLAPSE_REOPEN_COOLDOWN_MS = 450;
 const STORAGE_KEY = 'nazmli_desktop_state_v2';
 
 type IslandTab = 'focus' | 'prayers' | 'tasks' | 'alerts';
@@ -329,6 +330,9 @@ function DesktopIslandCore({
   const inputFocusedRef = useRef(false);
   const surfaceRef = useRef<HTMLElement | null>(null);
   const islandDragRef = useRef<IslandDragState | null>(null);
+  const dragFrameRef = useRef<number | null>(null);
+  const pendingDragPosRef = useRef<{ x: number; y: number } | null>(null);
+  const collapseCooldownUntilRef = useRef<number>(0);
   const regionTimeoutRef = useRef<number | null>(null);
   const hoverCloseTimeoutRef = useRef<number | null>(null);
 
@@ -441,29 +445,28 @@ function DesktopIslandCore({
       regionTimeoutRef.current = null;
     }
     expandedRef.current = true;
+    setShowExpandedContent(true);
+    setExpanded(true);
     if (mode === 'native' && onNativeExpandedChange) {
       void onNativeExpandedChange(true).then((updated) => {
-        if (!updated) {
+        if (!updated && expandedRef.current) {
           expandedRef.current = false;
-          return;
-        }
-        if (expandedRef.current) {
-          setShowExpandedContent(true);
-          setExpanded(true);
+          setExpanded(false);
+          setShowExpandedContent(false);
         }
       });
-    } else {
-      setShowExpandedContent(true);
-      setExpanded(true);
     }
   }, [mode, onNativeExpandedChange]);
 
   const collapseIsland = useCallback(
     (force = false) => {
       if (!force && (pinnedRef.current || inputFocusedRef.current)) return;
+      if (force) {
+        collapseCooldownUntilRef.current = Date.now() + COLLAPSE_REOPEN_COOLDOWN_MS;
+        setPinned(false);
+      }
       expandedRef.current = false;
       setExpanded(false);
-      if (force) setPinned(false);
       if (regionTimeoutRef.current !== null) window.clearTimeout(regionTimeoutRef.current);
       regionTimeoutRef.current = window.setTimeout(() => {
         setShowExpandedContent(false);
@@ -506,6 +509,7 @@ function DesktopIslandCore({
     () => () => {
       if (regionTimeoutRef.current !== null) window.clearTimeout(regionTimeoutRef.current);
       if (hoverCloseTimeoutRef.current !== null) window.clearTimeout(hoverCloseTimeoutRef.current);
+      if (dragFrameRef.current !== null) window.cancelAnimationFrame(dragFrameRef.current);
     },
     []
   );
@@ -585,10 +589,21 @@ function DesktopIslandCore({
       if (mode === 'native') {
         const setPosition = window.runtime?.WindowSetPosition;
         if (drag.startWindowX === null || drag.startWindowY === null || !setPosition) return;
-        setPosition(Math.round(drag.startWindowX + dx), Math.round(drag.startWindowY + dy));
+        pendingDragPosRef.current = {
+          x: Math.round(drag.startWindowX + dx),
+          y: Math.round(drag.startWindowY + dy),
+        };
+        if (dragFrameRef.current === null) {
+          dragFrameRef.current = window.requestAnimationFrame(() => {
+            dragFrameRef.current = null;
+            const pos = pendingDragPosRef.current;
+            pendingDragPosRef.current = null;
+            if (pos) window.runtime?.WindowSetPosition?.(pos.x, pos.y);
+          });
+        }
       } else {
         const maxX = Math.max(0, (window.innerWidth - 404) / 2);
-        const maxY = Math.max(0, window.innerHeight - 310);
+        const maxY = Math.max(0, window.innerHeight - 332);
         setOffset({
           x: Math.max(-maxX, Math.min(maxX, drag.startOffsetX + dx)),
           y: Math.max(0, Math.min(maxY, drag.startOffsetY + dy)),
@@ -603,13 +618,22 @@ function DesktopIslandCore({
       const drag = islandDragRef.current;
       if (drag?.pointerId !== event.pointerId) return;
       islandDragRef.current = null;
+      if (dragFrameRef.current !== null) {
+        window.cancelAnimationFrame(dragFrameRef.current);
+        dragFrameRef.current = null;
+      }
+      const pos = pendingDragPosRef.current;
+      pendingDragPosRef.current = null;
+      if (pos && mode === 'native') {
+        window.runtime?.WindowSetPosition?.(pos.x, pos.y);
+      }
       setIsDragging(false);
       if (allowClickToggle && !drag.moved) {
         setPinned(true);
         openIsland();
       }
     },
-    [openIsland]
+    [mode, openIsland]
   );
 
   const timer = snapshot?.timer ?? null;
@@ -713,6 +737,7 @@ function DesktopIslandCore({
 
   const viewportClass = [
     'desktop-island-viewport',
+    mode === 'native' ? 'is-native' : '',
     mode === 'overlay' ? 'is-overlay' : '',
     mode === 'standalone-browser' ? 'is-standalone-browser' : '',
   ]
@@ -733,7 +758,9 @@ function DesktopIslandCore({
         onMouseEnter={(event) => {
           pointerInsideRef.current = true;
           pointerScreenPositionRef.current = { x: event.screenX, y: event.screenY };
-          if (!islandDragRef.current) openIsland();
+          if (!islandDragRef.current && Date.now() >= collapseCooldownUntilRef.current) {
+            openIsland();
+          }
         }}
         onMouseLeave={(event) => {
           pointerInsideRef.current = false;
@@ -743,7 +770,9 @@ function DesktopIslandCore({
         onMouseMove={(event) => {
           pointerInsideRef.current = true;
           pointerScreenPositionRef.current = { x: event.screenX, y: event.screenY };
-          if (!islandDragRef.current) openIsland();
+          if (!islandDragRef.current && Date.now() >= collapseCooldownUntilRef.current) {
+            openIsland();
+          }
         }}
         dir={isAr ? 'rtl' : 'ltr'}
       >
@@ -2029,6 +2058,8 @@ export function DesktopIslandWindow() {
     );
   }, [isNative, localPrayed, localTasks, localTimer]);
 
+  const nativeRefreshFnRef = useRef<(() => Promise<void>) | null>(null);
+
   // Native Wails polling loop
   useEffect(() => {
     if (!isNative) return;
@@ -2049,12 +2080,15 @@ export function DesktopIslandWindow() {
         reportError(cause instanceof Error ? cause.message : 'Failed to read Desktop Island state.');
       } finally {
         inFlight = false;
-        if (!cancelled) refreshTimeoutRef.current = window.setTimeout(refresh, 1000);
+        if (refreshTimeoutRef.current !== null) window.clearTimeout(refreshTimeoutRef.current);
+        if (!cancelled) refreshTimeoutRef.current = window.setTimeout(refresh, 750);
       }
     };
+    nativeRefreshFnRef.current = refresh;
     void refresh();
     return () => {
       cancelled = true;
+      nativeRefreshFnRef.current = null;
       if (refreshTimeoutRef.current !== null) window.clearTimeout(refreshTimeoutRef.current);
     };
   }, [isNative, reportError]);
@@ -2134,9 +2168,15 @@ export function DesktopIslandWindow() {
           reportError('Desktop Island actions are unavailable.');
           return;
         }
-        void send(JSON.stringify(action)).catch((cause) => {
-          reportError(cause instanceof Error ? cause.message : 'Desktop Island action failed.');
-        });
+        void send(JSON.stringify(action))
+          .then(() => {
+            window.setTimeout(() => {
+              void nativeRefreshFnRef.current?.();
+            }, 90);
+          })
+          .catch((cause) => {
+            reportError(cause instanceof Error ? cause.message : 'Desktop Island action failed.');
+          });
         return;
       }
 
@@ -2236,6 +2276,13 @@ export function DesktopIslandWindow() {
       mode={isNative ? 'native' : 'standalone-browser'}
       onAction={sendAction}
       onNativeExpandedChange={isNative ? setNativeExpanded : undefined}
+      onSetCollapsedContent={(content) => {
+        if (isNative) {
+          sendAction({ type: 'island-mode', content });
+        } else {
+          setSnapshot((prev) => (prev ? { ...prev, collapsedContent: content } : prev));
+        }
+      }}
     />
   );
 }

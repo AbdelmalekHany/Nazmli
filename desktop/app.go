@@ -185,6 +185,7 @@ type DesktopIslandAction struct {
 	Title    string `json:"title,omitempty"`
 	Prayer   string `json:"prayer,omitempty"`
 	Mode     string `json:"mode,omitempty"`
+	Content  string `json:"content,omitempty"`
 	Minutes  int    `json:"minutes,omitempty"`
 	ID       string `json:"id,omitempty"`
 	ActionID string `json:"actionId,omitempty"`
@@ -521,6 +522,18 @@ func (a *App) handleIslandAction(action DesktopIslandAction) error {
 		payload, err := json.Marshal(map[string]string{"type": action.Type, "prayer": action.Prayer})
 		if err != nil {
 			return fmt.Errorf("failed to encode prayer action: %w", err)
+		}
+		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", string(payload))
+	case "island-mode":
+		if action.Content == "" {
+			return fmt.Errorf("island content mode is required")
+		}
+		if a.ctx == nil {
+			return fmt.Errorf("Nazmli is not ready to update Desktop Island settings")
+		}
+		payload, err := json.Marshal(map[string]string{"type": action.Type, "content": action.Content})
+		if err != nil {
+			return fmt.Errorf("failed to encode island mode action: %w", err)
 		}
 		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", string(payload))
 	case "island-hide":

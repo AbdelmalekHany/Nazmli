@@ -2,6 +2,7 @@ import { cadenceToMinutes } from '../data/defaults';
 import type {
   AyahItem,
   AzkarItem,
+  DesktopIslandCollapsedContent,
   DuaaItem,
   NotificationAction,
   PopupNotificationKind,
@@ -137,6 +138,7 @@ export type DesktopIslandAction =
   | { type: 'prayer-toggle'; prayer: PrayerKey }
   | { type: 'notification-dismiss'; id: string }
   | { type: 'notification-action'; id: string; actionId: string }
+  | { type: 'island-mode'; content: DesktopIslandCollapsedContent }
   | { type: 'island-hide' };
 
 export interface HostPopupState {

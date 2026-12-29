@@ -3093,6 +3093,15 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(parsed.prayer)
       ) {
         togglePrayerLogged(parsed.prayer as PrayerKey);
+      } else if (
+        parsed.type === 'island-mode' &&
+        'content' in parsed &&
+        typeof parsed.content === 'string' &&
+        ['next-prayer', 'clock', 'focus', 'task'].includes(parsed.content)
+      ) {
+        updatePreferences({
+          desktopIslandCollapsedContent: parsed.content as PreferencesState['desktopIslandCollapsedContent'],
+        });
       } else if (parsed.type === 'island-hide') {
         updatePreferences({ desktopIslandEnabled: false });
       }
