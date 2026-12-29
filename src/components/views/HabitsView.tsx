@@ -230,10 +230,7 @@ export function HabitsView() {
       {/* Unboxed Header */}
       <header className="pb-4 border-b border-nz-outline-variant/75 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[26px] leading-tight text-nz-on-surface">
-            {isAr ? 'العادات' : 'Habits'}
-          </h1>
-          <p className="font-body text-[13px] text-nz-on-surface-variant mt-0.5">
+          <p className="font-body text-[13px] text-nz-on-surface-variant">
             {isAr
               ? `${filteredHabits.length} عادات · ${totalCheckoffsThisWeek} إنجازات في آخر ٧ أيام · اضغط على أي عادة لتعديل تقويمها`
               : `${filteredHabits.length} habits · ${totalCheckoffsThisWeek} check-offs in the last 7 days · click any habit to backfill its calendar`}

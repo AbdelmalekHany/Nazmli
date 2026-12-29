@@ -43,6 +43,30 @@ function getGreeting(hour: number, isAr: boolean): string {
   return 'Good evening';
 }
 
+function HomeSettingSwitch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      data-checked={checked}
+      className="nz-switch-track nz-switch-track-md w-9 h-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
+    >
+      <span className="nz-switch-knob w-4 h-4" />
+    </button>
+  );
+}
+
 export function HomeView() {
   const {
     data,
@@ -51,6 +75,7 @@ export function HomeView() {
     todayISO,
     levelInfo,
     setActiveView,
+    updatePreferences,
     toggleTask,
     updateTask,
     togglePrayerLogged,
@@ -615,7 +640,7 @@ export function HomeView() {
                 <Icon
                   name="chevron_right"
                   size={14}
-                  className="text-nz-primary/45 group-hover:text-nz-primary transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5 shrink-0"
+                  className="text-nz-primary/65 group-hover:text-nz-primary transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5 shrink-0"
                 />
               </div>
 
@@ -756,7 +781,7 @@ export function HomeView() {
                   <Icon
                     name="chevron_right"
                     size={12}
-                    className="text-nz-primary/45 group-hover:text-nz-primary shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                    className="text-nz-primary/65 group-hover:text-nz-primary shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
                   />
                 </span>
                 <span className="w-7 h-7 rounded-[var(--nz-radius-sm)] bg-nz-primary/12 border border-nz-primary/25 flex items-center justify-center text-nz-primary shrink-0 transition-colors duration-200 group-hover:bg-nz-primary/20 group-hover:border-nz-primary/45">
@@ -816,7 +841,7 @@ export function HomeView() {
                   <Icon
                     name="chevron_right"
                     size={12}
-                    className="text-gold/45 group-hover:text-gold shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                    className="text-gold/65 group-hover:text-gold shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
                   />
                 </span>
                 <span className="w-7 h-7 rounded-[var(--nz-radius-sm)] bg-gold/12 border border-gold/25 flex items-center justify-center text-gold shrink-0 transition-colors duration-200 group-hover:bg-gold/20 group-hover:border-gold/45">
@@ -893,7 +918,7 @@ export function HomeView() {
                   <Icon
                     name="chevron_right"
                     size={12}
-                    className="text-nz-primary/45 group-hover:text-nz-primary shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                    className="text-nz-primary/65 group-hover:text-nz-primary shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
                   />
                 </span>
                 <span className="w-7 h-7 rounded-[var(--nz-radius-sm)] bg-nz-primary/12 border border-nz-primary/25 flex items-center justify-center text-nz-primary shrink-0 transition-colors duration-200 group-hover:bg-nz-primary/20 group-hover:border-nz-primary/45">
@@ -957,7 +982,7 @@ export function HomeView() {
                   <Icon
                     name="chevron_right"
                     size={12}
-                    className="text-gold/45 group-hover:text-gold shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                    className="text-gold/65 group-hover:text-gold shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
                   />
                 </span>
                 <span className="w-7 h-7 rounded-[var(--nz-radius-sm)] bg-gold/12 border border-gold/25 flex items-center justify-center text-gold shrink-0 transition-colors duration-200 group-hover:bg-gold/20 group-hover:border-gold/45">
@@ -1034,7 +1059,7 @@ export function HomeView() {
                     <Icon
                       name="chevron_right"
                       size={13}
-                      className="text-gold/45 group-hover:text-gold shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                      className="text-gold/65 group-hover:text-gold shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
                     />
                   </div>
                 </div>
@@ -1141,6 +1166,47 @@ export function HomeView() {
           </section>
         </div>
       </div>
+
+      <section
+        aria-label={isAr ? 'إعدادات الجزيرة العائمة' : 'Desktop Island settings'}
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[var(--nz-radius-md)] border border-nz-outline-variant/80 bg-nz-surface-low px-3 py-2.5"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-8 h-8 rounded-[var(--nz-radius-sm)] bg-nz-primary/10 border border-nz-primary/20 flex items-center justify-center text-nz-primary shrink-0">
+            <Icon name="notifications" size={15} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-label text-[12.5px] font-semibold text-nz-on-surface">
+              {isAr ? 'الجزيرة العائمة' : 'Desktop Island'}
+            </h2>
+            <p className="font-body text-[11px] text-nz-on-surface-variant truncate">
+              {isAr ? 'التركيز والصلوات والمهام عند تمرير المؤشر' : 'Focus, prayers, and tasks on hover'}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-4 self-end sm:self-auto shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="font-label text-[11.5px] text-nz-on-surface-variant">
+              {isAr ? 'الجزيرة' : 'Island'}
+            </span>
+            <HomeSettingSwitch
+              checked={data.preferences.desktopIslandEnabled}
+              onChange={(value) => updatePreferences({ desktopIslandEnabled: value })}
+              label={isAr ? 'إظهار الجزيرة العائمة' : 'Show Desktop Island'}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="font-label text-[11.5px] text-nz-on-surface-variant">
+              {isAr ? 'بدء ويندوز' : 'Startup'}
+            </span>
+            <HomeSettingSwitch
+              checked={data.preferences.launchOnStartup}
+              onChange={(value) => updatePreferences({ launchOnStartup: value })}
+              label={isAr ? 'تشغيل نظملي عند تسجيل الدخول' : 'Launch Nazmli on Windows startup'}
+            />
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

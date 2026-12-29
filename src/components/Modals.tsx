@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNazmli } from '../context/NazmliContext';
 import { getTodayISO } from '../data/defaults';
 import type { RepeatRule, TaskCategory, TaskPriority } from '../types/nazmli';
@@ -8,15 +8,68 @@ import { Icon } from './Icon';
 import { NumberStepper } from './NumberStepper';
 
 function ModalBackdrop({ onClose, children, label, maxWidth = 'max-w-lg' }: { onClose: () => void; children: React.ReactNode; label: string; maxWidth?: string }) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const focusableSelector =
+      'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+    const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector));
+    (dialog.querySelector<HTMLElement>('[autofocus]') ?? focusable[0] ?? dialog).focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const currentFocusable = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector))
+        .filter((element) => !element.hasAttribute('disabled') && element.offsetParent !== null);
+      if (currentFocusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = currentFocusable[0];
+      const last = currentFocusable[currentFocusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, []);
+
   return (
     <div
       className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={label}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className={`w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant shadow-2xl`}
       >
@@ -223,6 +276,7 @@ export function TaskDetailsModal() {
     setTaskDetailsId,
     updateTask,
     toggleTask,
+    snoozeTask,
     deleteTask,
     toggleTaskSubtask,
     addTaskSubtask,
@@ -448,6 +502,16 @@ export function TaskDetailsModal() {
           </button>
 
           <div className="flex items-center gap-2">
+            {!task.completed && (
+              <button
+                type="button"
+                onClick={() => snoozeTask(task.id, 1)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant font-label text-[12.5px] hover:border-nz-primary hover:text-nz-primary"
+              >
+                <Icon name="schedule" size={13} />
+                <span>{isAr ? 'غداً' : 'Snooze 1 day'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

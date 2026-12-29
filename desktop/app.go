@@ -23,12 +23,19 @@ import (
 
 // PrayerSchedule mirrors src/types/nazmli.ts PrayerSchedule.
 type PrayerSchedule struct {
-	Fajr    string `json:"fajr"`
-	Sunrise string `json:"sunrise"`
-	Dhuhr   string `json:"dhuhr"`
-	Asr     string `json:"asr"`
-	Maghrib string `json:"maghrib"`
-	Isha    string `json:"isha"`
+	Fajr       string `json:"fajr"`
+	Sunrise    string `json:"sunrise"`
+	Dhuhr      string `json:"dhuhr"`
+	Asr        string `json:"asr"`
+	Maghrib    string `json:"maghrib"`
+	Isha       string `json:"isha"`
+	NextPrayer struct {
+		Key         string `json:"key"`
+		Label       string `json:"label"`
+		LabelAr     string `json:"labelAr"`
+		Time        string `json:"time"`
+		MinutesTill int    `json:"minutesUntil"`
+	} `json:"nextPrayer"`
 }
 
 // ScheduledTask mirrors the task subset sent by syncScheduleWithHost.
@@ -38,6 +45,7 @@ type ScheduledTask struct {
 	DueDate   string `json:"dueDate"`
 	StartTime string `json:"startTime,omitempty"`
 	Completed bool   `json:"completed"`
+	Failed    bool   `json:"failed,omitempty"`
 }
 
 type SyncedAyahItem struct {
@@ -82,8 +90,10 @@ type DesktopPopupPayload struct {
 // DesktopFocusTimerPayload mirrors src/utils/desktopBridge.ts DesktopFocusTimerPayload.
 type DesktopFocusTimerPayload struct {
 	Running         bool   `json:"running"`
+	Active          bool   `json:"active"`
 	Mode            string `json:"mode"`
 	EndTimeMs       *int64 `json:"endTimeMs"`
+	RemainingSecs   int    `json:"remainingSeconds"`
 	DurationMin     int    `json:"durationMin"`
 	TaskTitle       string `json:"taskTitle"`
 	AutoStartBreaks bool   `json:"autoStartBreaks"`
@@ -93,13 +103,15 @@ type DesktopFocusTimerPayload struct {
 
 // DesktopSchedulePayload mirrors src/utils/desktopBridge.ts DesktopSchedulePayload.
 type DesktopSchedulePayload struct {
-	Enabled     bool   `json:"enabled"`
-	IslamicMode bool   `json:"islamicMode"`
-	Language    string `json:"language"`
-	Theme       string `json:"theme"`
-	AccentColor string `json:"accentColor"`
-	BgColor     string `json:"bgColor"`
-	QuietHours  struct {
+	Enabled                bool   `json:"enabled"`
+	IslandEnabled          bool   `json:"desktopIslandEnabled"`
+	IslandCollapsedContent string `json:"desktopIslandCollapsedContent"`
+	IslamicMode            bool   `json:"islamicMode"`
+	Language               string `json:"language"`
+	Theme                  string `json:"theme"`
+	AccentColor            string `json:"accentColor"`
+	BgColor                string `json:"bgColor"`
+	QuietHours             struct {
 		Enabled bool   `json:"enabled"`
 		Start   string `json:"start"`
 		End     string `json:"end"`
@@ -137,6 +149,26 @@ type popupEnvelope struct {
 	WaitingCount int                  `json:"waitingCount"`
 }
 
+type DesktopIslandSnapshot struct {
+	Language         string                    `json:"language"`
+	Theme            string                    `json:"theme"`
+	CollapsedContent string                    `json:"collapsedContent"`
+	AccentColor      string                    `json:"accentColor"`
+	UpdatedAt        string                    `json:"updatedAt"`
+	Timer            *DesktopFocusTimerPayload `json:"timer"`
+	Prayers          *PrayerSchedule           `json:"prayers"`
+	Tasks            []ScheduledTask           `json:"tasks"`
+	Notification     *DesktopPopupPayload      `json:"notification"`
+	WaitingCount     int                       `json:"waitingCount"`
+}
+
+type DesktopIslandAction struct {
+	Type     string `json:"type"`
+	TaskID   string `json:"taskId,omitempty"`
+	ID       string `json:"id,omitempty"`
+	ActionID string `json:"actionId,omitempty"`
+}
+
 const (
 	catchupWindow = 5 * time.Minute
 	popupGapDelay = 160 * time.Millisecond
@@ -171,10 +203,12 @@ type App struct {
 	stopCh chan struct{}
 
 	// Authenticated 127.0.0.1 loopback IPC for the standalone --popup window
-	ipcServer *http.Server
-	ipcAddr   string
-	ipcToken  string
-	popupHost *popupWindowHost
+	ipcServer     *http.Server
+	ipcAddr       string
+	ipcToken      string
+	popupHost     *popupWindowHost
+	islandHost    *islandWindowHost
+	islandEnabled bool
 }
 
 func NewApp() *App {
@@ -184,7 +218,11 @@ func NewApp() *App {
 	cfgDir, err := os.UserConfigDir()
 	firedPath := ""
 	if err == nil {
-		dir := filepath.Join(cfgDir, "Nazmli")
+		dataDir := "Nazmli"
+		if desktopDevMode() {
+			dataDir = "Nazmli-Dev"
+		}
+		dir := filepath.Join(cfgDir, dataDir)
 		_ = os.MkdirAll(dir, 0o700)
 		firedPath = filepath.Join(dir, "fired_events.json")
 	}
@@ -198,16 +236,19 @@ func NewApp() *App {
 	}
 	app.loadFiredEvents()
 	app.popupHost = newPopupWindowHost()
+	app.islandHost = newIslandWindowHost()
 	return app
 }
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	startSystemTray(ctx)
 	a.startLoopbackIPC()
 	go a.runScheduler()
 }
 
 func (a *App) shutdown(_ context.Context) {
+	stopSystemTray()
 	close(a.stopCh)
 	if a.popupTimer != nil {
 		a.popupTimer.Stop()
@@ -217,6 +258,9 @@ func (a *App) shutdown(_ context.Context) {
 	}
 	if a.popupHost != nil {
 		a.popupHost.Close()
+	}
+	if a.islandHost != nil {
+		a.islandHost.Close()
 	}
 	if a.ipcServer != nil {
 		_ = a.ipcServer.Close()
@@ -319,12 +363,117 @@ func (a *App) startLoopbackIPC() {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
+	mux.HandleFunc("/island/state", func(w http.ResponseWriter, r *http.Request) {
+		if !authOK(r) {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(a.islandSnapshot()); err != nil {
+			log.Printf("[nazmli] failed to encode island state: %v", err)
+		}
+	})
+
+	mux.HandleFunc("/island/action", func(w http.ResponseWriter, r *http.Request) {
+		if !authOK(r) || r.Method != http.MethodPost {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		var action DesktopIslandAction
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&action); err != nil {
+			http.Error(w, "invalid island action", http.StatusBadRequest)
+			return
+		}
+		if err := a.handleIslandAction(action); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+
 	a.ipcServer = &http.Server{Handler: mux}
 	go func() {
 		if err := a.ipcServer.Serve(ln); err != nil && err != http.ErrServerClosed {
 			log.Printf("[nazmli] popup IPC stopped: %v", err)
 		}
 	}()
+}
+
+func (a *App) islandSnapshot() DesktopIslandSnapshot {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	snapshot := DesktopIslandSnapshot{
+		Tasks:        []ScheduledTask{},
+		WaitingCount: len(a.popupQueue),
+	}
+	if a.schedule != nil {
+		snapshot.Language = a.schedule.Language
+		snapshot.Theme = a.schedule.Theme
+		snapshot.CollapsedContent = a.schedule.IslandCollapsedContent
+		snapshot.AccentColor = a.schedule.AccentColor
+		snapshot.UpdatedAt = a.schedule.UpdatedAt
+		snapshot.Prayers = &a.schedule.Prayers
+		snapshot.Tasks = append(snapshot.Tasks, a.schedule.Tasks...)
+	}
+	if a.focusTimer != nil {
+		timer := *a.focusTimer
+		snapshot.Timer = &timer
+	}
+	if a.activePopup != nil {
+		notification := *a.activePopup
+		snapshot.Notification = &notification
+	}
+	return snapshot
+}
+
+func (a *App) handleIslandAction(action DesktopIslandAction) error {
+	switch action.Type {
+	case "timer-toggle":
+		if a.ctx == nil {
+			return fmt.Errorf("Nazmli is not ready to control the timer")
+		}
+		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", `{"type":"timer-toggle"}`)
+	case "timer-start":
+		if a.ctx == nil {
+			return fmt.Errorf("Nazmli is not ready to start the timer")
+		}
+		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", `{"type":"timer-start"}`)
+	case "task-complete":
+		if action.TaskID == "" {
+			return fmt.Errorf("task id is required")
+		}
+		if a.ctx == nil {
+			return fmt.Errorf("Nazmli is not ready to update tasks")
+		}
+		payload, err := json.Marshal(map[string]string{"type": action.Type, "taskId": action.TaskID})
+		if err != nil {
+			return fmt.Errorf("failed to encode task action: %w", err)
+		}
+		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", string(payload))
+	case "island-hide":
+		if a.ctx == nil {
+			return fmt.Errorf("Nazmli is not ready to update Desktop Island settings")
+		}
+		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", `{"type":"island-hide"}`)
+	case "notification-dismiss":
+		if action.ID == "" {
+			return fmt.Errorf("notification id is required")
+		}
+		a.PopupDismissed(action.ID)
+	case "notification-action":
+		if action.ID == "" || action.ActionID == "" {
+			return fmt.Errorf("notification and action ids are required")
+		}
+		a.PopupAction(action.ID, action.ActionID)
+	default:
+		return fmt.Errorf("unsupported island action: %q", action.Type)
+	}
+	return nil
 }
 
 func (a *App) wakeScheduler() {
@@ -537,6 +686,15 @@ func (a *App) finishActiveLocked() {
 }
 
 func (a *App) presentPopup(item *DesktopPopupPayload, waiting int) {
+	a.mu.Lock()
+	islandEnabled := a.islandEnabled
+	a.mu.Unlock()
+	if islandEnabled && a.islandHost != nil && a.islandHost.Running() {
+		if a.popupHost != nil {
+			a.popupHost.Hide()
+		}
+		return
+	}
 	if a.popupHost != nil {
 		a.popupHost.Show(a.ipcAddr, a.ipcToken, item, waiting)
 	}
@@ -555,7 +713,7 @@ func (a *App) SetBadgeCount(count int) {
 
 func (a *App) MinimizeToTray() {
 	if a.ctx != nil {
-		wailsRuntime.WindowMinimise(a.ctx)
+		wailsRuntime.WindowHide(a.ctx)
 	}
 }
 
@@ -578,6 +736,10 @@ func (a *App) Quit() {
 }
 
 func (a *App) SetAutoStart(enabled bool) {
+	if desktopDevMode() {
+		log.Printf("[nazmli] auto-start toggle (%v) skipped in development mode", enabled)
+		return
+	}
 	if runtime.GOOS != "windows" {
 		log.Printf("[nazmli] auto-start toggle (%v) skipped on %s", enabled, runtime.GOOS)
 		return
@@ -602,7 +764,9 @@ func (a *App) SyncSchedule(payloadJSON string) {
 		return
 	}
 	a.mu.Lock()
+	wasIslandEnabled := a.islandEnabled
 	a.schedule = &parsed
+	a.islandEnabled = parsed.IslandEnabled
 	if parsed.NextAyahAtMs != nil && *parsed.NextAyahAtMs > 0 {
 		a.nextAyahAt = time.UnixMilli(*parsed.NextAyahAtMs)
 	} else {
@@ -614,7 +778,40 @@ func (a *App) SyncSchedule(payloadJSON string) {
 		a.nextAzkarAt = time.Time{}
 	}
 	a.mu.Unlock()
+	a.configureIsland(parsed.IslandEnabled, wasIslandEnabled)
 	a.wakeScheduler()
+}
+
+func (a *App) configureIsland(enabled bool, wasEnabled bool) {
+	if enabled {
+		if a.islandHost != nil {
+			a.islandHost.Start(a.ipcAddr, a.ipcToken, uint32(os.Getpid()))
+			if a.islandHost.Running() && a.popupHost != nil {
+				a.popupHost.Hide()
+			}
+		}
+		return
+	}
+	if !wasEnabled {
+		return
+	}
+	if a.islandHost != nil {
+		a.islandHost.Close()
+	}
+	if a.popupHost == nil {
+		return
+	}
+	a.mu.Lock()
+	var active *DesktopPopupPayload
+	if a.activePopup != nil {
+		copy := *a.activePopup
+		active = &copy
+	}
+	waiting := len(a.popupQueue)
+	a.mu.Unlock()
+	if active != nil {
+		a.popupHost.Show(a.ipcAddr, a.ipcToken, active, waiting)
+	}
 }
 
 // SyncFocusTimer keeps exact wall-clock completion synced with Go even when the main window is hidden.

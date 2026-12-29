@@ -3,7 +3,14 @@ import { createPortal } from 'react-dom';
 import { useNazmli } from '../context/NazmliContext';
 import { ACCENT_PRESETS, BG_PRESETS, CITY_COORDS } from '../data/defaults';
 import { HABIT_PRESETS } from '../data/habitPresets';
-import type { AsrMethod, CalculationMethod, CityPreset, Language, WeekStart } from '../types/nazmli';
+import type {
+  AsrMethod,
+  CalculationMethod,
+  CityPreset,
+  DesktopIslandCollapsedContent,
+  Language,
+  WeekStart,
+} from '../types/nazmli';
 import { calculatePrayerTimes } from '../utils/prayerTimes';
 import { hexToRgb, resolveThemeTokens } from '../utils/theme';
 import { CustomSelect } from './CustomSelect';
@@ -135,6 +142,9 @@ export function FirstRunSetupModal() {
   const [eveningReviewEnabled, setEveningReviewEnabled] = useState(data.preferences.eveningReviewEnabled);
   const [eveningReviewTime, setEveningReviewTime] = useState(data.preferences.eveningReviewTime);
   const [notificationsEnabled, setNotificationsEnabled] = useState(data.preferences.notificationsEnabled);
+  const [desktopIslandEnabled, setDesktopIslandEnabled] = useState(data.preferences.desktopIslandEnabled);
+  const [desktopIslandCollapsedContent, setDesktopIslandCollapsedContent] =
+    useState<DesktopIslandCollapsedContent>(data.preferences.desktopIslandCollapsedContent);
 
   const [islamic, setIslamic] = useState(data.preferences.islamicMode);
   const [city, setCity] = useState<CityPreset>(data.preferences.city);
@@ -168,6 +178,8 @@ export function FirstRunSetupModal() {
     setEveningReviewEnabled(data.preferences.eveningReviewEnabled);
     setEveningReviewTime(data.preferences.eveningReviewTime);
     setNotificationsEnabled(data.preferences.notificationsEnabled);
+    setDesktopIslandEnabled(data.preferences.desktopIslandEnabled);
+    setDesktopIslandCollapsedContent(data.preferences.desktopIslandCollapsedContent);
     setIslamic(data.preferences.islamicMode);
     setCity(data.preferences.city);
     setMethod(data.preferences.calculationMethod);
@@ -268,6 +280,8 @@ export function FirstRunSetupModal() {
       eveningReviewEnabled,
       eveningReviewTime,
       notificationsEnabled,
+      desktopIslandEnabled,
+      desktopIslandCollapsedContent,
       islamicMode: islamic,
       city,
       calculationMethod: method,
@@ -450,7 +464,7 @@ export function FirstRunSetupModal() {
                 />
                 <span
                   className="text-[13px] font-semibold tracking-tight"
-                  style={{ fontFamily: isAr ? '"Amiri", serif' : '"Fredoka", sans-serif', fontSize: isAr ? 17 : 13.5 }}
+                  style={{ fontFamily: isAr ? '"Noto Sans Arabic", sans-serif' : '"Fredoka", sans-serif', fontSize: isAr ? 17 : 13.5 }}
                 >
                   {isAr ? 'نظملي' : 'Nazmli'}
                 </span>
@@ -1333,6 +1347,71 @@ export function FirstRunSetupModal() {
                         </div>
                       </div>
                     </div>
+
+                    <section className="rounded-[var(--nz-radius-md)] border border-nz-outline-variant/65 bg-nz-surface/45 p-3.5 flex flex-col gap-2.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span className="w-8 h-8 rounded-[var(--nz-radius-sm)] bg-nz-primary/10 text-nz-primary flex items-center justify-center shrink-0">
+                            <Icon name="notifications" size={15} />
+                          </span>
+                          <div className="min-w-0">
+                            <h3 className="font-label text-[12.5px] font-semibold text-nz-on-surface">
+                              {isAr ? 'الجزيرة العائمة' : 'Desktop Island'}
+                            </h3>
+                            <p className="font-body text-[11.5px] text-nz-on-surface-variant">
+                              {isAr
+                                ? 'فعّل الجزيرة واختر ما يظهر فيها قبل تمرير المؤشر.'
+                                : 'Enable the island and choose what it shows before you hover.'}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={desktopIslandEnabled}
+                          aria-label={isAr ? 'تفعيل الجزيرة العائمة' : 'Enable Desktop Island'}
+                          onClick={() => setDesktopIslandEnabled((enabled) => !enabled)}
+                          className="nz-switch-track w-9 h-5 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
+                        >
+                          <span data-checked={desktopIslandEnabled} className="nz-switch-knob w-4 h-4" />
+                        </button>
+                      </div>
+                      <label className="flex flex-col gap-1">
+                        <span className="font-label text-[11.5px] text-nz-on-surface-variant">
+                          {isAr ? 'المحتوى عند التصغير' : 'Minimized pill shows'}
+                        </span>
+                        <CustomSelect<DesktopIslandCollapsedContent>
+                          value={desktopIslandCollapsedContent}
+                          onChange={setDesktopIslandCollapsedContent}
+                          ariaLabel={isAr ? 'محتوى الجزيرة عند تصغيرها' : 'Minimized pill content'}
+                          dir={isAr ? 'rtl' : 'ltr'}
+                          menuStyle={modalThemeVars}
+                          className="w-full"
+                          options={[
+                            {
+                              value: 'next-prayer',
+                              label: isAr ? 'الصلاة التالية' : 'Next prayer',
+                              icon: 'dark_mode',
+                            },
+                            {
+                              value: 'clock',
+                              label: isAr ? 'الوقت المحلي' : 'Local time',
+                              icon: 'schedule',
+                            },
+                            {
+                              value: 'focus',
+                              label: isAr ? 'مؤقت التركيز' : 'Focus timer',
+                              icon: 'timer',
+                            },
+                            {
+                              value: 'task',
+                              label: isAr ? 'المهمة التالية' : 'Next task',
+                              icon: 'task_alt',
+                            },
+                          ]}
+                        />
+                      </label>
+                    </section>
 
                     {/* Optional 1-Click Starter Habit Packs */}
                     <div className="flex flex-col gap-2.5">

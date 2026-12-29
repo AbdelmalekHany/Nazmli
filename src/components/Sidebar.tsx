@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useEffect, useRef, useState } from 'react';
+import type { FocusEvent, MouseEvent } from 'react';
 import { useNazmli } from '../context/NazmliContext';
 import type { ViewId } from '../types/nazmli';
 import { getT } from '../utils/i18n';
@@ -35,12 +37,86 @@ export function Sidebar() {
   const ss = String(timerSecondsLeft % 60).padStart(2, '0');
 
   const [confirmIslamicOff, setConfirmIslamicOff] = useState(false);
+  const [viewportSize, setViewportSize] = useState(() => ({
+    width: typeof window === 'undefined' ? 1280 : window.innerWidth,
+    height: typeof window === 'undefined' ? 800 : window.innerHeight,
+  }));
+  const [responsiveExpanded, setResponsiveExpanded] = useState(false);
+  const [sidebarTooltip, setSidebarTooltip] = useState<{
+    label: string;
+    top: number;
+    left: number;
+    isRtl: boolean;
+  } | null>(null);
+  const tooltipTargetRef = useRef<HTMLElement | null>(null);
+  const autoCollapsed = viewportSize.width <= 1024 || viewportSize.height <= 820;
+  const compactContent = viewportSize.height <= 820;
+  const isSidebarCollapsed = sidebarCollapsed || (autoCollapsed && !responsiveExpanded);
+  const hideSidebar = viewportSize.width <= 440 || viewportSize.height <= 500;
+
+  const getTooltipTarget = (target: EventTarget | null) => {
+    if (!(target instanceof Element)) return null;
+    return target.closest<HTMLElement>('[data-sidebar-tooltip]');
+  };
+
+  const showSidebarTooltip = (target: HTMLElement | null) => {
+    const label = target?.dataset.sidebarTooltip;
+    if (!target || !label) {
+      tooltipTargetRef.current = null;
+      setSidebarTooltip(null);
+      return;
+    }
+    if (tooltipTargetRef.current === target) return;
+
+    tooltipTargetRef.current = target;
+    const rect = target.getBoundingClientRect();
+    const sidebarRect = target.closest('aside')?.getBoundingClientRect();
+    const isRtl = document.documentElement.dir === 'rtl';
+    const isCollapsed = sidebarRect !== undefined && sidebarRect.width <= 80;
+    setSidebarTooltip({
+      label,
+      top: rect.top + rect.height / 2,
+      left: isRtl
+        ? (isCollapsed ? sidebarRect.left : rect.left) - 8
+        : (isCollapsed ? sidebarRect.right : rect.right) + 8,
+      isRtl,
+    });
+  };
+
+  const handleSidebarMouseOver = (event: MouseEvent<HTMLElement>) => {
+    showSidebarTooltip(getTooltipTarget(event.target));
+  };
+
+  const handleSidebarMouseOut = (event: MouseEvent<HTMLElement>) => {
+    showSidebarTooltip(getTooltipTarget(event.relatedTarget));
+  };
+
+  const handleSidebarFocus = (event: FocusEvent<HTMLElement>) => {
+    showSidebarTooltip(getTooltipTarget(event.target));
+  };
+
+  const handleSidebarBlur = (event: FocusEvent<HTMLElement>) => {
+    showSidebarTooltip(getTooltipTarget(event.relatedTarget));
+  };
 
   useEffect(() => {
     if (!confirmIslamicOff) return;
     const id = window.setTimeout(() => setConfirmIslamicOff(false), 3500);
     return () => window.clearTimeout(id);
   }, [confirmIslamicOff]);
+
+  useEffect(() => {
+    const updateViewportSize = () => {
+      setResponsiveExpanded(false);
+      setViewportSize((current) => {
+        const next = { width: window.innerWidth, height: window.innerHeight };
+        return current.width === next.width && current.height === next.height ? current : next;
+      });
+    };
+
+    window.addEventListener('resize', updateViewportSize);
+    return () => window.removeEventListener('resize', updateViewportSize);
+  }, []);
 
   const navItems: Array<{ id: ViewId; label: string; badge?: number; pill?: boolean; timerText?: string }> = [
     { id: 'home', label: t.nav.home },
@@ -51,6 +127,19 @@ export function Sidebar() {
     { id: 'habits', label: t.nav.habits },
     { id: 'analytics', label: t.nav.analytics },
   ];
+
+  const tasbihQuickButton = data.preferences.islamicMode ? (
+    <button
+      type="button"
+      onClick={tapTasbih}
+      aria-label={isAr ? `التسبيح: ${data.tasbih.count}/${data.tasbih.target}` : `Tasbih: ${data.tasbih.count}/${data.tasbih.target}`}
+      aria-describedby="nz-sidebar-tooltip"
+      data-sidebar-tooltip={isAr ? `التسبيح: ${data.tasbih.count}/${data.tasbih.target}` : `Tasbih: ${data.tasbih.count}/${data.tasbih.target}`}
+      className="w-10 h-10 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-primary/40 text-nz-primary font-mono text-[18px] font-semibold tabular-nums hover:bg-nz-primary hover:text-nz-on-primary transition-colors"
+    >
+      {data.tasbih.count}
+    </button>
+  ) : null;
 
   const handleToggleIslamic = () => {
     if (data.preferences.islamicMode) {
@@ -72,19 +161,31 @@ export function Sidebar() {
     if (next) await requestOSNotifications();
   };
 
+  if (hideSidebar) return null;
+
   return (
     <aside
+      onMouseOver={handleSidebarMouseOver}
+      onMouseOut={handleSidebarMouseOut}
+      onFocusCapture={handleSidebarFocus}
+      onBlurCapture={handleSidebarBlur}
       className={`relative z-20 h-full bg-nz-surface-low border-e border-nz-outline-variant/70 transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 flex flex-col overflow-hidden ${
-        sidebarCollapsed ? 'w-[68px]' : 'w-[216px] xl:w-[238px] 2xl:w-[256px]'
+        isSidebarCollapsed ? 'w-[68px]' : 'w-[216px] xl:w-[238px] 2xl:w-[256px]'
       }`}
     >
       {/* Pinned brand header — icon center stays locked at exactly 34px in both expanded and collapsed states */}
-      <div className="wails-drag-region shrink-0 h-[56px] px-2.5 flex flex-col justify-center select-none">
+      <div className={`wails-drag-region shrink-0 h-[56px] flex items-center justify-center select-none ${
+        isSidebarCollapsed ? 'px-1' : 'px-2.5'
+      }`}>
         <button
           type="button"
           onClick={() => setActiveView('home')}
-          title={isAr ? 'نظملي — الرئيسية' : 'Nazmli — Home'}
-          className="wails-no-drag group w-full h-[40px] px-3 flex items-center rounded-[var(--nz-radius)] hover:bg-nz-surface/55 active:scale-[0.98] transition-[background-color,transform] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary overflow-hidden"
+          aria-label={isAr ? 'نظملي — الرئيسية' : 'Nazmli — Home'}
+          aria-describedby="nz-sidebar-tooltip"
+          data-sidebar-tooltip={isAr ? 'نظملي — الرئيسية' : 'Nazmli — Home'}
+          className={`wails-no-drag group h-[40px] ${
+            isSidebarCollapsed ? 'w-6 px-0' : 'w-full px-3'
+          } flex items-center rounded-[var(--nz-radius)] hover:bg-nz-surface/55 active:scale-[0.98] transition-[background-color,transform] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary overflow-hidden`}
         >
           <span className="w-6 h-6 flex items-center justify-center shrink-0">
             <img
@@ -95,9 +196,9 @@ export function Sidebar() {
             />
           </span>
           <span
-            aria-hidden={sidebarCollapsed}
+            aria-hidden={isSidebarCollapsed || compactContent}
             className={`flex items-center overflow-hidden transition-[opacity,max-width,margin,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              sidebarCollapsed
+              isSidebarCollapsed || compactContent
                 ? 'opacity-0 max-w-0 ms-0 -translate-x-1 rtl:translate-x-1 pointer-events-none'
                 : 'opacity-100 max-w-[140px] ms-2.5 translate-x-0'
             }`}
@@ -123,11 +224,11 @@ export function Sidebar() {
       <div
         aria-hidden="true"
         className={`shrink-0 h-px bg-nz-outline-variant/40 transition-[margin] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          sidebarCollapsed ? 'mx-3.5' : 'mx-5'
+          isSidebarCollapsed ? 'mx-3.5' : 'mx-5'
         }`}
       />
 
-      <div className="wails-no-drag flex-1 min-h-0 overflow-y-auto px-2.5 pb-2 pt-2.5 flex flex-col justify-between gap-2">
+      <div className="wails-no-drag flex-1 min-h-0 overflow-hidden px-2.5 pb-2 pt-2.5 flex flex-col justify-between gap-2">
         {/* Top uncategorized primary navigation with counts & live running Focus pill */}
         <nav aria-label={isAr ? 'القائمة الرئيسية' : 'Primary Navigation'} className="flex flex-col gap-0.5 shrink-0">
           {navItems.map((item) => {
@@ -137,9 +238,12 @@ export function Sidebar() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveView(item.id)}
-                title={sidebarCollapsed ? item.label : undefined}
+                aria-describedby={isSidebarCollapsed ? 'nz-sidebar-tooltip' : undefined}
+                data-sidebar-tooltip={isSidebarCollapsed ? item.label : undefined}
                 aria-current={active ? 'page' : undefined}
-                className={`group nz-nav-glow h-[34px] w-full flex items-center justify-between px-3 rounded-[var(--nz-radius)] whitespace-nowrap overflow-hidden ${
+                className={`group nz-nav-glow h-[34px] w-full flex items-center ${
+                  isSidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3'
+                } rounded-[var(--nz-radius)] whitespace-nowrap overflow-hidden ${
                   active
                     ? 'bg-nz-surface-highest text-nz-primary nz-active-glow'
                     : 'text-nz-on-surface-variant hover:bg-nz-surface hover:text-nz-on-surface'
@@ -151,13 +255,15 @@ export function Sidebar() {
                       name={item.id}
                       active={active}
                       running={item.id === 'pomodoro' && timerRunning}
-                      size={18}
-                      className="shrink-0 transition-transform duration-150 group-hover:scale-[1.06]"
+                      size={20}
+                      className={`shrink-0 transition-transform duration-150 group-hover:scale-[1.06] ${
+                        active ? '' : 'text-nz-on-surface'
+                      }`}
                     />
                   </span>
                   <span
                     className={`font-label text-[13px] font-medium truncate overflow-hidden transition-[opacity,max-width,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                      sidebarCollapsed
+                      isSidebarCollapsed
                         ? 'opacity-0 max-w-0 ms-0 pointer-events-none'
                         : 'opacity-100 max-w-[140px] ms-2'
                     }`}
@@ -165,13 +271,13 @@ export function Sidebar() {
                     {item.label}
                   </span>
                 </span>
-                {!sidebarCollapsed && item.timerText && (
+                {!isSidebarCollapsed && item.timerText && (
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-nz-primary/15 border border-nz-primary/40 text-nz-primary font-mono text-[10px] font-semibold tabular-nums shrink-0">
                     <span className="w-1.5 h-1.5 rounded-full bg-nz-primary" />
                     {item.timerText}
                   </span>
                 )}
-                {!sidebarCollapsed && !item.timerText && item.badge !== undefined && (
+                {!isSidebarCollapsed && !item.timerText && item.badge !== undefined && (
                   item.pill ? (
                     <span className="inline-flex items-center justify-center min-w-5 h-4.5 px-1.5 rounded-full bg-nz-primary/15 text-nz-primary font-mono text-[10.5px] font-semibold tabular-nums shrink-0">
                       {item.badge}
@@ -188,7 +294,7 @@ export function Sidebar() {
         </nav>
 
         {/* Middle: Tasbih counter + Quick Access anchored at bottom of middle space */}
-        {!sidebarCollapsed ? (
+        {!isSidebarCollapsed && !compactContent ? (
           <div className="flex flex-col justify-between gap-2 flex-1 pt-2 border-t border-nz-outline-variant/60">
             {/* Tasbih Widget (shown when Islamic Mode is enabled) */}
             {data.preferences.islamicMode ? (
@@ -201,7 +307,8 @@ export function Sidebar() {
                     type="button"
                     onClick={resetTasbih}
                     aria-label={t.tasbih.reset}
-                    title={t.tasbih.reset}
+                    aria-describedby="nz-sidebar-tooltip"
+                    data-sidebar-tooltip={t.tasbih.reset}
                     className="inline-flex items-center justify-center w-6 h-6 rounded-[var(--nz-radius-sm)] text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high transition-colors"
                   >
                     <Icon name="refresh" size={13} />
@@ -215,7 +322,8 @@ export function Sidebar() {
                       type="button"
                       onClick={() => cycleTasbihPhrase(-1)}
                       aria-label={isAr ? 'الذكر السابق' : 'Previous dhikr phrase'}
-                      title={isAr ? 'الذكر السابق' : 'Previous dhikr'}
+                      aria-describedby="nz-sidebar-tooltip"
+                      data-sidebar-tooltip={isAr ? 'الذكر السابق' : 'Previous dhikr'}
                       className="w-6 h-6 rounded-[var(--nz-radius-sm)] inline-flex items-center justify-center text-nz-on-surface-variant hover:text-nz-primary hover:bg-nz-surface-high transition-colors shrink-0"
                     >
                       <Icon name="chevron_left" size={14} />
@@ -223,7 +331,8 @@ export function Sidebar() {
                     <button
                       type="button"
                       onClick={() => cycleTasbihPhrase(1)}
-                      title={isAr ? `${phrase.ar} — ${phrase.en}` : `${phrase.en} — ${phrase.meaning}`}
+                      aria-describedby="nz-sidebar-tooltip"
+                      data-sidebar-tooltip={isAr ? `${phrase.ar} — ${phrase.en}` : `${phrase.en} — ${phrase.meaning}`}
                       className="flex-1 min-w-0 text-center px-0.5 truncate focus:outline-none"
                     >
                       <span
@@ -240,7 +349,8 @@ export function Sidebar() {
                       type="button"
                       onClick={() => cycleTasbihPhrase(1)}
                       aria-label={isAr ? 'الذكر التالي' : 'Next dhikr phrase'}
-                      title={isAr ? 'الذكر التالي' : 'Next dhikr'}
+                      aria-describedby="nz-sidebar-tooltip"
+                      data-sidebar-tooltip={isAr ? 'الذكر التالي' : 'Next dhikr'}
                       className="w-6 h-6 rounded-[var(--nz-radius-sm)] inline-flex items-center justify-center text-nz-on-surface-variant hover:text-nz-primary hover:bg-nz-surface-high transition-colors shrink-0"
                     >
                       <Icon name="chevron_right" size={14} />
@@ -257,7 +367,8 @@ export function Sidebar() {
                           role="tab"
                           aria-selected={active}
                           aria-label={data.preferences.language === 'ar' ? item.ar : item.en}
-                          title={`${item.en} (${item.meaning})`}
+                          aria-describedby="nz-sidebar-tooltip"
+                          data-sidebar-tooltip={`${item.en} (${item.meaning})`}
                           onClick={() => setTasbihPhrase(idx)}
                           className={`h-1.5 rounded-full transition-all ${
                             active ? 'w-4 bg-nz-primary' : 'w-1.5 bg-nz-outline-variant hover:bg-nz-primary/60'
@@ -277,7 +388,8 @@ export function Sidebar() {
                       const next = data.tasbih.target === 33 ? 99 : data.tasbih.target === 99 ? 100 : 33;
                       setTasbihTarget(next);
                     }}
-                    title={isAr ? 'تغيير الهدف (٣٣ / ٩٩ / ١٠٠)' : 'Cycle target (33 / 99 / 100)'}
+                    aria-describedby="nz-sidebar-tooltip"
+                    data-sidebar-tooltip={isAr ? 'تغيير الهدف (٣٣ / ٩٩ / ١٠٠)' : 'Cycle target (33 / 99 / 100)'}
                     className="font-mono text-[12px] text-nz-on-surface-variant hover:text-nz-primary tabular-nums transition-colors"
                   >
                     / {data.tasbih.target}
@@ -398,32 +510,49 @@ export function Sidebar() {
               </div>
             </div>
           </div>
-        ) : (
+        ) : isSidebarCollapsed ? (
           <div className="flex flex-col items-center gap-2 pt-3 border-t border-nz-outline-variant/60 flex-1">
-            {data.preferences.islamicMode && (
-              <button
-                type="button"
-                onClick={tapTasbih}
-                title={isAr ? `التسبيح: ${data.tasbih.count}/${data.tasbih.target}` : `Tasbih: ${data.tasbih.count}/${data.tasbih.target}`}
-                className="w-10 h-10 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-primary/40 text-nz-primary font-mono text-[12px] font-semibold tabular-nums hover:bg-nz-primary hover:text-nz-on-primary transition-colors"
-              >
-                {data.tasbih.count}
-              </button>
-            )}
+            {tasbihQuickButton}
             <button
               type="button"
-              onClick={() => setSidebarCollapsed(false)}
-              title={isAr ? 'توسيع القائمة الجانبية' : 'Expand sidebar'}
-              className="w-10 h-10 mt-auto rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface flex items-center justify-center"
+              onClick={() => {
+                setSidebarCollapsed(false);
+                setResponsiveExpanded(true);
+              }}
+              aria-label={isAr ? 'توسيع القائمة الجانبية' : 'Expand sidebar'}
+              aria-describedby="nz-sidebar-tooltip"
+              data-sidebar-tooltip={isAr ? 'توسيع القائمة الجانبية' : 'Expand sidebar'}
+              className="w-8 h-8 mt-auto rounded-[var(--nz-radius)] text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface flex items-center justify-center"
             >
               <SidebarIcon name="expand" size={18} className="rtl:rotate-180" />
             </button>
+          </div>
+        ) : (
+          <div className="flex-1 min-h-0 flex flex-col items-center">
+            {compactContent && (
+              <>
+                {tasbihQuickButton}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSidebarCollapsed(true);
+                    setResponsiveExpanded(false);
+                  }}
+                  aria-label={isAr ? 'طي القائمة الجانبية' : 'Collapse sidebar'}
+                  aria-describedby="nz-sidebar-tooltip"
+                  data-sidebar-tooltip={isAr ? 'طي القائمة الجانبية' : 'Collapse sidebar'}
+                  className="w-8 h-8 mt-auto rounded-[var(--nz-radius)] text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface flex items-center justify-center"
+                >
+                  <SidebarIcon name="expand" size={18} className="rotate-180 rtl:rotate-0" />
+                </button>
+              </>
+            )}
           </div>
         )}
 
         {/* Bottom Controls: EN/عربي, Ask Nazmli -> Planner Assistant, Preferences */}
         <div className="flex flex-col gap-1 pt-2 border-t border-nz-outline-variant/60 shrink-0">
-          {!sidebarCollapsed && (
+          {!isSidebarCollapsed && !compactContent && (
             <div className="flex items-center gap-1.5">
               <div className="nz-seg-group flex-1 min-w-0 grid-cols-2 bg-nz-surface" role="group" aria-label="Language">
                 <span
@@ -455,10 +584,11 @@ export function Sidebar() {
                 type="button"
                 onClick={() => setSidebarCollapsed(true)}
                 aria-label={isAr ? 'طي القائمة الجانبية' : 'Collapse sidebar'}
-                title={isAr ? 'طي القائمة الجانبية' : 'Collapse sidebar'}
+                aria-describedby="nz-sidebar-tooltip"
+                data-sidebar-tooltip={isAr ? 'طي القائمة الجانبية' : 'Collapse sidebar'}
                 className="w-[30px] h-[30px] shrink-0 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/80 text-nz-on-surface-variant hover:text-nz-primary hover:border-nz-primary/40 hover:bg-nz-surface-high flex items-center justify-center transition-colors"
               >
-                <SidebarIcon name="expand" size={16} className="rotate-180 rtl:rotate-0" />
+                <SidebarIcon name="expand" size={18} className="rotate-180 rtl:rotate-0" />
               </button>
             </div>
           )}
@@ -466,16 +596,19 @@ export function Sidebar() {
           <button
             type="button"
             onClick={focusPlannerAssistant}
-            title={sidebarCollapsed ? t.askNazmli : (isAr ? 'الانتقال إلى مساعد نظملي في المخطط' : 'Jump to Nazmli Assistant in Planner')}
-            className="group nz-btn-glow w-full h-[36px] px-3 mt-1 flex items-center justify-between rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-semibold whitespace-nowrap overflow-hidden"
+            aria-describedby="nz-sidebar-tooltip"
+            data-sidebar-tooltip={isSidebarCollapsed ? t.askNazmli : (isAr ? 'الانتقال إلى مساعد نظملي في المخطط' : 'Jump to Nazmli Assistant in Planner')}
+            className={`group nz-btn-glow w-full h-[36px] mt-1 flex items-center ${
+              isSidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3'
+            } rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-semibold whitespace-nowrap overflow-hidden`}
           >
             <span className="flex items-center min-w-0">
               <span className="w-6 h-6 flex items-center justify-center shrink-0">
-                <SidebarIcon name="ask" size={16} className="shrink-0 text-nz-on-primary" />
+                <SidebarIcon name="ask" size={18} className="shrink-0 text-nz-on-primary" />
               </span>
               <span
                 className={`font-label text-[13px] font-semibold truncate overflow-hidden transition-[opacity,max-width,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  sidebarCollapsed
+                  isSidebarCollapsed
                     ? 'opacity-0 max-w-0 ms-0 pointer-events-none'
                     : 'opacity-100 max-w-[140px] ms-2'
                 }`}
@@ -483,7 +616,7 @@ export function Sidebar() {
                 {t.askNazmli}
               </span>
             </span>
-            {!sidebarCollapsed && (
+            {!isSidebarCollapsed && (
               <Icon
                 name="arrow_forward"
                 size={14}
@@ -498,8 +631,11 @@ export function Sidebar() {
               type="button"
               onClick={() => setActiveView('preferences')}
               aria-current={activeView === 'preferences' ? 'page' : undefined}
-              title={sidebarCollapsed ? t.nav.preferences : undefined}
-              className={`group nz-nav-glow h-[34px] w-full flex items-center px-3 rounded-[var(--nz-radius)] whitespace-nowrap overflow-hidden ${
+              aria-describedby={isSidebarCollapsed ? 'nz-sidebar-tooltip' : undefined}
+              data-sidebar-tooltip={isSidebarCollapsed ? t.nav.preferences : undefined}
+              className={`group nz-nav-glow h-[34px] w-full flex items-center ${
+                isSidebarCollapsed ? 'justify-center px-0' : 'justify-start px-3'
+              } rounded-[var(--nz-radius)] whitespace-nowrap overflow-hidden ${
                 activeView === 'preferences'
                   ? 'bg-nz-surface-highest text-nz-primary nz-active-glow'
                   : 'text-nz-on-surface-variant hover:bg-nz-surface hover:text-nz-on-surface'
@@ -509,13 +645,15 @@ export function Sidebar() {
                 <SidebarIcon
                   name="preferences"
                   active={activeView === 'preferences'}
-                  size={17}
-                  className="shrink-0 transition-transform duration-150 group-hover:rotate-[18deg]"
+                  size={19}
+                  className={`shrink-0 transition-transform duration-150 group-hover:rotate-[18deg] ${
+                    activeView === 'preferences' ? '' : 'text-nz-on-surface'
+                  }`}
                 />
               </span>
               <span
                 className={`font-label text-[13px] font-medium truncate overflow-hidden transition-[opacity,max-width,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  sidebarCollapsed
+                  isSidebarCollapsed
                     ? 'opacity-0 max-w-0 ms-0 pointer-events-none'
                     : 'opacity-100 max-w-[140px] ms-2'
                 }`}
@@ -526,6 +664,22 @@ export function Sidebar() {
           </div>
         </div>
       </div>
+      {sidebarTooltip &&
+        createPortal(
+          <span
+            id="nz-sidebar-tooltip"
+            role="tooltip"
+            className="fixed z-[1000] max-w-[220px] px-2.5 py-1.5 rounded-[var(--nz-radius-sm)] border border-nz-outline-variant bg-nz-surface-high text-nz-on-surface font-label text-label-sm font-medium leading-snug shadow-[0_6px_18px_rgba(0,0,0,0.35)] pointer-events-none"
+            style={{
+              top: sidebarTooltip.top,
+              left: sidebarTooltip.left,
+              transform: sidebarTooltip.isRtl ? 'translate(-100%, -50%)' : 'translateY(-50%)',
+            }}
+          >
+            {sidebarTooltip.label}
+          </span>,
+          document.body
+        )}
     </aside>
   );
 }

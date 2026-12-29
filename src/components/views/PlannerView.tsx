@@ -329,10 +329,7 @@ export function PlannerView() {
       {/* Header */}
       <header className="pb-3 border-b border-nz-outline-variant/75 flex items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[26px] leading-tight text-nz-on-surface">
-            {isAr ? 'المخطط' : 'Planner'}
-          </h1>
-          <p className="font-body text-[13px] text-nz-on-surface-variant mt-0.5">
+          <p className="font-body text-[13px] text-nz-on-surface-variant">
             {isAr
               ? 'جدوِل المهام، راجع ساعاتك المتاحة، واسحب المهام لأي يوم لإعادة جدولتها.'
               : 'Schedule tasks, check open hours, and drag any task onto a calendar day to reschedule.'}

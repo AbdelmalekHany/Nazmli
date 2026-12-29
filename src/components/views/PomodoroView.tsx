@@ -118,10 +118,7 @@ export function PomodoroView() {
       {/* Unboxed Header */}
       <header className="pb-4 border-b border-nz-outline-variant/75 flex items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[26px] leading-tight text-nz-on-surface">
-            {isAr ? 'التركيز' : 'Focus'}
-          </h1>
-          <p className="font-body text-[13px] text-nz-on-surface-variant mt-0.5">
+          <p className="font-body text-[13px] text-nz-on-surface-variant">
             {isAr
               ? `${todaySessions.length} جلسة اليوم · ${todaySessions.reduce((a, s) => a + s.durationMin, 0)} د تركيز`
               : `${todaySessions.length} session${todaySessions.length === 1 ? '' : 's'} today · ${todaySessions.reduce((a, s) => a + s.durationMin, 0)}m focused`}

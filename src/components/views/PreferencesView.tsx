@@ -27,6 +27,7 @@ import type {
   CityPreset,
   CloseBehavior,
   CornerRoundness,
+  DesktopIslandCollapsedContent,
   DuaaCategory,
   DuaaFilter,
   PatternIntensity,
@@ -129,6 +130,7 @@ export function PreferencesView() {
     p.duaaCustomMinutes >= 60 && p.duaaCustomMinutes % 60 === 0 ? 'h' : 'm'
   );
   const [libTab, setLibTab] = useState<'ayah' | 'azkar' | 'duaa' | 'dhikr'>('ayah');
+  const [confirmResetDefaults, setConfirmResetDefaults] = useState(false);
   const [azkarLibFilter, setAzkarLibFilter] = useState<AzkarFilter>('all');
   const [duaaLibFilter, setDuaaLibFilter] = useState<DuaaFilter>('all');
   const [newAyahAr, setNewAyahAr] = useState('');
@@ -165,6 +167,7 @@ export function PreferencesView() {
 
   const navFloatingRef = useRef(false);
   const activeTabRef = useRef('pref-appearance');
+  const pendingTabRef = useRef<string | null>(null);
 
   useEffect(() => {
     const nav = navRef.current;
@@ -175,6 +178,7 @@ export function PreferencesView() {
   }, [activeTab]);
 
   const jumpTo = (id: string) => {
+    pendingTabRef.current = id;
     activeTabRef.current = id;
     setActiveTab(id);
     const el = document.getElementById(id);
@@ -214,10 +218,19 @@ export function PreferencesView() {
         navFloatingRef.current = nextFloating;
         setNavFloating(nextFloating);
       }
-      const marker = scrollTop + 120;
       let current = offsets[0]?.id ?? sectionIds[0];
-      for (const item of offsets) {
-        if (item.top <= marker) current = item.id;
+      if (pendingTabRef.current) {
+        current = pendingTabRef.current;
+      } else if (
+        scrollEl &&
+        scrollEl.scrollTop + scrollEl.clientHeight >= scrollEl.scrollHeight - 2
+      ) {
+        current = offsets[offsets.length - 1]?.id ?? current;
+      } else {
+        const marker = scrollTop + 120;
+        for (const item of offsets) {
+          if (item.top <= marker) current = item.id;
+        }
       }
       if (current !== activeTabRef.current) {
         activeTabRef.current = current;
@@ -230,11 +243,31 @@ export function PreferencesView() {
       rafId = window.requestAnimationFrame(updateFromScroll);
     };
 
+    const onUserScrollIntent = () => {
+      pendingTabRef.current = null;
+      onScroll();
+    };
+    const onPointerDown = (event: Event) => {
+      if (!scrollEl || event.target === scrollEl) onUserScrollIntent();
+    };
+    const onKeyDown = (event: Event) => {
+      if (
+        event instanceof KeyboardEvent &&
+        ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '].includes(event.key)
+      ) {
+        onUserScrollIntent();
+      }
+    };
+
     measureOffsets();
     updateFromScroll();
 
     const target: EventTarget = scrollEl ?? window;
     target.addEventListener('scroll', onScroll, { passive: true });
+    target.addEventListener('wheel', onUserScrollIntent, { passive: true });
+    target.addEventListener('touchstart', onUserScrollIntent, { passive: true });
+    target.addEventListener('pointerdown', onPointerDown);
+    target.addEventListener('keydown', onKeyDown);
     window.addEventListener('resize', measureOffsets, { passive: true });
     const ro = typeof ResizeObserver !== 'undefined' && scrollEl?.firstElementChild
       ? new ResizeObserver(() => {
@@ -249,6 +282,10 @@ export function PreferencesView() {
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       target.removeEventListener('scroll', onScroll);
+      target.removeEventListener('wheel', onUserScrollIntent);
+      target.removeEventListener('touchstart', onUserScrollIntent);
+      target.removeEventListener('pointerdown', onPointerDown);
+      target.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('resize', measureOffsets);
       ro?.disconnect();
     };
@@ -420,18 +457,42 @@ export function PreferencesView() {
     <div className="w-full flex flex-col gap-gutter-xl pb-12">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div className="flex flex-col gap-1">
-          <h1 className="font-display text-headline-lg text-nz-on-surface">{t.title}</h1>
+        <div className="flex flex-col">
           <p className="font-body text-body-md text-nz-on-surface-variant">{t.subtitle}</p>
         </div>
-        <button
-          type="button"
-          onClick={resetPreferences}
-          className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high font-label text-label-sm transition-colors whitespace-nowrap"
-        >
-          <Icon name="restart_alt" size={15} />
-          <span>{t.resetDefaults}</span>
-        </button>
+        {confirmResetDefaults ? (
+          <div className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-[var(--nz-radius)] border border-nz-secondary/40 bg-nz-secondary-container/20 shrink-0">
+            <span className="font-label text-[11.5px] text-nz-on-surface-variant px-1">
+              {isAr ? 'إعادة الإعدادات؟' : 'Reset preferences?'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                resetPreferences();
+                setConfirmResetDefaults(false);
+              }}
+              className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-secondary text-nz-on-secondary font-label text-[11.5px] font-semibold"
+            >
+              {isAr ? 'إعادة' : 'Reset'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmResetDefaults(false)}
+              className="px-2 py-1 rounded-[var(--nz-radius-sm)] text-nz-on-surface-variant hover:text-nz-on-surface font-label text-[11.5px]"
+            >
+              {isAr ? 'إلغاء' : 'Cancel'}
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirmResetDefaults(true)}
+            className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high font-label text-label-sm transition-colors whitespace-nowrap"
+          >
+            <Icon name="restart_alt" size={15} />
+            <span>{t.resetDefaults}</span>
+          </button>
+        )}
       </div>
 
       {/* Sticky / Floating Category Navigation */}
@@ -2165,6 +2226,69 @@ export function PreferencesView() {
               options={[
                 { value: 'tray', label: isAr ? 'تصغير إلى شريط النظام' : 'Minimize to tray', icon: 'minimize' },
                 { value: 'exit', label: isAr ? 'إنهاء نظملي' : 'Exit Nazmli', icon: 'close' },
+              ]}
+            />
+          </label>
+        </div>
+
+        <div className="rounded-[var(--nz-radius-md)] border border-nz-primary/35 bg-nz-primary/5 p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-gutter-md">
+            <div className="flex items-start gap-3 min-w-0">
+              <span className="w-10 h-10 rounded-[var(--nz-radius)] bg-nz-primary/12 border border-nz-primary/25 flex items-center justify-center text-nz-primary shrink-0">
+                <Icon name="notifications" size={19} />
+              </span>
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="font-display text-title-md text-nz-on-surface">
+                  {isAr ? 'الجزيرة العائمة' : 'Desktop Island'}
+                </span>
+                <span className="font-body text-body-md text-nz-on-surface-variant">
+                  {isAr
+                    ? 'تبدأ مع نظملي وتعرض التركيز والصلوات والمهام والتنبيهات عند تمرير المؤشر.'
+                    : 'Starts with Nazmli and brings Focus, prayers, tasks, and alerts into a hoverable desktop companion.'}
+                </span>
+              </div>
+            </div>
+            <ToggleSwitch
+              checked={p.desktopIslandEnabled}
+              onChange={(v) => updatePreferences({ desktopIslandEnabled: v })}
+              label={isAr ? 'الجزيرة العائمة' : 'Desktop Island'}
+            />
+          </div>
+          <label className="mt-4 flex flex-col gap-1.5 border-t border-nz-outline-variant/70 pt-3">
+            <span className="font-label text-label-sm text-nz-on-surface">
+              {isAr ? 'محتوى الجزيرة عند تصغيرها' : 'Minimized pill shows'}
+            </span>
+            <span className="font-body text-body-md text-nz-on-surface-variant">
+              {isAr
+                ? 'اختر المعلومة التي تظهر في الجزيرة الصغيرة.'
+                : 'Choose what appears in the compact island before you hover.'}
+            </span>
+            <CustomSelect<DesktopIslandCollapsedContent>
+              value={p.desktopIslandCollapsedContent}
+              onChange={(value) => updatePreferences({ desktopIslandCollapsedContent: value })}
+              ariaLabel={isAr ? 'محتوى الجزيرة عند تصغيرها' : 'Minimized pill content'}
+              className="mt-1 w-full sm:max-w-xs"
+              options={[
+                {
+                  value: 'next-prayer',
+                  label: isAr ? 'الصلاة التالية' : 'Next prayer',
+                  icon: 'dark_mode',
+                },
+                {
+                  value: 'clock',
+                  label: isAr ? 'الوقت المحلي' : 'Local time',
+                  icon: 'schedule',
+                },
+                {
+                  value: 'focus',
+                  label: isAr ? 'مؤقت التركيز' : 'Focus timer',
+                  icon: 'timer',
+                },
+                {
+                  value: 'task',
+                  label: isAr ? 'المهمة التالية' : 'Next task',
+                  icon: 'task_alt',
+                },
               ]}
             />
           </label>

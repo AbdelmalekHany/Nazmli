@@ -43,6 +43,7 @@ import {
   clearExternalPopupQueue,
   dispatchExternalPopup,
   getNotificationPermissionState,
+  getDesktopFullscreenState,
   isNativeHostAvailable,
   isWithinQuietHours,
   setDesktopTaskbarBadge,
@@ -50,6 +51,7 @@ import {
   syncAutoStartWithHost,
   syncFocusTimerWithHost,
   syncScheduleWithHost,
+  triggerDesktopFullscreenAction,
   triggerDesktopWindowAction,
 } from '../utils/desktopBridge';
 import {
@@ -155,6 +157,7 @@ interface NazmliContextValue {
   updateTask: (id: string, patch: Partial<TaskItem>) => void;
   toggleTask: (id: string) => void;
   markTaskFailed: (id: string) => void;
+  snoozeTask: (id: string, days?: number) => void;
   duplicateTask: (id: string) => TaskItem | null;
   deleteTask: (id: string) => void;
   clearCompletedTasks: () => void;
@@ -275,6 +278,12 @@ const NazmliContext = createContext<NazmliContextValue | null>(null);
 
 function migrateState(parsed: Partial<AppDataState>): AppDataState {
   const initial = createInitialData();
+  const islandCollapsedContent = parsed.preferences?.desktopIslandCollapsedContent;
+  const validIslandCollapsedContent =
+    islandCollapsedContent === 'next-prayer' ||
+    islandCollapsedContent === 'clock' ||
+    islandCollapsedContent === 'focus' ||
+    islandCollapsedContent === 'task';
   const habitLists = Array.isArray(parsed.habitLists) && parsed.habitLists.length > 0 ? parsed.habitLists : DEFAULT_HABIT_LISTS.map((l) => ({ ...l }));
   const validListIds = new Set(habitLists.map((l) => l.id));
   const habits = Array.isArray(parsed.habits)
@@ -290,6 +299,9 @@ function migrateState(parsed: Partial<AppDataState>): AppDataState {
     preferences: {
       ...DEFAULT_PREFERENCES,
       ...(parsed.preferences ?? {}),
+      desktopIslandCollapsedContent: validIslandCollapsedContent
+        ? islandCollapsedContent
+        : DEFAULT_PREFERENCES.desktopIslandCollapsedContent,
       bgStyle:
         (parsed.preferences?.bgStyle as string) === 'aurora'
           ? 'waves'
@@ -410,7 +422,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
   const [addTaskDefaultStartTime, setAddTaskDefaultStartTime] = useState<string | null>(null);
   const [dailyReviewOpen, setDailyReviewOpen] = useState(false);
   const [habitCalendarId, setHabitCalendarId] = useState<string | null>(null);
-  const [setupModalOpen, setSetupModalOpen] = useState(false);
+  const [setupModalOpen, setSetupModalOpen] = useState(() => !data.onboardingCompleted);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [popupPreviewKind, setPopupPreviewKind] = useState<WindowsPopupKind | null>(null);
   const [plannerAssistantFocusTick, setPlannerAssistantFocusTick] = useState(0);
@@ -431,6 +443,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
     typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false
   );
+  const fullscreenSyncIdRef = useRef(0);
   const preFullscreenScreenModeRef = useRef<'windowed' | 'maximized'>(
     data.preferences.screenMode === 'maximized' ? 'maximized' : 'windowed'
   );
@@ -1231,8 +1244,11 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     }
     syncFocusTimerWithHost({
       running: timerRunning,
+      active:
+        timerRunning || timerMode !== 'focus' || timerSecondsLeft !== timerDurationMin * 60,
       mode: timerMode,
       endTimeMs: timerRunning ? timerEndTimeMsRef.current : null,
+      remainingSeconds: timerSecondsLeft,
       durationMin: timerDurationMin,
       taskTitle: task?.title ?? '',
       autoStartBreaks: data.preferences.autoStartBreaks,
@@ -1995,6 +2011,41 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     [isAr, showToast]
   );
 
+  const snoozeTask = useCallback(
+    (id: string, days = 1) => {
+      const target = data.tasks.find((task) => task.id === id);
+      if (!target) return;
+      const safeDays = Math.max(1, Math.min(30, Math.round(days)));
+      const baseDate = /^\d{4}-\d{2}-\d{2}$/.test(target.dueDate)
+        ? new Date(`${target.dueDate}T12:00:00`)
+        : new Date();
+      baseDate.setDate(baseDate.getDate() + safeDays);
+      const nextDate = `${baseDate.getFullYear()}-${String(baseDate.getMonth() + 1).padStart(2, '0')}-${String(baseDate.getDate()).padStart(2, '0')}`;
+      setData((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((task) =>
+          task.id === id ? { ...task, dueDate: nextDate, failed: false } : task
+        ),
+      }));
+      showToast(
+        isAr ? `تم تأجيل المهمة إلى ${nextDate}` : `Task snoozed until ${nextDate}`,
+        'info',
+        {
+          undoLabel: isAr ? 'تراجع' : 'Undo',
+          onUndo: () => {
+            setData((prev) => ({
+              ...prev,
+              tasks: prev.tasks.map((task) =>
+                task.id === id ? { ...task, dueDate: target.dueDate, failed: target.failed } : task
+              ),
+            }));
+          },
+        }
+      );
+    },
+    [data.tasks, isAr, showToast]
+  );
+
   const duplicateTask = useCallback(
     (id: string): TaskItem | null => {
       const source = data.tasks.find((t) => t.id === id);
@@ -2069,14 +2120,56 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       const prevSnapshots = new Map(targets.map((t) => [t.id, t]));
       const nowIso = new Date().toISOString();
       const xpGain = targets.reduce((sum, t) => sum + (t.xpAwarded ? 0 : 25), 0);
+      const activityLogSnapshot = data.activityLog;
+      const spawnedRepeats: TaskItem[] = [];
+
+      targets.forEach((target) => {
+        if (!target.repeat || target.repeat === 'none' || target.repeatSpawned) return;
+        const nextDueDate = getNextRepeatDateISO(target.dueDate, target.repeat, data.workingHours.days);
+        const duplicateExists = data.tasks.some(
+          (other) =>
+            !other.completed &&
+            other.title === target.title &&
+            other.dueDate === nextDueDate &&
+            other.repeat === target.repeat
+        );
+        if (duplicateExists) return;
+        spawnedRepeats.push({
+          ...target,
+          id: `task-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          dueDate: nextDueDate,
+          completed: false,
+          failed: false,
+          completedAt: undefined,
+          xpAwarded: false,
+          repeatSpawned: false,
+          subtasks: target.subtasks?.map((subtask, index) => ({
+            ...subtask,
+            id: `st-${Date.now()}-${index}`,
+            done: false,
+          })),
+          stepsDone: 0,
+          totalSteps: target.subtasks?.length ?? 0,
+        });
+      });
 
       setData((prev) => ({
         ...prev,
-        tasks: prev.tasks.map((t) =>
-          prevSnapshots.has(t.id)
-            ? { ...t, completed: true, failed: false, completedAt: nowIso, xpAwarded: true }
-            : t
-        ),
+        tasks: [
+          ...spawnedRepeats,
+          ...prev.tasks.map((t) =>
+            prevSnapshots.has(t.id)
+              ? {
+                  ...t,
+                  completed: true,
+                  failed: false,
+                  completedAt: nowIso,
+                  xpAwarded: true,
+                  repeatSpawned: t.repeat && t.repeat !== 'none' ? true : t.repeatSpawned,
+                }
+              : t
+          ),
+        ],
         xp: prev.xp + xpGain,
         activityLog:
           xpGain > 0
@@ -2100,16 +2193,26 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
 
       showToast(msg, 'success', {
         undoLabel: isAr ? 'تراجع' : 'Undo',
+        subtitle:
+          spawnedRepeats.length > 0
+            ? isAr
+              ? `تم جدولة ${spawnedRepeats.length} تكرار${spawnedRepeats.length === 1 ? ' قادم' : 'ات قادمة'}`
+              : `${spawnedRepeats.length} next occurrence${spawnedRepeats.length === 1 ? '' : 's'} scheduled`
+            : undefined,
         onUndo: () => {
+          const spawnedIds = new Set(spawnedRepeats.map((task) => task.id));
           setData((prev) => ({
             ...prev,
-            tasks: prev.tasks.map((t) => prevSnapshots.get(t.id) ?? t),
+            tasks: prev.tasks
+              .filter((t) => !spawnedIds.has(t.id))
+              .map((t) => prevSnapshots.get(t.id) ?? t),
             xp: Math.max(0, prev.xp - xpGain),
+            activityLog: activityLogSnapshot,
           }));
         },
       });
     },
-    [data.tasks, data.preferences, isAr, showToast]
+    [data.tasks, data.workingHours, data.activityLog, data.preferences, isAr, showToast]
   );
 
   const batchMoveTasksToToday = useCallback(
@@ -2775,35 +2878,62 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     [inspectBackupJSON, applyParsedBackup]
   );
 
-  // Track real browser fullscreen state across Esc exits, F11, and button toggles
-  useEffect(() => {
-    const syncFullscreen = () => {
-      const active = Boolean(document.fullscreenElement);
-      setIsFullscreen(active);
-      setData((prev) => {
-        if (active) {
-          if (prev.preferences.screenMode !== 'fullscreen') {
-            preFullscreenScreenModeRef.current =
-              prev.preferences.screenMode === 'maximized' ? 'maximized' : 'windowed';
-            return { ...prev, preferences: { ...prev.preferences, screenMode: 'fullscreen' } };
-          }
-          return prev;
-        }
-        if (prev.preferences.screenMode === 'fullscreen') {
-          return {
-            ...prev,
-            preferences: { ...prev.preferences, screenMode: preFullscreenScreenModeRef.current },
-          };
+  const syncFullscreenState = useCallback(async () => {
+    const requestId = ++fullscreenSyncIdRef.current;
+    let active = Boolean(document.fullscreenElement);
+    try {
+      const nativeFullscreen = await getDesktopFullscreenState();
+      if (nativeFullscreen !== null) active = nativeFullscreen;
+    } catch (error) {
+      console.error('Failed to read the desktop fullscreen state.', error);
+      return;
+    }
+    if (requestId !== fullscreenSyncIdRef.current) return;
+
+    setIsFullscreen(active);
+    setData((prev) => {
+      if (active) {
+        if (prev.preferences.screenMode !== 'fullscreen') {
+          preFullscreenScreenModeRef.current =
+            prev.preferences.screenMode === 'maximized' ? 'maximized' : 'windowed';
+          return { ...prev, preferences: { ...prev.preferences, screenMode: 'fullscreen' } };
         }
         return prev;
-      });
-    };
-
-    document.addEventListener('fullscreenchange', syncFullscreen);
-    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+      }
+      if (prev.preferences.screenMode === 'fullscreen') {
+        return {
+          ...prev,
+          preferences: { ...prev.preferences, screenMode: preFullscreenScreenModeRef.current },
+        };
+      }
+      return prev;
+    });
   }, []);
 
+  useEffect(() => {
+    const syncFullscreen = () => {
+      void syncFullscreenState();
+    };
+    syncFullscreen();
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    window.addEventListener('resize', syncFullscreen);
+    window.addEventListener('focus', syncFullscreen);
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      window.removeEventListener('resize', syncFullscreen);
+      window.removeEventListener('focus', syncFullscreen);
+    };
+  }, [syncFullscreenState]);
+
   const toggleFullscreen = useCallback(() => {
+    const nextFullscreen = !isFullscreen;
+    if (triggerDesktopFullscreenAction(nextFullscreen)) {
+      window.setTimeout(() => {
+        void syncFullscreenState();
+      }, 100);
+      return;
+    }
+
     if (!document.fullscreenElement) {
       if (data.preferences.screenMode !== 'fullscreen') {
         preFullscreenScreenModeRef.current =
@@ -2811,21 +2941,21 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       }
       const req = document.documentElement.requestFullscreen?.();
       if (req) {
-        req
-          .then(() => setIsFullscreen(true))
-          .catch(() => {
-            setIsFullscreen(false);
-          });
+        req.then(syncFullscreenState).catch((error: unknown) => {
+          console.error('Failed to enter fullscreen mode.', error);
+          void syncFullscreenState();
+        });
       }
     } else {
       const exit = document.exitFullscreen?.();
       if (exit) {
-        exit
-          .then(() => setIsFullscreen(false))
-          .catch(() => {});
+        exit.then(syncFullscreenState).catch((error: unknown) => {
+          console.error('Failed to exit fullscreen mode.', error);
+          void syncFullscreenState();
+        });
       }
     }
-  }, [data.preferences.screenMode]);
+  }, [data.preferences.screenMode, isFullscreen, syncFullscreenState]);
 
   const handleWindowControl = useCallback(
     (action: 'minimize' | 'maximize' | 'close') => {
@@ -2866,6 +2996,47 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     },
     openReview: () => setDailyReviewOpen(true),
   };
+
+  useEffect(() => {
+    const eventsOn = window.runtime?.EventsOn;
+    if (!eventsOn || !isNativeHostAvailable()) return;
+    return eventsOn('nazmli:island:action', (raw) => {
+      let parsed: unknown;
+      try {
+        parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      } catch (error) {
+        console.error('Failed to parse Desktop Island action:', error);
+        return;
+      }
+      if (!parsed || typeof parsed !== 'object' || !('type' in parsed)) {
+        console.error('Received an invalid Desktop Island action.');
+        return;
+      }
+      if (parsed.type === 'timer-toggle') {
+        if (timerRunning) pauseFocusSession();
+        else toggleTimerRunning();
+      } else if (parsed.type === 'timer-start') {
+        startFocusSession();
+      } else if (
+        parsed.type === 'task-complete' &&
+        'taskId' in parsed &&
+        typeof parsed.taskId === 'string'
+      ) {
+        const task = data.tasks.find((item) => item.id === parsed.taskId);
+        if (task && !task.completed && !task.failed) toggleTask(task.id);
+      } else if (parsed.type === 'island-hide') {
+        updatePreferences({ desktopIslandEnabled: false });
+      }
+    });
+  }, [
+    data.tasks,
+    pauseFocusSession,
+    startFocusSession,
+    timerRunning,
+    toggleTask,
+    toggleTimerRunning,
+    updatePreferences,
+  ]);
 
   const value: NazmliContextValue = {
     data,
@@ -2928,6 +3099,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     updateTask,
     toggleTask,
     markTaskFailed,
+    snoozeTask,
     duplicateTask,
     deleteTask,
     clearCompletedTasks,

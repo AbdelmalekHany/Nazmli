@@ -1,8 +1,55 @@
+import { useEffect, useRef } from 'react';
 import { useNazmli } from '../context/NazmliContext';
 import { Icon } from './Icon';
 
 export function ShortcutsModal() {
   const { shortcutsOpen, setShortcutsOpen, data } = useNazmli();
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!shortcutsOpen) return;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const focusableSelector =
+      'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+    const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector));
+    (focusable[0] ?? dialog).focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setShortcutsOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const currentFocusable = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector))
+        .filter((element) => element.offsetParent !== null);
+      if (currentFocusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = currentFocusable[0];
+      const last = currentFocusable[currentFocusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [shortcutsOpen, setShortcutsOpen]);
+
   if (!shortcutsOpen) return null;
   const isAr = data.preferences.language === 'ar';
 
@@ -34,11 +81,13 @@ export function ShortcutsModal() {
       onClick={() => setShortcutsOpen(false)}
     >
       <div
+        ref={dialogRef}
         className="w-full max-w-md rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label={isAr ? 'اختصارات لوحة المفاتيح' : 'Keyboard shortcuts'}
+        tabIndex={-1}
       >
         <div className="px-5 py-3.5 border-b border-nz-outline-variant bg-nz-surface flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">

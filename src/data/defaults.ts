@@ -649,6 +649,8 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
 
   screenMode: 'windowed',
   closeBehavior: 'tray',
+  desktopIslandEnabled: false,
+  desktopIslandCollapsedContent: 'next-prayer',
   launchOnStartup: true,
   showTaskCountOnTaskbar: true,
 
@@ -684,7 +686,7 @@ export function createEmptyData(basePrefs?: Partial<PreferencesState>): AppDataS
     preferences: { ...DEFAULT_PREFERENCES, ...(basePrefs ?? {}) },
     xp: 0,
     eveningReviewNote: '',
-    onboardingCompleted: true,
+    onboardingCompleted: false,
     pomodoroFocusMin: 25,
     pomodoroShortMin: 5,
     pomodoroLongMin: 15,

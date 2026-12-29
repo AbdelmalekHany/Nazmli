@@ -369,10 +369,7 @@ export function AnalyticsView() {
       {/* Header with Daily Review Action */}
       <header className="pb-4 border-b border-nz-outline-variant/75 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[26px] leading-tight text-nz-on-surface">
-            {isAr ? 'التحليلات' : 'Analytics'}
-          </h1>
-          <p className="font-body text-[13px] text-nz-on-surface-variant mt-0.5">
+          <p className="font-body text-[13px] text-nz-on-surface-variant">
             {isAr
               ? 'ملخص شامل لتقدمك في المهام، التركيز، العادات، والأوسمة عبر مساحتك.'
               : 'Your complete record across tasks, deep focus, habits, milestones, and activity.'}

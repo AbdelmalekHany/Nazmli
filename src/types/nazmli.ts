@@ -62,6 +62,7 @@ export type CalculationMethod = 'egypt' | 'umm-al-qura' | 'mwl' | 'isna';
 export type AsrMethod = 'shafi' | 'hanafi';
 export type ScreenMode = 'windowed' | 'maximized' | 'fullscreen';
 export type CloseBehavior = 'tray' | 'exit';
+export type DesktopIslandCollapsedContent = 'next-prayer' | 'clock' | 'focus' | 'task';
 
 export type TaskPriority = 'high' | 'medium' | 'low';
 export type TaskCategory = 'work' | 'personal' | 'spiritual' | 'study';
@@ -135,6 +136,8 @@ export interface PreferencesState {
 
   screenMode: ScreenMode;
   closeBehavior: CloseBehavior;
+  desktopIslandEnabled: boolean;
+  desktopIslandCollapsedContent: DesktopIslandCollapsedContent;
   launchOnStartup: boolean;
   showTaskCountOnTaskbar: boolean;
 

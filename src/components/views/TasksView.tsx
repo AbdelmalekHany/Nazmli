@@ -48,6 +48,7 @@ export function TasksView() {
   // Inline Quick Add state
   const [quickTitle, setQuickTitle] = useState('');
   const [quickTitleError, setQuickTitleError] = useState(false);
+  const [confirmClearCompleted, setConfirmClearCompleted] = useState(false);
   const quickInputRef = useRef<HTMLInputElement>(null);
 
   // Expandable inline subtasks per task row
@@ -177,10 +178,7 @@ export function TasksView() {
       {/* Unboxed Header */}
       <header className="pb-4 border-b border-nz-outline-variant/75 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[26px] leading-tight text-nz-on-surface">
-            {isAr ? 'المهام' : 'Tasks'}
-          </h1>
-          <p className="font-body text-[13px] text-nz-on-surface-variant mt-0.5">
+          <p className="font-body text-[13px] text-nz-on-surface-variant">
             {isAr
               ? `${activeCount} نشطة · ${completedCount} مكتملة · +25 نقطة لكل مهمة`
               : `${activeCount} active · ${completedCount} completed · +25 XP per task`}
@@ -198,13 +196,38 @@ export function TasksView() {
             </button>
           )}
           {completedCount > 0 && (
-            <button
-              type="button"
-              onClick={clearCompletedTasks}
-              className="px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12.5px] text-nz-on-surface-variant hover:text-nz-on-surface whitespace-nowrap shrink-0"
-            >
-              {isAr ? `مسح المكتملة (${completedCount})` : `Clear completed (${completedCount})`}
-            </button>
+            confirmClearCompleted ? (
+              <div className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-[var(--nz-radius)] border border-nz-secondary/40 bg-nz-secondary-container/20 shrink-0">
+                <span className="font-label text-[11.5px] text-nz-on-surface-variant px-1">
+                  {isAr ? `مسح ${completedCount}؟` : `Clear ${completedCount}?`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearCompletedTasks();
+                    setConfirmClearCompleted(false);
+                  }}
+                  className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-secondary text-nz-on-secondary font-label text-[11.5px] font-semibold"
+                >
+                  {isAr ? 'مسح' : 'Clear'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearCompleted(false)}
+                  className="px-2 py-1 rounded-[var(--nz-radius-sm)] text-nz-on-surface-variant hover:text-nz-on-surface font-label text-[11.5px]"
+                >
+                  {isAr ? 'إلغاء' : 'Cancel'}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmClearCompleted(true)}
+                className="px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12.5px] text-nz-on-surface-variant hover:text-nz-on-surface whitespace-nowrap shrink-0"
+              >
+                {isAr ? `مسح المكتملة (${completedCount})` : `Clear completed (${completedCount})`}
+              </button>
+            )
           )}
           <button
             type="button"

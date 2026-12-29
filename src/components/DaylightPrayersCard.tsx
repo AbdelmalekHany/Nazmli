@@ -514,7 +514,7 @@ export function DaylightPrayersCard({
               <Icon
                 name="chevron_right"
                 size={12}
-                className="text-nz-primary/45 group-hover:text-nz-primary transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                className="text-nz-primary/65 group-hover:text-nz-primary transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
               />
             )}
           </div>
@@ -897,7 +897,7 @@ export function DaylightPrayersCard({
               fill="#f1f5f9"
               fontSize="11.2"
               fontWeight="600"
-              fontFamily="Courier Prime, ui-monospace, monospace"
+              fontFamily={isAr ? '"Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif' : 'Courier Prime, ui-monospace, monospace'}
               letterSpacing="0.01em"
               direction="ltr"
               textAnchor="start"
@@ -967,7 +967,7 @@ export function DaylightPrayersCard({
               <div className="flex items-center justify-between gap-1 min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="shrink-0 flex items-center justify-center">
-                    <CelestialIcon kind={slot.key} size={13} color={iconColor} />
+                    <CelestialIcon kind={slot.key} size={16} color={iconColor} />
                   </span>
                   <span
                     className={`font-label text-[11.5px] font-medium truncate ${

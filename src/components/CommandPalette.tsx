@@ -43,6 +43,7 @@ export function CommandPalette() {
   const isAr = data.preferences.language === 'ar';
   const [activeIndex, setActiveIndex] = useState(0);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const q = searchQuery.trim();
 
   const results = useMemo(
@@ -119,6 +120,49 @@ export function CommandPalette() {
     itemRefs.current[activeIndex]?.scrollIntoView({ block: 'nearest' });
   }, [activeIndex]);
 
+  useEffect(() => {
+    if (!commandOpen) return;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setCommandOpen(false);
+        setSearchQuery('');
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.offsetParent !== null);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previouslyFocused?.focus();
+    };
+  }, [commandOpen, setCommandOpen, setSearchQuery]);
+
   if (!commandOpen) return null;
 
   const close = () => {
@@ -136,11 +180,13 @@ export function CommandPalette() {
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-start justify-center pt-[12vh] px-4" onClick={close}>
       <div
+        ref={dialogRef}
         className="w-full max-w-xl rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label={isAr ? 'لوحة الأوامر السريعة' : 'Quick command palette'}
+        tabIndex={-1}
       >
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-nz-outline-variant bg-nz-surface">
           <Icon name="search" size={18} className="text-nz-primary shrink-0" />

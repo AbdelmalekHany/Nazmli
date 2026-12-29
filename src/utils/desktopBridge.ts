@@ -30,8 +30,10 @@ export interface DesktopNotificationPayload {
 
 export interface DesktopFocusTimerPayload {
   running: boolean;
+  active: boolean;
   mode: 'focus' | 'short-break' | 'long-break';
   endTimeMs: number | null;
+  remainingSeconds: number;
   durationMin: number;
   taskTitle: string;
   autoStartBreaks: boolean;
@@ -41,6 +43,8 @@ export interface DesktopFocusTimerPayload {
 
 export interface DesktopSchedulePayload {
   enabled: boolean;
+  desktopIslandEnabled: boolean;
+  desktopIslandCollapsedContent: PreferencesState['desktopIslandCollapsedContent'];
   islamicMode: boolean;
   language: 'en' | 'ar';
   theme: 'dark' | 'light';
@@ -71,9 +75,44 @@ export interface DesktopSchedulePayload {
   eveningReview: { enabled: boolean; time: string };
   taskStartReminder: { enabled: boolean; leadMin: number };
   prayers: PrayerSchedule;
-  tasks: Array<{ id: string; title: string; dueDate: string; startTime?: string; completed: boolean }>;
+  tasks: Array<{
+    id: string;
+    title: string;
+    dueDate: string;
+    startTime?: string;
+    completed: boolean;
+    failed?: boolean;
+  }>;
   updatedAt: string;
 }
+
+export interface DesktopIslandSnapshot {
+  language: 'en' | 'ar' | '';
+  theme: 'dark' | 'light' | '';
+  collapsedContent?: PreferencesState['desktopIslandCollapsedContent'];
+  accentColor: string;
+  updatedAt: string;
+  timer: DesktopFocusTimerPayload | null;
+  prayers: PrayerSchedule | null;
+  tasks: Array<{
+    id: string;
+    title: string;
+    dueDate: string;
+    startTime?: string;
+    completed: boolean;
+    failed?: boolean;
+  }>;
+  notification: DesktopNotificationPayload | null;
+  waitingCount: number;
+}
+
+export type DesktopIslandAction =
+  | { type: 'timer-start' }
+  | { type: 'timer-toggle' }
+  | { type: 'task-complete'; taskId: string }
+  | { type: 'notification-dismiss'; id: string }
+  | { type: 'notification-action'; id: string; actionId: string }
+  | { type: 'island-hide' };
 
 export interface HostPopupState {
   active: DesktopNotificationPayload | null;
@@ -98,6 +137,12 @@ declare global {
         PopupBridge?: {
           GetActivePopup?: () => Promise<string>;
         };
+        DesktopIslandBridge?: {
+          GetState?: () => Promise<string>;
+          IslandAction?: (payloadJSON: string) => Promise<void>;
+          SetIslandExpanded?: (expanded: boolean) => Promise<void>;
+          MarkIslandMoved?: () => Promise<void>;
+        };
         App?: {
           EnqueuePopup?: (json: string) => Promise<void> | void;
           Notify?: (title: string, body: string, kind?: string) => Promise<void> | void;
@@ -120,10 +165,20 @@ declare global {
     runtime?: {
       WindowMinimise?: () => void;
       WindowToggleMaximise?: () => void;
+      WindowGetPosition?: () => Promise<{ x: number; y: number }>;
+      WindowSetPosition?: (x: number, y: number) => void;
+      WindowFullscreen?: () => void;
+      WindowUnfullscreen?: () => void;
+      WindowIsFullscreen?: () => Promise<boolean>;
       WindowHide?: () => void;
       WindowShow?: () => void;
       Quit?: () => void;
       EventsOn?: (eventName: string, callback: (...data: unknown[]) => void) => () => void;
+    };
+    wails?: {
+      flags?: {
+        borderThickness?: number;
+      };
     };
   }
 }
@@ -133,6 +188,14 @@ export function isPopupWindowMode(): boolean {
   return (
     new URLSearchParams(window.location.search).get('popup') === '1' ||
     Boolean(window.go?.main?.PopupBridge)
+  );
+}
+
+export function isDesktopIslandWindowMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    new URLSearchParams(window.location.search).get('island') === '1' ||
+    Boolean(window.go?.main?.DesktopIslandBridge)
   );
 }
 
@@ -327,6 +390,19 @@ export function triggerDesktopWindowAction(
   return false;
 }
 
+export async function getDesktopFullscreenState(): Promise<boolean | null> {
+  if (typeof window === 'undefined' || !window.runtime?.WindowIsFullscreen) return null;
+  return window.runtime.WindowIsFullscreen();
+}
+
+export function triggerDesktopFullscreenAction(fullscreen: boolean): boolean {
+  if (typeof window === 'undefined') return false;
+  const action = fullscreen ? window.runtime?.WindowFullscreen : window.runtime?.WindowUnfullscreen;
+  if (!action) return false;
+  action();
+  return true;
+}
+
 export function syncAutoStartWithHost(enabled: boolean) {
   if (typeof window === 'undefined') return;
   window.nazmliDesktop?.setAutoStart?.(enabled);
@@ -365,6 +441,8 @@ export function syncScheduleWithHost(params: {
 
   const payload: DesktopSchedulePayload = {
     enabled: params.preferences.notificationsEnabled,
+    desktopIslandEnabled: params.preferences.desktopIslandEnabled,
+    desktopIslandCollapsedContent: params.preferences.desktopIslandCollapsedContent,
     islamicMode: params.preferences.islamicMode,
     language: params.preferences.language,
     theme: params.preferences.theme,
@@ -440,6 +518,7 @@ export function syncScheduleWithHost(params: {
       dueDate: t.dueDate,
       startTime: t.startTime,
       completed: t.completed,
+      failed: t.failed,
     })),
     updatedAt: new Date().toISOString(),
   };

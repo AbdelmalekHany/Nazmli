@@ -340,14 +340,21 @@ export function TodayView() {
   };
 
   return (
-    <div className="w-full flex-1 min-h-0 flex flex-col">
+    <div className="w-full h-full min-h-0 flex flex-col overflow-hidden">
       {/* Unboxed Header with Progress Meter */}
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-3 pb-4 border-b border-nz-outline-variant/75">
         <div className="flex flex-col gap-1 min-w-0">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <h1 className="font-display text-[26px] leading-tight text-nz-on-surface">
-              {isAr ? 'خطة اليوم' : 'Today'}
-            </h1>
+          <p className="flex flex-wrap items-center gap-x-2 font-body text-[13px] text-nz-on-surface-variant">
+            <span>
+              {todayLabel}
+              {data.preferences.islamicMode ? ` · ${hijri}` : ''} ·{' '}
+              {isAr
+                ? `تم إنجاز ${doneCount} من ${todayTasks.length}`
+                : `${doneCount} of ${todayTasks.length} tasks done`}
+              {totalScheduledMin > 0
+                ? ` · ${formatDuration(totalScheduledMin, isAr)} ${isAr ? 'مجدولة' : 'planned'}`
+                : ''}
+            </span>
             {todayTasks.length > 0 && doneCount === todayTasks.length ? (
               <span className="inline-flex items-center gap-1 font-label text-[12px] font-medium text-gold">
                 <Icon name="check_circle" size={13} />
@@ -358,16 +365,6 @@ export function TodayView() {
                 {donePct}%
               </span>
             )}
-          </div>
-          <p className="font-body text-[13px] text-nz-on-surface-variant">
-            {todayLabel}
-            {data.preferences.islamicMode ? ` · ${hijri}` : ''} ·{' '}
-            {isAr
-              ? `تم إنجاز ${doneCount} من ${todayTasks.length}`
-              : `${doneCount} of ${todayTasks.length} tasks done`}
-            {totalScheduledMin > 0
-              ? ` · ${formatDuration(totalScheduledMin, isAr)} ${isAr ? 'مجدولة' : 'planned'}`
-              : ''}
           </p>
           {/* Whisper-soft completion track */}
           <div className="mt-2 h-[3px] w-full max-w-xs rounded-full bg-nz-surface-high/75 overflow-hidden">
@@ -404,9 +401,9 @@ export function TodayView() {
       </header>
 
       {/* Full-Width Split Layout */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
         {/* LEFT: Spatial Day Timeline */}
-        <section className="lg:col-span-7 xl:col-span-8 flex flex-col min-w-0 lg:pe-6 py-4 lg:border-e border-nz-outline-variant/75">
+        <section className="lg:col-span-7 xl:col-span-8 flex flex-col min-w-0 min-h-0 overflow-hidden lg:pe-6 py-4 lg:border-e border-nz-outline-variant/75">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <span className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-on-surface-variant">
               {isAr ? 'الجدول الزمني الكامل' : 'Day Timeline'}
@@ -436,7 +433,7 @@ export function TodayView() {
               className="flex-1"
             />
           ) : (
-            <div className="relative flex-1 flex flex-col justify-between gap-1.5 min-h-[540px]">
+            <div className="relative flex-1 min-h-0 flex flex-col justify-between gap-0 overflow-hidden">
               {/* Soft gradient vertical spine (8px px-2 + 50px time + 16px gap + 7px half-dot = 81px) */}
               <div
                 className="absolute start-[81px] top-4 bottom-4 w-px bg-gradient-to-b from-nz-primary/40 via-nz-outline-variant/55 to-nz-outline-variant/25"

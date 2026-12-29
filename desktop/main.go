@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/wailsapp/wails/v2"
@@ -123,7 +124,73 @@ func (p *PopupBridge) pollState() {
 	}
 }
 
+func desktopDevMode() bool {
+	return os.Getenv("NAZMLI_DESKTOP_DEV") == "1"
+}
+
+func webviewUserDataPath(profile string) string {
+	if !desktopDevMode() {
+		return ""
+	}
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatalf("failed to locate development WebView2 data directory: %v", err)
+	}
+	path := filepath.Join(configDir, "Nazmli-Dev", "WebView2", profile)
+	if err := os.MkdirAll(path, 0o700); err != nil {
+		log.Fatalf("failed to create development WebView2 data directory: %v", err)
+	}
+	return path
+}
+
 func main() {
+	// Independent borderless Desktop Island window backed by the main app's IPC.
+	for _, arg := range os.Args[1:] {
+		if arg == "--island" {
+			bridge := NewDesktopIslandBridge()
+			err := wails.Run(&options.App{
+				Title:       "Nazmli Desktop Island",
+				Width:       428,
+				Height:      308,
+				MinWidth:    428,
+				MinHeight:   308,
+				MaxWidth:    428,
+				MaxHeight:   308,
+				Frameless:   true,
+				AlwaysOnTop: true,
+				StartHidden: true,
+				AssetServer: &assetserver.Options{
+					Assets: assets,
+					Middleware: func(next http.Handler) http.Handler {
+						return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+							if r.URL.Path == "/" && r.URL.RawQuery == "" {
+								http.Redirect(w, r, "/?island=1", http.StatusTemporaryRedirect)
+								return
+							}
+							next.ServeHTTP(w, r)
+						})
+					},
+				},
+				BackgroundColour: &options.RGBA{R: 19, G: 29, B: 27, A: 0},
+				OnStartup:        bridge.startup,
+				Bind: []interface{}{
+					bridge,
+				},
+				Windows: &windows.Options{
+					WebviewIsTransparent:              true,
+					WindowIsTranslucent:               true,
+					DisableWindowIcon:                 true,
+					DisableFramelessWindowDecorations: true,
+					WebviewUserDataPath:               webviewUserDataPath("island"),
+				},
+			})
+			if err != nil {
+				log.Fatalf("failed to start Nazmli Desktop Island: %v", err)
+			}
+			return
+		}
+	}
+
 	// Secondary lightweight always-on-top Telegram-style popup window process
 	for _, arg := range os.Args[1:] {
 		if arg == "--popup" {
@@ -161,6 +228,7 @@ func main() {
 					WindowIsTranslucent:               true,
 					DisableWindowIcon:                 true,
 					DisableFramelessWindowDecorations: true,
+					WebviewUserDataPath:               webviewUserDataPath("popup"),
 				},
 			})
 			if err != nil {
@@ -193,6 +261,7 @@ func main() {
 			WebviewIsTransparent: false,
 			WindowIsTranslucent:  false,
 			DisableWindowIcon:    false,
+			WebviewUserDataPath:  webviewUserDataPath("main"),
 		},
 	})
 	if err != nil {

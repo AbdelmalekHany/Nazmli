@@ -1,5 +1,5 @@
 import { useNazmli } from '../context/NazmliContext';
-import { isNativeHostAvailable } from '../utils/desktopBridge';
+import { isNativeHostAvailable, triggerDesktopWindowAction } from '../utils/desktopBridge';
 import { NotificationPopupCard } from './NotificationPopupCard';
 
 export function ToastStack() {
@@ -87,7 +87,10 @@ export function ToastStack() {
 
             <button
               type="button"
-              onClick={() => setTrayMinimized(false)}
+              onClick={() => {
+                triggerDesktopWindowAction('restore');
+                setTrayMinimized(false);
+              }}
               className="w-full py-2.5 px-4 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold hover:opacity-90 transition-opacity"
             >
               {isAr ? 'استعادة نافذة نظملي' : 'Restore Nazmli Window'}

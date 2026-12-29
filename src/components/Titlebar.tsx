@@ -4,9 +4,19 @@ import { getT } from '../utils/i18n';
 import { buildSearchItems } from '../utils/searchItems';
 import { Icon } from './Icon';
 
+type FullscreenDragState = {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  lastX: number;
+  lastY: number;
+  started: boolean;
+};
+
 export function Titlebar() {
   const {
     data,
+    activeView,
     searchQuery,
     setSearchQuery,
     setCommandOpen,
@@ -52,6 +62,7 @@ export function Titlebar() {
   const searchBoxRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const fullscreenDragRef = useRef<FullscreenDragState | null>(null);
   const unreadCount = data.notifications.filter((n) => !n.read).length;
 
   const searchResults = useMemo(
@@ -139,8 +150,17 @@ export function Titlebar() {
         setSearchOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (notifOpen) setNotifOpen(false);
+      if (searchOpen) setSearchOpen(false);
+    };
     if (notifOpen || searchOpen) document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
+    if (notifOpen || searchOpen) document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [notifOpen, searchOpen]);
 
   const trimmedQuery = searchQuery.trim();
@@ -160,11 +180,79 @@ export function Titlebar() {
   const fullscreenLabel = isFullscreen
     ? isAr ? 'إنهاء ملء الشاشة' : 'Exit fullscreen'
     : isAr ? 'ملء الشاشة' : 'Fullscreen';
+  const pageTitle = activeView === 'home' ? null : t.nav[activeView];
+  const hasWindowPositionApi = Boolean(
+    window.runtime?.WindowGetPosition && window.runtime?.WindowSetPosition,
+  );
+
+  const handleTitlebarPointerDown = (event: React.PointerEvent<HTMLElement>) => {
+    if (!isFullscreen || !hasWindowPositionApi || event.button !== 0 || !event.isPrimary) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest('button, input, textarea, select, [role="button"], [role="switch"], .wails-no-drag')
+    ) {
+      return;
+    }
+
+    fullscreenDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.screenX,
+      startY: event.screenY,
+      lastX: event.screenX,
+      lastY: event.screenY,
+      started: false,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleTitlebarPointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    const drag = fullscreenDragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    drag.lastX = event.screenX;
+    drag.lastY = event.screenY;
+    if (drag.started || Math.hypot(event.screenX - drag.startX, event.screenY - drag.startY) < 6) return;
+
+    drag.started = true;
+    toggleFullscreen();
+    window.setTimeout(() => {
+      void window.runtime?.WindowGetPosition?.().then((position) => {
+        if (fullscreenDragRef.current !== drag) return;
+        const setPosition = window.runtime?.WindowSetPosition;
+        if (!setPosition) return;
+        setPosition(
+          Math.round(position.x + drag.lastX - drag.startX),
+          Math.round(position.y + drag.lastY - drag.startY),
+        );
+      }).catch((error: unknown) => {
+        console.error('Failed to move the window after exiting fullscreen.', error);
+      });
+    }, 120);
+  };
+
+  const handleTitlebarPointerEnd = (event: React.PointerEvent<HTMLElement>) => {
+    if (fullscreenDragRef.current?.pointerId === event.pointerId) {
+      fullscreenDragRef.current = null;
+    }
+  };
 
   return (
-    <header className="wails-drag-region shrink-0 relative z-30 h-[56px] flex items-center justify-end sm:justify-between gap-4 px-4 sm:px-6 lg:px-8 2xl:px-12 bg-nz-bg/65 backdrop-blur-md border-b border-nz-outline-variant/40 select-none">
-      {/* Start: Live Global Search Bar + Ctrl+K aligned directly above workspace content */}
-      <div ref={searchBoxRef} className="wails-no-drag relative flex-1 max-w-lg xl:max-w-xl hidden sm:block">
+    <header
+      className={`${isFullscreen && hasWindowPositionApi ? 'wails-no-drag' : 'wails-drag-region'} shrink-0 relative z-30 h-[56px] flex items-center justify-end gap-4 ps-4 pe-1 sm:ps-6 sm:pe-1 lg:ps-8 lg:pe-1 2xl:ps-12 2xl:pe-1 bg-nz-bg/65 backdrop-blur-md border-b border-nz-outline-variant/40 select-none`}
+      onPointerDown={handleTitlebarPointerDown}
+      onPointerMove={handleTitlebarPointerMove}
+      onPointerUp={handleTitlebarPointerEnd}
+      onPointerCancel={handleTitlebarPointerEnd}
+    >
+      {pageTitle && (
+        <h1 className="me-auto min-w-0 max-w-[calc(50%-11rem)] truncate font-display text-[16px] font-semibold text-nz-on-surface">
+          {pageTitle}
+        </h1>
+      )}
+      {/* Center: Live Global Search Bar + Ctrl+K */}
+      <div
+        ref={searchBoxRef}
+        className="wails-no-drag absolute left-1/2 top-1/2 z-10 hidden w-[calc(100%-26.5rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 md:block xl:max-w-xl"
+      >
         <label className="relative flex items-center w-full">
           <Icon
             name="search"
@@ -339,6 +427,14 @@ export function Titlebar() {
 
       {/* Right: Actions & Window controls */}
       <div className="wails-no-drag flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => setCommandOpen(true)}
+          aria-label={isAr ? 'فتح البحث والأوامر السريعة' : 'Open search and quick commands'}
+          className="md:hidden relative inline-flex items-center justify-center w-8 h-8 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:bg-nz-surface-high transition-colors"
+        >
+          <Icon name="search" size={16} />
+        </button>
         <div className="relative" ref={popoverRef}>
           <button
             type="button"
@@ -444,23 +540,23 @@ export function Titlebar() {
             onClick={() => handleWindowControl('minimize')}
             aria-label={isAr ? 'تصغير إلى شريط النظام' : 'Minimize to tray'}
             title={isAr ? 'تصغير إلى شريط النظام' : 'Minimize to tray'}
-            className="w-7 h-7 rounded-[var(--nz-radius)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-on-surface transition-colors"
+            className="w-10 h-10 rounded-[var(--nz-radius)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-on-surface transition-colors"
           >
-            <Icon name="minimize" size={14} />
+            <Icon name="minimize" size={18} />
           </button>
           <button
             type="button"
-            onClick={() => handleWindowControl('maximize')}
+            onClick={toggleFullscreen}
             aria-pressed={isFullscreen}
             aria-label={fullscreenLabel}
             title={fullscreenLabel}
-            className={`w-7 h-7 rounded-[var(--nz-radius)] flex items-center justify-center transition-colors ${
+            className={`w-10 h-10 rounded-[var(--nz-radius)] flex items-center justify-center transition-colors ${
               isFullscreen
                 ? 'bg-nz-primary/15 border border-nz-primary/40 text-nz-primary hover:bg-nz-primary/25'
                 : 'text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-on-surface'
             }`}
           >
-            <Icon name={isFullscreen ? 'fullscreen_exit' : 'crop_square'} size={13} />
+            <Icon name={isFullscreen ? 'fullscreen_exit' : 'crop_square'} size={18} />
           </button>
           <button
             type="button"
@@ -471,9 +567,9 @@ export function Titlebar() {
                 ? isAr ? 'إغلاق إلى شريط النظام' : 'Close to tray'
                 : isAr ? 'إنهاء نظملي' : 'Exit Nazmli'
             }
-            className="w-7 h-7 rounded-[var(--nz-radius)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-secondary-container hover:text-nz-on-secondary-container transition-colors"
+            className="w-10 h-10 rounded-[var(--nz-radius)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-secondary-container hover:text-nz-on-secondary-container transition-colors"
           >
-            <Icon name="close" size={15} />
+            <Icon name="close" size={18} />
           </button>
         </div>
       </div>
