@@ -100,7 +100,7 @@ export function ShortcutsModal() {
             type="button"
             onClick={() => setShortcutsOpen(false)}
             aria-label={isAr ? 'إغلاق' : 'Close'}
-            className="w-7 h-7 rounded-[var(--nz-radius-sm)] inline-flex items-center justify-center text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high"
+            className="nz-icon-btn nz-icon-spin w-7 h-7 rounded-[var(--nz-radius-sm)] border border-transparent inline-flex items-center justify-center text-nz-on-surface-variant"
           >
             <Icon name="close" size={15} />
           </button>

@@ -5,6 +5,7 @@ import type {
   DuaaItem,
   NotificationAction,
   PopupNotificationKind,
+  PrayerKey,
   PrayerSchedule,
   PreferencesState,
   TaskItem,
@@ -75,11 +76,20 @@ export interface DesktopSchedulePayload {
   eveningReview: { enabled: boolean; time: string };
   taskStartReminder: { enabled: boolean; leadMin: number };
   prayers: PrayerSchedule;
+  prayedToday?: PrayerKey[];
+  todayFocusMin?: number;
+  dailyFocusTarget?: number;
+  habitsDone?: number;
+  habitsTotal?: number;
+  shortBreakMin?: number;
+  longBreakMin?: number;
   tasks: Array<{
     id: string;
     title: string;
     dueDate: string;
     startTime?: string;
+    durationMin?: number;
+    priority?: TaskItem['priority'];
     completed: boolean;
     failed?: boolean;
   }>;
@@ -89,16 +99,26 @@ export interface DesktopSchedulePayload {
 export interface DesktopIslandSnapshot {
   language: 'en' | 'ar' | '';
   theme: 'dark' | 'light' | '';
+  islamicMode?: boolean;
   collapsedContent?: PreferencesState['desktopIslandCollapsedContent'];
   accentColor: string;
   updatedAt: string;
   timer: DesktopFocusTimerPayload | null;
   prayers: PrayerSchedule | null;
+  prayedToday?: PrayerKey[];
+  todayFocusMin?: number;
+  dailyFocusTarget?: number;
+  habitsDone?: number;
+  habitsTotal?: number;
+  shortBreakMin?: number;
+  longBreakMin?: number;
   tasks: Array<{
     id: string;
     title: string;
     dueDate: string;
     startTime?: string;
+    durationMin?: number;
+    priority?: TaskItem['priority'];
     completed: boolean;
     failed?: boolean;
   }>;
@@ -107,9 +127,14 @@ export interface DesktopIslandSnapshot {
 }
 
 export type DesktopIslandAction =
-  | { type: 'timer-start' }
+  | { type: 'timer-start'; taskId?: string }
   | { type: 'timer-toggle' }
+  | { type: 'timer-reset' }
+  | { type: 'timer-extend'; minutes?: number }
+  | { type: 'timer-mode'; mode: DesktopFocusTimerPayload['mode'] }
   | { type: 'task-complete'; taskId: string }
+  | { type: 'task-add'; title: string }
+  | { type: 'prayer-toggle'; prayer: PrayerKey }
   | { type: 'notification-dismiss'; id: string }
   | { type: 'notification-action'; id: string; actionId: string }
   | { type: 'island-hide' };
@@ -425,6 +450,12 @@ export function syncScheduleWithHost(params: {
   nextAyahAtMs: number | null;
   nextAzkarAtMs: number | null;
   nextDuaaAtMs?: number | null;
+  prayedToday?: PrayerKey[];
+  todayFocusMin?: number;
+  habitsDone?: number;
+  habitsTotal?: number;
+  shortBreakMin?: number;
+  longBreakMin?: number;
 }) {
   if (typeof window === 'undefined') return;
   const azkarFiltered =
@@ -512,11 +543,20 @@ export function syncScheduleWithHost(params: {
       leadMin: Number(params.preferences.taskLeadTime),
     },
     prayers: params.prayers,
+    prayedToday: params.prayedToday,
+    todayFocusMin: params.todayFocusMin,
+    dailyFocusTarget: params.preferences.dailyFocusTarget,
+    habitsDone: params.habitsDone,
+    habitsTotal: params.habitsTotal,
+    shortBreakMin: params.shortBreakMin,
+    longBreakMin: params.longBreakMin,
     tasks: params.tasks.map((t) => ({
       id: t.id,
       title: t.title,
       dueDate: t.dueDate,
       startTime: t.startTime,
+      durationMin: t.durationMin,
+      priority: t.priority,
       completed: t.completed,
       failed: t.failed,
     })),

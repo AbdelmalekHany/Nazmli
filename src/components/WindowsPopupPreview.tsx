@@ -178,11 +178,12 @@ export function WindowsPopupPreview() {
           <button
             key={tab.id}
             type="button"
+            aria-pressed={popupPreviewKind === tab.id}
             onClick={() => setPopupPreviewKind(tab.id)}
-            className={`px-2.5 py-1 rounded-[var(--nz-radius)] font-label text-[12px] border transition-colors ${
+            className={`nz-choice-btn px-2.5 py-1 rounded-[var(--nz-radius)] font-label text-[12px] border ${
               popupPreviewKind === tab.id
                 ? 'bg-nz-primary text-nz-on-primary border-nz-primary font-semibold'
-                : 'bg-nz-surface-low text-nz-on-surface-variant border-nz-outline-variant hover:text-nz-on-surface'
+                : 'bg-nz-surface-low text-nz-on-surface-variant border-nz-outline-variant hover:text-nz-on-surface hover:border-nz-primary/50'
             }`}
           >
             {isAr ? tab.labelAr : tab.label}
@@ -215,7 +216,7 @@ export function WindowsPopupPreview() {
           e.stopPropagation();
           handleTestLiveQueue();
         }}
-        className="px-4 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-primary/40 text-nz-primary hover:bg-nz-primary hover:text-nz-on-primary font-label text-[12px] font-semibold transition-colors"
+        className="nz-glow-chip px-4 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-primary/40 text-nz-primary hover:bg-nz-primary hover:text-nz-on-primary font-label text-[12px] font-semibold"
       >
         {isAr ? 'تجربة طابور حي (٣ إشعارات)' : 'Preview live queue (3 alerts)'}
       </button>

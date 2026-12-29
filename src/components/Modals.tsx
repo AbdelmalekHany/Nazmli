@@ -23,7 +23,11 @@ function ModalBackdrop({ onClose, children, label, maxWidth = 'max-w-lg' }: { on
     const focusableSelector =
       'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
     const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector));
-    (dialog.querySelector<HTMLElement>('[autofocus]') ?? focusable[0] ?? dialog).focus();
+    const activeInside =
+      document.activeElement instanceof HTMLElement && dialog.contains(document.activeElement)
+        ? document.activeElement
+        : null;
+    (activeInside ?? dialog.querySelector<HTMLElement>('[autofocus]') ?? focusable[0] ?? dialog).focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -133,7 +137,7 @@ export function AddTaskModal() {
             type="button"
             onClick={() => setAddTaskModalOpen(false)}
             aria-label={isAr ? 'إغلاق' : 'Close'}
-            className="text-nz-on-surface-variant hover:text-nz-on-surface"
+            className="nz-icon-btn nz-icon-spin w-8 h-8 rounded-[var(--nz-radius)] border border-transparent flex items-center justify-center text-nz-on-surface-variant shrink-0"
           >
             <Icon name="close" size={18} />
           </button>
@@ -148,7 +152,7 @@ export function AddTaskModal() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={isAr ? 'ما الذي تريد إنجازه؟' : 'What needs to get done?'}
-            className="px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-body text-[14px] text-nz-on-surface focus:outline-none focus:border-nz-primary"
+            className="nz-input-field px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-body text-[14px] text-nz-on-surface"
           />
         </label>
 
@@ -244,7 +248,7 @@ export function AddTaskModal() {
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
             placeholder={isAr ? 'تفاصيل أو روابط إضافية...' : 'Extra context or links...'}
-            className="px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-body text-[13px] text-nz-on-surface focus:outline-none focus:border-nz-primary resize-none"
+            className="nz-input-field px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-body text-[13px] text-nz-on-surface resize-none"
           />
         </label>
 
@@ -252,13 +256,13 @@ export function AddTaskModal() {
           <button
             type="button"
             onClick={() => setAddTaskModalOpen(false)}
-            className="px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12.5px] text-nz-on-surface-variant hover:text-nz-on-surface"
+            className="nz-btn-secondary px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12.5px] text-nz-on-surface-variant"
           >
             {isAr ? 'إلغاء' : 'Cancel'}
           </button>
           <button
             type="submit"
-            className="px-4 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold"
+            className="nz-btn-glow px-4 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold"
           >
             {isAr ? 'حفظ المهمة' : 'Save Task'}
           </button>
@@ -312,7 +316,7 @@ export function TaskDetailsModal() {
               value={task.title}
               onChange={(e) => updateTask(task.id, { title: e.target.value })}
               aria-label={isAr ? 'عنوان المهمة' : 'Task title'}
-              className="w-full bg-transparent font-display text-[20px] text-nz-on-surface focus:outline-none focus:border-b focus:border-nz-primary"
+              className="w-full bg-transparent font-display text-[20px] text-nz-on-surface border-b border-transparent hover:border-nz-outline-variant/65 focus:outline-none focus:border-nz-primary transition-colors"
             />
             <div className="flex items-center gap-2 mt-1 font-mono text-[11.5px] text-nz-on-surface-variant">
               <span>
@@ -330,7 +334,7 @@ export function TaskDetailsModal() {
             type="button"
             onClick={() => setTaskDetailsId(null)}
             aria-label={isAr ? 'إغلاق' : 'Close'}
-            className="text-nz-on-surface-variant hover:text-nz-on-surface shrink-0"
+            className="nz-icon-btn nz-icon-spin w-8 h-8 rounded-[var(--nz-radius)] border border-transparent flex items-center justify-center text-nz-on-surface-variant shrink-0"
           >
             <Icon name="close" size={18} />
           </button>
@@ -428,7 +432,7 @@ export function TaskDetailsModal() {
             onChange={(e) => updateTask(task.id, { notes: e.target.value })}
             rows={2}
             placeholder={isAr ? 'أضف ملاحظات أو تفاصيل...' : 'Add notes or context...'}
-            className="px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-body text-[13px] text-nz-on-surface focus:outline-none focus:border-nz-primary resize-none"
+            className="nz-input-field px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-body text-[13px] text-nz-on-surface resize-none"
           />
         </label>
 
@@ -445,20 +449,20 @@ export function TaskDetailsModal() {
 
           <div className="flex flex-col gap-1">
             {(task.subtasks ?? []).map((st) => (
-              <div key={st.id} className="flex items-center justify-between gap-2 py-1">
+              <div key={st.id} className="flex items-center justify-between gap-2 py-0.5">
                 <button
                   type="button"
                   onClick={() => toggleTaskSubtask(task.id, st.id)}
-                  className="flex items-center gap-2.5 text-start flex-1 min-w-0"
+                  className="nz-row-glow group flex items-center gap-2.5 text-start flex-1 min-w-0 py-1 px-1.5 -mx-1.5 rounded-[var(--nz-radius-sm)] transition-colors"
                 >
                   <span
-                    className={`w-4 h-4 rounded-[4px] border shrink-0 flex items-center justify-center ${
-                      st.done ? 'bg-nz-primary border-nz-primary text-nz-on-primary' : 'border-nz-outline'
+                    className={`nz-dot-glow w-4 h-4 rounded-[var(--nz-radius-sm)] border shrink-0 flex items-center justify-center transition-colors ${
+                      st.done ? 'nz-dot-checked-glow bg-nz-primary border-nz-primary text-nz-on-primary' : 'border-nz-outline group-hover:border-nz-primary'
                     }`}
                   >
                     {st.done && <Icon name="check" size={11} strokeWidth={2.8} />}
                   </span>
-                  <span className={`font-body text-[13px] truncate ${st.done ? 'line-through text-nz-on-surface-variant' : 'text-nz-on-surface'}`}>
+                  <span className={`font-body text-[13px] truncate transition-colors ${st.done ? 'line-through text-nz-on-surface-variant' : 'text-nz-on-surface group-hover:text-nz-primary'}`}>
                     {st.title}
                   </span>
                 </button>
@@ -466,7 +470,7 @@ export function TaskDetailsModal() {
                   type="button"
                   onClick={() => deleteTaskSubtask(task.id, st.id)}
                   aria-label={isAr ? 'إزالة الخطوة' : 'Remove step'}
-                  className="text-nz-on-surface-variant hover:text-nz-secondary"
+                  className="nz-icon-btn-danger nz-icon-spin w-6 h-6 rounded-[var(--nz-radius-sm)] border border-transparent flex items-center justify-center text-nz-on-surface-variant shrink-0"
                 >
                   <Icon name="close" size={13} />
                 </button>
@@ -480,11 +484,11 @@ export function TaskDetailsModal() {
               value={newStep}
               onChange={(e) => setNewStep(e.target.value)}
               placeholder={isAr ? 'إضافة خطوة...' : 'Add a step...'}
-              className="flex-1 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-body text-[12.5px] text-nz-on-surface focus:outline-none focus:border-nz-primary"
+              className="nz-input-field flex-1 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-body text-[12.5px] text-nz-on-surface"
             />
             <button
               type="submit"
-              className="px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-outline-variant font-label text-[12px] text-nz-primary hover:border-nz-primary"
+              className="nz-btn-secondary px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-outline-variant font-label text-[12px] text-nz-primary"
             >
               {isAr ? 'إضافة' : 'Add'}
             </button>
@@ -495,7 +499,7 @@ export function TaskDetailsModal() {
           <button
             type="button"
             onClick={() => deleteTask(task.id)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] border border-nz-outline-variant text-nz-secondary hover:bg-nz-secondary-container/30 font-label text-[12.5px]"
+            className="nz-btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] border border-nz-outline-variant text-nz-secondary font-label text-[12.5px]"
           >
             <Icon name="delete" size={14} />
             <span>{isAr ? 'حذف' : 'Delete'}</span>
@@ -506,7 +510,7 @@ export function TaskDetailsModal() {
               <button
                 type="button"
                 onClick={() => snoozeTask(task.id, 1)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant font-label text-[12.5px] hover:border-nz-primary hover:text-nz-primary"
+                className="nz-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant font-label text-[12.5px]"
               >
                 <Icon name="schedule" size={13} />
                 <span>{isAr ? 'غداً' : 'Snooze 1 day'}</span>
@@ -519,7 +523,7 @@ export function TaskDetailsModal() {
                 setTaskDetailsId(null);
                 setActiveView('pomodoro');
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface font-label text-[12.5px] hover:border-nz-primary"
+              className="nz-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface font-label text-[12.5px]"
             >
               <Icon name="play_arrow" size={13} />
               <span>{isAr ? 'تركيز' : 'Focus'}</span>
@@ -527,7 +531,7 @@ export function TaskDetailsModal() {
             <button
               type="button"
               onClick={() => toggleTask(task.id)}
-              className="px-4 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold"
+              className="nz-btn-glow px-4 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold"
             >
               {task.completed ? (isAr ? 'إعادة فتح' : 'Mark Open') : (isAr ? 'إكمال' : 'Complete')}
             </button>
@@ -565,7 +569,7 @@ export function DailyReviewModal() {
             type="button"
             onClick={() => setDailyReviewOpen(false)}
             aria-label={isAr ? 'إغلاق' : 'Close'}
-            className="text-nz-on-surface-variant hover:text-nz-on-surface"
+            className="nz-icon-btn nz-icon-spin w-8 h-8 rounded-[var(--nz-radius)] border border-transparent flex items-center justify-center text-nz-on-surface-variant shrink-0"
           >
             <Icon name="close" size={18} />
           </button>
@@ -624,7 +628,7 @@ export function DailyReviewModal() {
                 ? 'ما الذي سار بشكل جيد اليوم؟ وما الأهم ليوم غد؟'
                 : 'What went well today? What matters most tomorrow?'
             }
-            className="px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-body text-[13px] text-nz-on-surface focus:outline-none focus:border-nz-primary resize-none"
+            className="nz-input-field px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-body text-[13px] text-nz-on-surface resize-none"
           />
         </label>
 
@@ -636,7 +640,7 @@ export function DailyReviewModal() {
                 carryOverTasksToTomorrow(openTasks.map((t) => t.id));
                 setDailyReviewOpen(false);
               }}
-              className="px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-gold/50 text-gold font-label text-[12.5px] font-medium hover:bg-gold/10"
+              className="nz-btn-gold px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-gold/50 text-gold font-label text-[12.5px] font-medium"
             >
               {isAr ? `نقل ${openTasks.length} مهمة للغد` : `Move ${openTasks.length} open to tomorrow`}
             </button>
@@ -646,7 +650,7 @@ export function DailyReviewModal() {
           <button
             type="button"
             onClick={() => setDailyReviewOpen(false)}
-            className="px-4 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold"
+            className="nz-btn-glow px-4 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold"
           >
             {isAr ? 'تم' : 'Done'}
           </button>
@@ -699,7 +703,7 @@ export function HabitCalendarModal() {
             type="button"
             onClick={() => setHabitCalendarId(null)}
             aria-label={isAr ? 'إغلاق' : 'Close'}
-            className="text-nz-on-surface-variant hover:text-nz-on-surface"
+            className="nz-icon-btn nz-icon-spin w-8 h-8 rounded-[var(--nz-radius)] border border-transparent flex items-center justify-center text-nz-on-surface-variant shrink-0"
           >
             <Icon name="close" size={18} />
           </button>
@@ -710,7 +714,7 @@ export function HabitCalendarModal() {
             type="button"
             onClick={() => setMonthOffset((m) => m - 1)}
             aria-label={isAr ? 'الشهر السابق' : 'Previous month'}
-            className="w-8 h-8 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant flex items-center justify-center text-nz-on-surface-variant hover:text-nz-on-surface"
+            className="nz-icon-btn nz-icon-nudge-start w-8 h-8 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant flex items-center justify-center text-nz-on-surface-variant"
           >
             <Icon name="chevron_left" size={15} />
           </button>
@@ -719,7 +723,7 @@ export function HabitCalendarModal() {
             type="button"
             onClick={() => setMonthOffset((m) => m + 1)}
             aria-label={isAr ? 'الشهر التالي' : 'Next month'}
-            className="w-8 h-8 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant flex items-center justify-center text-nz-on-surface-variant hover:text-nz-on-surface"
+            className="nz-icon-btn nz-icon-nudge-end w-8 h-8 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant flex items-center justify-center text-nz-on-surface-variant"
           >
             <Icon name="chevron_right" size={15} />
           </button>
@@ -736,13 +740,14 @@ export function HabitCalendarModal() {
             <button
               key={d.iso}
               type="button"
+              aria-pressed={d.done}
               onClick={() => toggleHabitDate(habit.id, d.iso)}
-              className={`aspect-square rounded-[var(--nz-radius)] font-mono text-[12px] flex items-center justify-center border transition-colors ${
+              className={`nz-choice-btn aspect-square rounded-[var(--nz-radius)] font-mono text-[12px] flex items-center justify-center border ${
                 d.done
                   ? 'bg-nz-primary border-nz-primary text-nz-on-primary font-semibold'
                   : d.isToday
                     ? 'bg-nz-surface-high border-nz-primary/60 text-nz-primary'
-                    : 'bg-nz-surface border-nz-outline-variant/60 text-nz-on-surface hover:border-nz-outline'
+                    : 'bg-nz-surface border-nz-outline-variant/60 text-nz-on-surface'
               }`}
             >
               {d.day}

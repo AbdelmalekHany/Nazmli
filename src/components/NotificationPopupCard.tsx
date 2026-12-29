@@ -19,6 +19,7 @@ export interface NotificationPopupCardProps {
   onAction?: (actionId: string) => void;
   onDismiss: () => void;
   onClearQueue?: () => void;
+  desktopSurface?: boolean;
   className?: string;
 }
 
@@ -60,6 +61,7 @@ export function NotificationPopupCard({
   onAction,
   onDismiss,
   onClearQueue,
+  desktopSurface = false,
   className = '',
 }: NotificationPopupCardProps) {
   const progressRef = useRef<HTMLDivElement | null>(null);
@@ -97,11 +99,15 @@ export function NotificationPopupCard({
   const isVerse = kind === 'ayah' || kind === 'azkar' || kind === 'duaa';
   const hasFooterActions = Boolean((actions && actions.length > 0) || onUndo || (waitingCount >= 2 && onClearQueue));
 
+  const surfaceClasses = desktopSurface
+    ? 'bg-nz-surface-low shadow-none'
+    : 'bg-nz-surface-low/95 backdrop-blur-xl shadow-[0_16px_40px_-10px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.08)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.48),0_2px_10px_rgba(0,0,0,0.22)]';
+
   return (
     <div
       role="status"
       aria-live="polite"
-      className={`pointer-events-auto relative w-[372px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--nz-radius-md)] bg-nz-surface-low/95 backdrop-blur-xl border ${borderTone} shadow-[0_20px_50px_rgba(0,0,0,0.48),0_2px_10px_rgba(0,0,0,0.22)] ${animClass} ${className}`}
+      className={`pointer-events-auto relative w-[372px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--nz-radius-md)] border ${borderTone} ${surfaceClasses} ${animClass} ${className}`}
     >
       {/* Top bar: brand mark + category label + exact timestamp + queue indicator + dismiss */}
       <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-1.5">
@@ -134,7 +140,7 @@ export function NotificationPopupCard({
             type="button"
             onClick={onDismiss}
             aria-label={isAr ? 'إغلاق الإشعار' : 'Dismiss notification'}
-            className="inline-flex items-center justify-center w-6 h-6 -me-1 rounded-[var(--nz-radius-sm)] text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high transition-colors"
+            className="nz-icon-btn nz-icon-spin inline-flex items-center justify-center w-6 h-6 -me-1 rounded-[var(--nz-radius-sm)] border border-transparent text-nz-on-surface-variant"
           >
             <Icon name="close" size={13} />
           </button>
@@ -183,8 +189,8 @@ export function NotificationPopupCard({
                   onClick={() => onAction?.(act.id)}
                   className={
                     act.variant === 'secondary'
-                      ? 'px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high font-label text-[11.5px] font-medium transition-colors'
-                      : 'px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-primary text-nz-on-primary hover:opacity-90 font-label text-[11.5px] font-semibold transition-opacity'
+                      ? 'nz-btn-secondary px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant font-label text-[11.5px] font-medium'
+                      : 'nz-btn-glow px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-primary text-nz-on-primary font-label text-[11.5px] font-semibold'
                   }
                 >
                   {act.label}
@@ -194,7 +200,7 @@ export function NotificationPopupCard({
                 <button
                   type="button"
                   onClick={onUndo}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-primary/15 border border-nz-primary/35 text-nz-primary hover:bg-nz-primary hover:text-nz-on-primary font-label text-[11.5px] font-semibold transition-colors"
+                  className="nz-glow-chip inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-primary/15 border border-nz-primary/35 text-nz-primary hover:bg-nz-primary hover:text-nz-on-primary font-label text-[11.5px] font-semibold"
                 >
                   <Icon name="undo" size={12} />
                   <span>{undoLabel ?? (isAr ? 'تراجع' : 'Undo')}</span>
@@ -206,7 +212,7 @@ export function NotificationPopupCard({
               <button
                 type="button"
                 onClick={onClearQueue}
-                className="font-label text-[11px] text-nz-on-surface-variant/75 hover:text-nz-on-surface transition-colors whitespace-nowrap"
+                className="nz-btn-danger px-2 py-0.5 rounded-[var(--nz-radius-sm)] border border-transparent font-label text-[11px] text-nz-on-surface-variant/80 whitespace-nowrap"
               >
                 {isAr ? `مسح (${waitingCount})` : `Clear (${waitingCount})`}
               </button>

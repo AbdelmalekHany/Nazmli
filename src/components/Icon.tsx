@@ -344,10 +344,10 @@ function IconShape({ name }: { name: string }): ReactNode {
     case 'smart_toy':
       return (
         <>
-          <rect x="4.5" y="7" width="15" height="12" rx="4.5" fill="currentColor" fillOpacity=".11" />
-          <rect x="4.5" y="7" width="15" height="12" rx="4.5" />
-          <path d="M12 7V4.5M9.5 12V13.5M14.5 12V13.5M10 15.8C10.6 16.3 11.3 16.5 12 16.5C12.7 16.5 13.4 16.3 14 15.8" />
-          <circle cx="12" cy="3.5" r="1.2" />
+          <path d="M10.8 5.4L12.6 11.4L18.6 13.2L12.6 15L10.8 21L9 15L3 13.2L9 11.4Z" fill="currentColor" fillOpacity=".11" />
+          <path d="M10.8 5.4L12.6 11.4L18.6 13.2L12.6 15L10.8 21L9 15L3 13.2L9 11.4Z" />
+          <circle cx="10.8" cy="13.2" r="1.15" fill="currentColor" stroke="none" />
+          <path d="M18.2 3.4V8.2M15.8 5.8H20.6" opacity=".75" />
         </>
       );
     case 'suggestions':

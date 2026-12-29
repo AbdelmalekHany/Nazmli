@@ -40,12 +40,14 @@ type PrayerSchedule struct {
 
 // ScheduledTask mirrors the task subset sent by syncScheduleWithHost.
 type ScheduledTask struct {
-	ID        string `json:"id"`
-	Title     string `json:"title"`
-	DueDate   string `json:"dueDate"`
-	StartTime string `json:"startTime,omitempty"`
-	Completed bool   `json:"completed"`
-	Failed    bool   `json:"failed,omitempty"`
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	DueDate     string `json:"dueDate"`
+	StartTime   string `json:"startTime,omitempty"`
+	DurationMin int    `json:"durationMin,omitempty"`
+	Priority    string `json:"priority,omitempty"`
+	Completed   bool   `json:"completed"`
+	Failed      bool   `json:"failed,omitempty"`
 }
 
 type SyncedAyahItem struct {
@@ -139,9 +141,16 @@ type DesktopSchedulePayload struct {
 		Enabled bool `json:"enabled"`
 		LeadMin int  `json:"leadMin"`
 	} `json:"taskStartReminder"`
-	Prayers   PrayerSchedule  `json:"prayers"`
-	Tasks     []ScheduledTask `json:"tasks"`
-	UpdatedAt string          `json:"updatedAt"`
+	Prayers          PrayerSchedule  `json:"prayers"`
+	PrayedToday      []string        `json:"prayedToday,omitempty"`
+	TodayFocusMin    int             `json:"todayFocusMin,omitempty"`
+	DailyFocusTarget int             `json:"dailyFocusTarget,omitempty"`
+	HabitsDone       int             `json:"habitsDone,omitempty"`
+	HabitsTotal      int             `json:"habitsTotal,omitempty"`
+	ShortBreakMin    int             `json:"shortBreakMin,omitempty"`
+	LongBreakMin     int             `json:"longBreakMin,omitempty"`
+	Tasks            []ScheduledTask `json:"tasks"`
+	UpdatedAt        string          `json:"updatedAt"`
 }
 
 type popupEnvelope struct {
@@ -152,11 +161,19 @@ type popupEnvelope struct {
 type DesktopIslandSnapshot struct {
 	Language         string                    `json:"language"`
 	Theme            string                    `json:"theme"`
+	IslamicMode      bool                      `json:"islamicMode"`
 	CollapsedContent string                    `json:"collapsedContent"`
 	AccentColor      string                    `json:"accentColor"`
 	UpdatedAt        string                    `json:"updatedAt"`
 	Timer            *DesktopFocusTimerPayload `json:"timer"`
 	Prayers          *PrayerSchedule           `json:"prayers"`
+	PrayedToday      []string                  `json:"prayedToday,omitempty"`
+	TodayFocusMin    int                       `json:"todayFocusMin,omitempty"`
+	DailyFocusTarget int                       `json:"dailyFocusTarget,omitempty"`
+	HabitsDone       int                       `json:"habitsDone,omitempty"`
+	HabitsTotal      int                       `json:"habitsTotal,omitempty"`
+	ShortBreakMin    int                       `json:"shortBreakMin,omitempty"`
+	LongBreakMin     int                       `json:"longBreakMin,omitempty"`
 	Tasks            []ScheduledTask           `json:"tasks"`
 	Notification     *DesktopPopupPayload      `json:"notification"`
 	WaitingCount     int                       `json:"waitingCount"`
@@ -165,6 +182,10 @@ type DesktopIslandSnapshot struct {
 type DesktopIslandAction struct {
 	Type     string `json:"type"`
 	TaskID   string `json:"taskId,omitempty"`
+	Title    string `json:"title,omitempty"`
+	Prayer   string `json:"prayer,omitempty"`
+	Mode     string `json:"mode,omitempty"`
+	Minutes  int    `json:"minutes,omitempty"`
 	ID       string `json:"id,omitempty"`
 	ActionID string `json:"actionId,omitempty"`
 }
@@ -414,10 +435,20 @@ func (a *App) islandSnapshot() DesktopIslandSnapshot {
 	if a.schedule != nil {
 		snapshot.Language = a.schedule.Language
 		snapshot.Theme = a.schedule.Theme
+		snapshot.IslamicMode = a.schedule.IslamicMode
 		snapshot.CollapsedContent = a.schedule.IslandCollapsedContent
 		snapshot.AccentColor = a.schedule.AccentColor
 		snapshot.UpdatedAt = a.schedule.UpdatedAt
 		snapshot.Prayers = &a.schedule.Prayers
+		if len(a.schedule.PrayedToday) > 0 {
+			snapshot.PrayedToday = append([]string{}, a.schedule.PrayedToday...)
+		}
+		snapshot.TodayFocusMin = a.schedule.TodayFocusMin
+		snapshot.DailyFocusTarget = a.schedule.DailyFocusTarget
+		snapshot.HabitsDone = a.schedule.HabitsDone
+		snapshot.HabitsTotal = a.schedule.HabitsTotal
+		snapshot.ShortBreakMin = a.schedule.ShortBreakMin
+		snapshot.LongBreakMin = a.schedule.LongBreakMin
 		snapshot.Tasks = append(snapshot.Tasks, a.schedule.Tasks...)
 	}
 	if a.focusTimer != nil {
@@ -442,7 +473,20 @@ func (a *App) handleIslandAction(action DesktopIslandAction) error {
 		if a.ctx == nil {
 			return fmt.Errorf("Nazmli is not ready to start the timer")
 		}
-		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", `{"type":"timer-start"}`)
+		payload, err := json.Marshal(action)
+		if err != nil {
+			return fmt.Errorf("failed to encode timer action: %w", err)
+		}
+		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", string(payload))
+	case "timer-reset", "timer-extend", "timer-mode":
+		if a.ctx == nil {
+			return fmt.Errorf("Nazmli is not ready to control the timer")
+		}
+		payload, err := json.Marshal(action)
+		if err != nil {
+			return fmt.Errorf("failed to encode timer action: %w", err)
+		}
+		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", string(payload))
 	case "task-complete":
 		if action.TaskID == "" {
 			return fmt.Errorf("task id is required")
@@ -453,6 +497,30 @@ func (a *App) handleIslandAction(action DesktopIslandAction) error {
 		payload, err := json.Marshal(map[string]string{"type": action.Type, "taskId": action.TaskID})
 		if err != nil {
 			return fmt.Errorf("failed to encode task action: %w", err)
+		}
+		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", string(payload))
+	case "task-add":
+		if action.Title == "" {
+			return fmt.Errorf("task title is required")
+		}
+		if a.ctx == nil {
+			return fmt.Errorf("Nazmli is not ready to add tasks")
+		}
+		payload, err := json.Marshal(map[string]string{"type": action.Type, "title": action.Title})
+		if err != nil {
+			return fmt.Errorf("failed to encode task action: %w", err)
+		}
+		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", string(payload))
+	case "prayer-toggle":
+		if action.Prayer == "" {
+			return fmt.Errorf("prayer key is required")
+		}
+		if a.ctx == nil {
+			return fmt.Errorf("Nazmli is not ready to update prayers")
+		}
+		payload, err := json.Marshal(map[string]string{"type": action.Type, "prayer": action.Prayer})
+		if err != nil {
+			return fmt.Errorf("failed to encode prayer action: %w", err)
 		}
 		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", string(payload))
 	case "island-hide":

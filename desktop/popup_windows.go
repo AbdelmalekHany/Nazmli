@@ -12,28 +12,44 @@ import (
 )
 
 var (
-	user32               = syscall.NewLazyDLL("user32.dll")
-	procSystemParameters = user32.NewProc("SystemParametersInfoW")
-	procFindWindowW      = user32.NewProc("FindWindowW")
-	procGetWindowRect    = user32.NewProc("GetWindowRect")
-	procGetWindowLongPtr = user32.NewProc("GetWindowLongPtrW")
-	procSetWindowLongPtr = user32.NewProc("SetWindowLongPtrW")
-	procSetWindowPos     = user32.NewProc("SetWindowPos")
-	procShowWindow       = user32.NewProc("ShowWindow")
+	user32                 = syscall.NewLazyDLL("user32.dll")
+	popupDwmapi            = syscall.NewLazyDLL("dwmapi.dll")
+	procSystemParameters   = user32.NewProc("SystemParametersInfoW")
+	procFindWindowW        = user32.NewProc("FindWindowW")
+	procGetWindowRect      = user32.NewProc("GetWindowRect")
+	procGetWindowLongPtr   = user32.NewProc("GetWindowLongPtrW")
+	procSetWindowLongPtr   = user32.NewProc("SetWindowLongPtrW")
+	procSetWindowPos       = user32.NewProc("SetWindowPos")
+	procShowWindow         = user32.NewProc("ShowWindow")
+	popupProcDwmSetAttr    = popupDwmapi.NewProc("DwmSetWindowAttribute")
 )
 
+var popupWindowStyleState struct {
+	mu   sync.Mutex
+	hwnd uintptr
+}
+
 const (
-	spiGetWorkArea = 0x0030
-	wsExTopMost    = 0x00000008
-	wsExToolWindow = 0x00000080
-	wsExNoActivate = 0x08000000
-	hwndTopMost    = ^uintptr(0) // -1
-	swpNoActivate  = 0x0010
-	swpShowWindow  = 0x0040
-	swHide         = 0
-	swShowNA       = 8
+	spiGetWorkArea  = 0x0030
+	wsExTopMost     = 0x00000008
+	wsExToolWindow  = 0x00000080
+	wsExAppWindow   = 0x00040000
+	wsExNoActivate  = 0x08000000
+	hwndTopMost     = ^uintptr(0) // -1
+	swpNoActivate   = 0x0010
+	swpFrameChanged = 0x0020
+	swpShowWindow   = 0x0040
+	swHide          = 0
+	swShowNA        = 8
 
 	gwlExStyle = ^uintptr(19)
+
+	popupDwmNCRenderingPolicy     = 2
+	popupDwmNCRPDisabled          = 1
+	popupDwmWindowCornerPref      = 33
+	popupDwmCornerDoNotRound      = 1
+	popupDwmSystemBackdropType    = 38
+	popupDwmSystemBackdropNone    = 1
 
 	popupMargin = 16
 )
@@ -106,6 +122,40 @@ func findPopupHWND(title string) uintptr {
 	return hwnd
 }
 
+func stripPopupDwmChrome(hwnd uintptr) {
+	popupWindowStyleState.mu.Lock()
+	if popupWindowStyleState.hwnd == hwnd {
+		popupWindowStyleState.mu.Unlock()
+		return
+	}
+	popupWindowStyleState.hwnd = hwnd
+	popupWindowStyleState.mu.Unlock()
+
+	// Disable Windows DWM non-client drop shadow, OS corner rounding, and system backdrop
+	// so the frameless transparent WebView2 popup renders only the card itself.
+	ncPolicy := uint32(popupDwmNCRPDisabled)
+	_, _, _ = popupProcDwmSetAttr.Call(
+		hwnd,
+		uintptr(popupDwmNCRenderingPolicy),
+		uintptr(unsafe.Pointer(&ncPolicy)),
+		unsafe.Sizeof(ncPolicy),
+	)
+	cornerPref := uint32(popupDwmCornerDoNotRound)
+	_, _, _ = popupProcDwmSetAttr.Call(
+		hwnd,
+		uintptr(popupDwmWindowCornerPref),
+		uintptr(unsafe.Pointer(&cornerPref)),
+		unsafe.Sizeof(cornerPref),
+	)
+	backdropType := uint32(popupDwmSystemBackdropNone)
+	_, _, _ = popupProcDwmSetAttr.Call(
+		hwnd,
+		uintptr(popupDwmSystemBackdropType),
+		uintptr(unsafe.Pointer(&backdropType)),
+		unsafe.Sizeof(backdropType),
+	)
+}
+
 // applyPopupWindowPlacement marks the popup window WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
 // and anchors it in the bottom-right work area after its content has rendered.
 func applyPopupWindowPlacement(title string) {
@@ -114,8 +164,9 @@ func applyPopupWindowPlacement(title string) {
 		return
 	}
 	exStyle, _, _ := procGetWindowLongPtr.Call(hwnd, gwlExStyle)
-	exStyle |= wsExTopMost | wsExToolWindow | wsExNoActivate
+	exStyle = (exStyle &^ wsExAppWindow) | wsExTopMost | wsExToolWindow | wsExNoActivate
 	_, _, _ = procSetWindowLongPtr.Call(hwnd, gwlExStyle, exStyle)
+	stripPopupDwmChrome(hwnd)
 
 	var workArea winRect
 	ret, _, _ := procSystemParameters.Call(spiGetWorkArea, 0, uintptr(unsafe.Pointer(&workArea)), 0)
@@ -141,7 +192,7 @@ func applyPopupWindowPlacement(title string) {
 		uintptr(y),
 		uintptr(width),
 		uintptr(height),
-		swpNoActivate|swpShowWindow,
+		swpNoActivate|swpFrameChanged|swpShowWindow,
 	)
 	_, _, _ = procShowWindow.Call(hwnd, swShowNA)
 }

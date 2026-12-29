@@ -131,13 +131,13 @@ export function formatCountdown(minutes: number, isAr = false): string {
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
-export function formatHijriDate(locale: 'en' | 'ar' = 'en'): string {
+export function formatHijriDate(locale: 'en' | 'ar' = 'en', date: Date = new Date()): string {
   try {
     return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-SA-u-ca-islamic' : 'en-u-ca-islamic', {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
-    }).format(new Date());
+    }).format(date);
   } catch {
     return locale === 'ar' ? '١٤ جمادى الآخرة ١٤٤٨ هـ' : '14 Jumada al-Thani 1448 AH';
   }

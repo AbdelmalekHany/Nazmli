@@ -4,6 +4,13 @@ import type { FocusEvent, MouseEvent } from 'react';
 import { useNazmli } from '../context/NazmliContext';
 import type { ViewId } from '../types/nazmli';
 import { getT } from '../utils/i18n';
+import {
+  getCompactTasbihFontClass,
+  getNextTasbihTarget,
+  getTasbihPercent,
+  getTasbihRingMetrics,
+  isTasbihComplete,
+} from '../utils/tasbih';
 import { Icon } from './Icon';
 import { SidebarIcon } from './SidebarIcons';
 
@@ -49,10 +56,19 @@ export function Sidebar() {
     isRtl: boolean;
   } | null>(null);
   const tooltipTargetRef = useRef<HTMLElement | null>(null);
+  const [tasbihTapSeq, setTasbihTapSeq] = useState(0);
   const autoCollapsed = viewportSize.width <= 1024 || viewportSize.height <= 820;
   const compactContent = viewportSize.height <= 820;
   const isSidebarCollapsed = sidebarCollapsed || (autoCollapsed && !responsiveExpanded);
   const hideSidebar = viewportSize.width <= 440 || viewportSize.height <= 500;
+  const tasbihComplete = isTasbihComplete(data.tasbih.count, data.tasbih.target);
+  const tasbihPercent = getTasbihPercent(data.tasbih.count, data.tasbih.target);
+  const tasbihRing = getTasbihRingMetrics(data.tasbih.count, data.tasbih.target, 16);
+
+  const handleTapTasbih = () => {
+    tapTasbih();
+    setTasbihTapSeq((s) => s + 1);
+  };
 
   const getTooltipTarget = (target: EventTarget | null) => {
     if (!(target instanceof Element)) return null;
@@ -131,13 +147,50 @@ export function Sidebar() {
   const tasbihQuickButton = data.preferences.islamicMode ? (
     <button
       type="button"
-      onClick={tapTasbih}
+      onClick={handleTapTasbih}
+      data-complete={tasbihComplete}
       aria-label={isAr ? `التسبيح: ${data.tasbih.count}/${data.tasbih.target}` : `Tasbih: ${data.tasbih.count}/${data.tasbih.target}`}
       aria-describedby="nz-sidebar-tooltip"
       data-sidebar-tooltip={isAr ? `التسبيح: ${data.tasbih.count}/${data.tasbih.target}` : `Tasbih: ${data.tasbih.count}/${data.tasbih.target}`}
-      className="w-10 h-10 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-primary/40 text-nz-primary font-mono text-[18px] font-semibold tabular-nums hover:bg-nz-primary hover:text-nz-on-primary transition-colors"
+      className="nz-tasbih-dial w-10 h-10 rounded-[var(--nz-radius)] flex items-center justify-center shrink-0"
     >
-      {data.tasbih.count}
+      <svg
+        width="38"
+        height="38"
+        viewBox="0 0 38 38"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 m-auto -rotate-90"
+      >
+        <circle
+          cx="19"
+          cy="19"
+          r="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          opacity="0.14"
+        />
+        <circle
+          cx="19"
+          cy="19"
+          r="16"
+          fill="none"
+          stroke={tasbihComplete ? 'var(--nz-gold)' : 'var(--nz-primary)'}
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeDasharray={tasbihRing.circumference}
+          strokeDashoffset={tasbihRing.dashOffset}
+          className="transition-[stroke-dashoffset,stroke] duration-200 ease-out"
+        />
+      </svg>
+      <span
+        key={tasbihTapSeq > 0 ? `compact-${tasbihTapSeq}` : 'compact-init'}
+        className={`relative z-10 font-mono font-semibold tabular-nums leading-none ${getCompactTasbihFontClass(data.tasbih.count)} ${
+          tasbihTapSeq > 0 ? 'nz-tasbih-pop' : ''
+        }`}
+      >
+        {data.tasbih.count}
+      </span>
     </button>
   ) : null;
 
@@ -184,7 +237,7 @@ export function Sidebar() {
           aria-describedby="nz-sidebar-tooltip"
           data-sidebar-tooltip={isAr ? 'نظملي — الرئيسية' : 'Nazmli — Home'}
           className={`wails-no-drag group h-[40px] ${
-            isSidebarCollapsed ? 'w-6 px-0' : 'w-full px-3'
+            isSidebarCollapsed ? 'w-10 justify-center px-0' : 'w-full px-3'
           } flex items-center rounded-[var(--nz-radius)] hover:bg-nz-surface/55 active:scale-[0.98] transition-[background-color,transform] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary overflow-hidden`}
         >
           <span className="w-6 h-6 flex items-center justify-center shrink-0">
@@ -199,7 +252,7 @@ export function Sidebar() {
             aria-hidden={isSidebarCollapsed || compactContent}
             className={`flex items-center overflow-hidden transition-[opacity,max-width,margin,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isSidebarCollapsed || compactContent
-                ? 'opacity-0 max-w-0 ms-0 -translate-x-1 rtl:translate-x-1 pointer-events-none'
+                ? 'invisible opacity-0 max-w-0 w-0 ms-0 -translate-x-1 rtl:translate-x-1 pointer-events-none'
                 : 'opacity-100 max-w-[140px] ms-2.5 translate-x-0'
             }`}
           >
@@ -223,7 +276,7 @@ export function Sidebar() {
       {/* Subtle inset hairline tying logo cleanly to the nav list below */}
       <div
         aria-hidden="true"
-        className={`shrink-0 h-px bg-nz-outline-variant/40 transition-[margin] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`shrink-0 h-px bg-nz-outline-variant/40 nz-line-flow-subtle transition-[margin] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isSidebarCollapsed ? 'mx-3.5' : 'mx-5'
         }`}
       />
@@ -273,7 +326,7 @@ export function Sidebar() {
                 </span>
                 {!isSidebarCollapsed && item.timerText && (
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-nz-primary/15 border border-nz-primary/40 text-nz-primary font-mono text-[10px] font-semibold tabular-nums shrink-0">
-                    <span className="w-1.5 h-1.5 rounded-full bg-nz-primary" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-nz-primary nz-focus-dot-live" />
                     {item.timerText}
                   </span>
                 )}
@@ -309,7 +362,7 @@ export function Sidebar() {
                     aria-label={t.tasbih.reset}
                     aria-describedby="nz-sidebar-tooltip"
                     data-sidebar-tooltip={t.tasbih.reset}
-                    className="inline-flex items-center justify-center w-6 h-6 rounded-[var(--nz-radius-sm)] text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high transition-colors"
+                    className="nz-icon-btn-danger nz-icon-spin inline-flex items-center justify-center w-6 h-6 rounded-[var(--nz-radius-sm)] border border-transparent text-nz-on-surface-variant"
                   >
                     <Icon name="refresh" size={13} />
                   </button>
@@ -324,7 +377,7 @@ export function Sidebar() {
                       aria-label={isAr ? 'الذكر السابق' : 'Previous dhikr phrase'}
                       aria-describedby="nz-sidebar-tooltip"
                       data-sidebar-tooltip={isAr ? 'الذكر السابق' : 'Previous dhikr'}
-                      className="w-6 h-6 rounded-[var(--nz-radius-sm)] inline-flex items-center justify-center text-nz-on-surface-variant hover:text-nz-primary hover:bg-nz-surface-high transition-colors shrink-0"
+                      className="nz-icon-btn nz-icon-nudge-start w-6 h-6 rounded-[var(--nz-radius-sm)] border border-transparent inline-flex items-center justify-center text-nz-on-surface-variant shrink-0"
                     >
                       <Icon name="chevron_left" size={14} />
                     </button>
@@ -333,10 +386,10 @@ export function Sidebar() {
                       onClick={() => cycleTasbihPhrase(1)}
                       aria-describedby="nz-sidebar-tooltip"
                       data-sidebar-tooltip={isAr ? `${phrase.ar} — ${phrase.en}` : `${phrase.en} — ${phrase.meaning}`}
-                      className="flex-1 min-w-0 text-center px-0.5 truncate focus:outline-none"
+                      className="group flex-1 min-w-0 text-center px-1 py-0.5 rounded-[var(--nz-radius-sm)] hover:bg-nz-surface-high/65 transition-colors truncate focus:outline-none"
                     >
                       <span
-                        className={`block truncate text-nz-on-surface ${
+                        className={`block truncate text-nz-on-surface group-hover:text-nz-primary transition-colors ${
                           isAr
                             ? 'font-arabic text-[14px] leading-tight'
                             : 'font-label text-[12px] font-semibold'
@@ -351,7 +404,7 @@ export function Sidebar() {
                       aria-label={isAr ? 'الذكر التالي' : 'Next dhikr phrase'}
                       aria-describedby="nz-sidebar-tooltip"
                       data-sidebar-tooltip={isAr ? 'الذكر التالي' : 'Next dhikr'}
-                      className="w-6 h-6 rounded-[var(--nz-radius-sm)] inline-flex items-center justify-center text-nz-on-surface-variant hover:text-nz-primary hover:bg-nz-surface-high transition-colors shrink-0"
+                      className="nz-icon-btn nz-icon-nudge-end w-6 h-6 rounded-[var(--nz-radius-sm)] border border-transparent inline-flex items-center justify-center text-nz-on-surface-variant shrink-0"
                     >
                       <Icon name="chevron_right" size={14} />
                     </button>
@@ -370,8 +423,8 @@ export function Sidebar() {
                           aria-describedby="nz-sidebar-tooltip"
                           data-sidebar-tooltip={`${item.en} (${item.meaning})`}
                           onClick={() => setTasbihPhrase(idx)}
-                          className={`h-1.5 rounded-full transition-all ${
-                            active ? 'w-4 bg-nz-primary' : 'w-1.5 bg-nz-outline-variant hover:bg-nz-primary/60'
+                          className={`h-1.5 rounded-full transition-all duration-150 hover:scale-125 active:scale-95 ${
+                            active ? 'w-4 bg-nz-primary' : 'w-1.5 bg-nz-outline-variant hover:bg-nz-primary/70'
                           }`}
                         />
                       );
@@ -379,35 +432,64 @@ export function Sidebar() {
                   </div>
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-display text-[22px] leading-none text-nz-on-surface tabular-nums">
+                  <span
+                    key={tasbihTapSeq > 0 ? `expanded-${tasbihTapSeq}` : 'expanded-init'}
+                    className={`font-display text-[22px] leading-none tabular-nums ${
+                      tasbihComplete ? 'text-gold' : 'text-nz-on-surface'
+                    } ${tasbihTapSeq > 0 ? 'nz-tasbih-pop' : ''}`}
+                  >
                     {data.tasbih.count}
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      const next = data.tasbih.target === 33 ? 99 : data.tasbih.target === 99 ? 100 : 33;
-                      setTasbihTarget(next);
-                    }}
+                    onClick={() => setTasbihTarget(getNextTasbihTarget(data.tasbih.target))}
                     aria-describedby="nz-sidebar-tooltip"
                     data-sidebar-tooltip={isAr ? 'تغيير الهدف (٣٣ / ٩٩ / ١٠٠)' : 'Cycle target (33 / 99 / 100)'}
-                    className="font-mono text-[12px] text-nz-on-surface-variant hover:text-nz-primary tabular-nums transition-colors"
+                    className="nz-link-pill px-1.5 py-0.5 -me-1 font-mono text-[12px] text-nz-on-surface-variant hover:text-nz-primary tabular-nums"
                   >
                     / {data.tasbih.target}
                   </button>
                 </div>
                 <div className="w-full h-1 rounded-full bg-nz-surface-highest overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-nz-primary transition-all duration-150"
-                    style={{ width: `${Math.min(100, Math.round((data.tasbih.count / Math.max(1, data.tasbih.target)) * 100))}%` }}
+                    className={`h-full rounded-full transition-all duration-150 ${
+                      tasbihComplete ? 'bg-gold' : 'bg-nz-primary'
+                    }`}
+                    style={{ width: `${tasbihPercent}%` }}
                   />
                 </div>
                 <button
                   type="button"
-                  onClick={tapTasbih}
-                  className="nz-glow-chip w-full py-1 px-3 rounded-[var(--nz-radius)] bg-nz-surface-low border border-nz-primary/40 hover:bg-nz-primary hover:text-nz-on-primary text-nz-primary font-label text-[12px] font-semibold flex items-center justify-center gap-1"
+                  onClick={handleTapTasbih}
+                  data-complete={tasbihComplete}
+                  aria-label={isAr ? `${t.tasbih.count} (${data.tasbih.count} من ${data.tasbih.target})` : `${t.tasbih.count} (${data.tasbih.count} of ${data.tasbih.target})`}
+                  className="group nz-tasbih-btn w-full h-[38px] px-2 rounded-[var(--nz-radius)] flex items-center justify-between whitespace-nowrap"
                 >
-                  <Icon name="add" size={13} />
-                  <span>{t.tasbih.count}</span>
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="nz-tasbih-emblem w-[26px] h-[26px] rounded-[var(--nz-radius-sm)] flex items-center justify-center shrink-0">
+                      <SidebarIcon name="tasbih" size={15} />
+                    </span>
+                    <span className="font-label text-[12.5px] font-semibold truncate">
+                      {t.tasbih.count}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1 shrink-0 pe-0.5" aria-hidden="true">
+                    {tasbihComplete ? (
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="text-gold">
+                        <path
+                          d="M5 12.5L9.5 17L19 7.5"
+                          stroke="currentColor"
+                          strokeWidth="2.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    ) : (
+                      <span className="font-mono text-[10.5px] font-medium text-nz-on-surface-variant/75 group-hover:text-nz-primary transition-colors">
+                        T
+                      </span>
+                    )}
+                  </span>
                 </button>
               </div>
             ) : (
@@ -430,7 +512,7 @@ export function Sidebar() {
                     role="switch"
                     aria-checked={data.preferences.islamicMode}
                     onClick={handleToggleIslamic}
-                    className="flex items-center justify-between gap-2 text-start w-full"
+                    className="nz-switch-row flex items-center justify-between gap-2 text-start w-full px-1.5 py-1 -mx-1.5 rounded-[var(--nz-radius-sm)]"
                   >
                     <span className="font-body text-[12.5px] text-nz-on-surface truncate">
                       {t.quickAccess.islamicMode}
@@ -447,7 +529,7 @@ export function Sidebar() {
                     <button
                       type="button"
                       onClick={handleToggleIslamic}
-                      className="text-start font-label text-[11px] text-gold hover:underline"
+                      className="nz-link-pill px-1.5 py-0.5 -mx-1.5 text-start font-label text-[11px] text-gold hover:bg-gold/15"
                     >
                       {data.preferences.language === 'ar' ? 'اضغط مرة أخرى للإخفاء' : 'Tap again to remove'}
                     </button>
@@ -461,7 +543,7 @@ export function Sidebar() {
                   <div
                     className="nz-seg-group grid-cols-2 shrink-0 min-w-[92px]"
                     role="group"
-                    aria-label="Theme"
+                    aria-label={data.preferences.language === 'ar' ? 'المظهر' : 'Theme'}
                   >
                     <span
                       aria-hidden="true"
@@ -471,6 +553,7 @@ export function Sidebar() {
                     />
                     <button
                       type="button"
+                      aria-pressed={data.preferences.theme === 'dark'}
                       onClick={() => switchThemeMode('dark')}
                       className={`nz-seg-btn px-2 py-0.5 rounded-[var(--nz-radius-sm)] font-label text-[11px] leading-none text-center ${
                         data.preferences.theme === 'dark' ? 'text-nz-primary font-semibold' : 'text-nz-on-surface-variant hover:text-nz-on-surface'
@@ -480,6 +563,7 @@ export function Sidebar() {
                     </button>
                     <button
                       type="button"
+                      aria-pressed={data.preferences.theme === 'light'}
                       onClick={() => switchThemeMode('light')}
                       className={`nz-seg-btn px-2 py-0.5 rounded-[var(--nz-radius-sm)] font-label text-[11px] leading-none text-center ${
                         data.preferences.theme === 'light' ? 'text-nz-primary font-semibold' : 'text-nz-on-surface-variant hover:text-nz-on-surface'
@@ -495,7 +579,7 @@ export function Sidebar() {
                   role="switch"
                   aria-checked={data.preferences.notificationsEnabled}
                   onClick={handleToggleNotifications}
-                  className="flex items-center justify-between gap-2 text-start"
+                  className="nz-switch-row flex items-center justify-between gap-2 text-start w-full px-1.5 py-1 -mx-1.5 rounded-[var(--nz-radius-sm)]"
                 >
                   <span className="font-body text-[12.5px] text-nz-on-surface truncate">
                     {t.quickAccess.notifications}
@@ -522,7 +606,7 @@ export function Sidebar() {
               aria-label={isAr ? 'توسيع القائمة الجانبية' : 'Expand sidebar'}
               aria-describedby="nz-sidebar-tooltip"
               data-sidebar-tooltip={isAr ? 'توسيع القائمة الجانبية' : 'Expand sidebar'}
-              className="w-8 h-8 mt-auto rounded-[var(--nz-radius)] text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface flex items-center justify-center"
+              className="nz-icon-btn w-8 h-8 mt-auto rounded-[var(--nz-radius)] border border-transparent text-nz-on-surface-variant flex items-center justify-center"
             >
               <SidebarIcon name="expand" size={18} className="rtl:rotate-180" />
             </button>
@@ -541,7 +625,7 @@ export function Sidebar() {
                   aria-label={isAr ? 'طي القائمة الجانبية' : 'Collapse sidebar'}
                   aria-describedby="nz-sidebar-tooltip"
                   data-sidebar-tooltip={isAr ? 'طي القائمة الجانبية' : 'Collapse sidebar'}
-                  className="w-8 h-8 mt-auto rounded-[var(--nz-radius)] text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface flex items-center justify-center"
+                  className="nz-icon-btn w-8 h-8 mt-auto rounded-[var(--nz-radius)] border border-transparent text-nz-on-surface-variant flex items-center justify-center"
                 >
                   <SidebarIcon name="expand" size={18} className="rotate-180 rtl:rotate-0" />
                 </button>
@@ -554,7 +638,7 @@ export function Sidebar() {
         <div className="flex flex-col gap-1 pt-2 border-t border-nz-outline-variant/60 shrink-0">
           {!isSidebarCollapsed && !compactContent && (
             <div className="flex items-center gap-1.5">
-              <div className="nz-seg-group flex-1 min-w-0 grid-cols-2 bg-nz-surface" role="group" aria-label="Language">
+              <div className="nz-seg-group flex-1 min-w-0 grid-cols-2 bg-nz-surface" role="group" aria-label={data.preferences.language === 'ar' ? 'اللغة' : 'Language'}>
                 <span
                   aria-hidden="true"
                   className={`nz-seg-thumb w-[calc(50%-2px)] ${
@@ -563,6 +647,7 @@ export function Sidebar() {
                 />
                 <button
                   type="button"
+                  aria-pressed={data.preferences.language === 'en'}
                   onClick={() => updatePreferences({ language: 'en' })}
                   className={`nz-seg-btn py-1 rounded-[var(--nz-radius-sm)] font-label text-[12px] font-semibold ${
                     data.preferences.language === 'en' ? 'text-nz-primary' : 'text-nz-on-surface-variant hover:text-nz-on-surface'
@@ -572,6 +657,7 @@ export function Sidebar() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={data.preferences.language === 'ar'}
                   onClick={() => updatePreferences({ language: 'ar' })}
                   className={`nz-seg-btn py-1 rounded-[var(--nz-radius-sm)] font-arabic text-[14px] leading-none ${
                     data.preferences.language === 'ar' ? 'text-nz-primary' : 'text-nz-on-surface-variant hover:text-nz-on-surface'
@@ -586,7 +672,7 @@ export function Sidebar() {
                 aria-label={isAr ? 'طي القائمة الجانبية' : 'Collapse sidebar'}
                 aria-describedby="nz-sidebar-tooltip"
                 data-sidebar-tooltip={isAr ? 'طي القائمة الجانبية' : 'Collapse sidebar'}
-                className="w-[30px] h-[30px] shrink-0 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/80 text-nz-on-surface-variant hover:text-nz-primary hover:border-nz-primary/40 hover:bg-nz-surface-high flex items-center justify-center transition-colors"
+                className="nz-icon-btn w-[30px] h-[30px] shrink-0 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/80 text-nz-on-surface-variant flex items-center justify-center"
               >
                 <SidebarIcon name="expand" size={18} className="rotate-180 rtl:rotate-0" />
               </button>
@@ -596,33 +682,36 @@ export function Sidebar() {
           <button
             type="button"
             onClick={focusPlannerAssistant}
+            data-active={activeView === 'planner'}
+            aria-label={t.askNazmli}
             aria-describedby="nz-sidebar-tooltip"
-            data-sidebar-tooltip={isSidebarCollapsed ? t.askNazmli : (isAr ? 'الانتقال إلى مساعد نظملي في المخطط' : 'Jump to Nazmli Assistant in Planner')}
-            className={`group nz-btn-glow w-full h-[36px] mt-1 flex items-center ${
-              isSidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3'
-            } rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-semibold whitespace-nowrap overflow-hidden`}
+            data-sidebar-tooltip={isSidebarCollapsed ? t.askNazmli : (isAr ? 'الانتقال إلى اسأل نظملي في المخطط' : 'Jump to Ask Nazmli in Planner')}
+            className={`group nz-ask-trigger mt-1 flex items-center rounded-[var(--nz-radius)] whitespace-nowrap ${
+              isSidebarCollapsed
+                ? 'w-10 h-10 mx-auto justify-center px-0'
+                : 'w-full h-[38px] justify-between px-2'
+            }`}
           >
-            <span className="flex items-center min-w-0">
-              <span className="w-6 h-6 flex items-center justify-center shrink-0">
-                <SidebarIcon name="ask" size={18} className="shrink-0 text-nz-on-primary" />
+            <span className={`flex items-center min-w-0 ${isSidebarCollapsed ? 'justify-center' : 'gap-2'}`}>
+              <span className="nz-ask-emblem w-[26px] h-[26px] rounded-[var(--nz-radius-sm)] flex items-center justify-center shrink-0">
+                <SidebarIcon name="ask" size={16} />
               </span>
-              <span
-                className={`font-label text-[13px] font-semibold truncate overflow-hidden transition-[opacity,max-width,margin] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  isSidebarCollapsed
-                    ? 'opacity-0 max-w-0 ms-0 pointer-events-none'
-                    : 'opacity-100 max-w-[140px] ms-2'
-                }`}
-              >
-                {t.askNazmli}
-              </span>
+              {!isSidebarCollapsed && (
+                <span className="font-label text-[13px] font-semibold truncate text-nz-on-surface group-hover:text-nz-primary transition-colors">
+                  {t.askNazmli}
+                </span>
+              )}
             </span>
             {!isSidebarCollapsed && (
-              <Icon
-                name="arrow_forward"
-                size={14}
-                strokeWidth={2.2}
-                className="shrink-0 opacity-80 transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
-              />
+              <span className="flex items-center gap-1.5 shrink-0">
+                <span className="w-1.5 h-1.5 rounded-full bg-gold/85" aria-hidden="true" />
+                <Icon
+                  name="arrow_forward"
+                  size={13}
+                  strokeWidth={2.2}
+                  className="text-nz-primary/80 group-hover:text-nz-primary transition-transform duration-150 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
+                />
+              </span>
             )}
           </button>
 
@@ -669,7 +758,7 @@ export function Sidebar() {
           <span
             id="nz-sidebar-tooltip"
             role="tooltip"
-            className="fixed z-[1000] max-w-[220px] px-2.5 py-1.5 rounded-[var(--nz-radius-sm)] border border-nz-outline-variant bg-nz-surface-high text-nz-on-surface font-label text-label-sm font-medium leading-snug shadow-[0_6px_18px_rgba(0,0,0,0.35)] pointer-events-none"
+            className="fixed z-[1000] max-w-[220px] px-2.5 py-1.5 rounded-[var(--nz-radius-sm)] border border-nz-outline-variant bg-nz-surface-high text-nz-on-surface font-label text-label-sm font-medium leading-snug shadow-[0_6px_18px_rgba(0,0,0,0.14)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.35)] pointer-events-none"
             style={{
               top: sidebarTooltip.top,
               left: sidebarTooltip.left,

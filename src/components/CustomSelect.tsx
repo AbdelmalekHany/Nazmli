@@ -385,7 +385,7 @@ export function CustomSelect<T extends string = string>({
                       setActiveIndex(0);
                     }}
                     placeholder={searchPlaceholder ?? (isArabicDoc ? 'ابحث…' : 'Search…')}
-                    className="w-full ps-7 pe-2.5 py-1.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant/75 font-body text-[12px] text-nz-on-surface placeholder:text-nz-on-surface-variant focus:outline-none focus:border-nz-primary"
+                    className="nz-input-field w-full ps-7 pe-2.5 py-1.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant/75 font-body text-[12px] text-nz-on-surface placeholder:text-nz-on-surface-variant"
                   />
                 </div>
               </div>
@@ -429,7 +429,7 @@ export function CustomSelect<T extends string = string>({
                         e.stopPropagation();
                         commitOption(opt);
                       }}
-                      className={`w-full px-2.5 py-2 rounded-[var(--nz-radius-sm)] flex items-center justify-between gap-2.5 text-start transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                      className={`nz-option-row w-full px-2.5 py-2 rounded-[var(--nz-radius-sm)] flex items-center justify-between gap-2.5 text-start cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                         isSelected
                           ? isActive
                             ? accent === 'gold'
@@ -438,7 +438,7 @@ export function CustomSelect<T extends string = string>({
                             : selectedCls
                           : isActive
                             ? 'bg-nz-surface-high text-nz-on-surface'
-                            : 'text-nz-on-surface hover:bg-nz-surface-high'
+                            : 'text-nz-on-surface'
                       }`}
                     >
                       <span className="flex items-center gap-2 min-w-0 flex-1">
@@ -521,7 +521,9 @@ export function CustomSelect<T extends string = string>({
           else openMenu();
         }}
         onKeyDown={handleKeyDown}
-        className={`inline-flex items-center justify-between rounded-[var(--nz-radius)] bg-nz-surface border text-nz-on-surface transition-all cursor-pointer select-none focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed ${sizeCls} ${
+        className={`group ${
+          accent === 'gold' ? 'nz-trigger-field-gold' : 'nz-trigger-field'
+        } inline-flex items-center justify-between rounded-[var(--nz-radius)] bg-nz-surface border text-nz-on-surface cursor-pointer select-none focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed ${sizeCls} ${
           open
             ? accentBorder
             : `border-nz-outline-variant ${accentHoverBorder} focus-visible:border-nz-primary focus-visible:ring-2 focus-visible:ring-nz-primary/20`
@@ -539,7 +541,15 @@ export function CustomSelect<T extends string = string>({
             <Icon
               name={selectedOption.icon}
               size={size === 'sm' ? 13 : 14}
-              className="text-nz-on-surface-variant shrink-0"
+              className={`shrink-0 transition-colors ${
+                open
+                  ? accent === 'gold'
+                    ? 'text-gold'
+                    : 'text-nz-primary'
+                  : accent === 'gold'
+                    ? 'text-nz-on-surface-variant group-hover:text-gold'
+                    : 'text-nz-on-surface-variant group-hover:text-nz-primary'
+              }`}
             />
           )}
           <span
@@ -557,7 +567,7 @@ export function CustomSelect<T extends string = string>({
           className={`shrink-0 transition-transform duration-150 ${
             open
               ? `rotate-180 ${accent === 'gold' ? 'text-gold' : 'text-nz-primary'}`
-              : 'text-nz-on-surface-variant'
+              : 'text-nz-on-surface-variant group-hover:translate-y-[1px] group-hover:text-nz-on-surface'
           }`}
         />
       </button>

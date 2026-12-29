@@ -54,6 +54,38 @@ export function rgbToHsl(r: number, g: number, b: number): [number, number, numb
   return [h, s, l];
 }
 
+function hslToHex(h: number, s: number, l: number): string {
+  const hue = ((h % 360) + 360) % 360;
+  const sat = Math.max(0, Math.min(1, s));
+  const lig = Math.max(0, Math.min(1, l));
+  const c = (1 - Math.abs(2 * lig - 1)) * sat;
+  const x = c * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = lig - c / 2;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (hue < 60) {
+    r = c;
+    g = x;
+  } else if (hue < 120) {
+    r = x;
+    g = c;
+  } else if (hue < 180) {
+    g = c;
+    b = x;
+  } else if (hue < 240) {
+    g = x;
+    b = c;
+  } else if (hue < 300) {
+    r = x;
+    b = c;
+  } else {
+    r = c;
+    b = x;
+  }
+  return rgbToHex((r + m) * 255, (g + m) * 255, (b + m) * 255);
+}
+
 export function shiftHex(hex: string, delta: number): string {
   const clean = hex.replace('#', '');
   if (clean.length !== 6) return hex;
@@ -69,23 +101,27 @@ export function mixHex(hexA: string, hexB: string, weightB: number): string {
 }
 
 /**
- * Adjusts a foreground accent color toward white (dark theme) or black (light theme)
- * until it satisfies at least `minRatio` contrast against `bgHex`.
+ * Adjusts a foreground accent color in HSL space until it satisfies at least `minRatio`
+ * contrast against `bgHex`, preserving vibrant saturation instead of muting light-mode
+ * colors toward gray-brown via RGB black mixing.
  */
 export function ensureContrastHex(fgHex: string, bgHex: string, isDark: boolean, minRatio = 4.6): string {
   if (getContrastRatio(fgHex, bgHex) >= minRatio) return fgHex;
-  const target = isDark ? '#FFFFFF' : '#08100E';
-  let low = 0;
-  let high = 1;
+  const [h, s, l] = rgbToHsl(...hexToRgb(fgHex));
+  const targetSat = !isDark && s >= 0.15 ? Math.min(0.84, Math.max(s, 0.56)) : s;
+  let low = isDark ? l : 0.04;
+  let high = isDark ? 0.96 : l;
   let best = fgHex;
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 18; i++) {
     const mid = (low + high) / 2;
-    const candidate = mixHex(fgHex, target, mid);
+    const candidate = hslToHex(h, targetSat, mid);
     if (getContrastRatio(candidate, bgHex) >= minRatio) {
       best = candidate;
-      high = mid;
+      if (isDark) high = mid;
+      else low = mid;
     } else {
-      low = mid;
+      if (isDark) low = mid;
+      else high = mid;
     }
   }
   return best;
@@ -135,29 +171,88 @@ function resolveCompanionBaseHex(bgHex: string, accentHex: string, isDark: boole
   const isWarmGoldAccent = accentSat >= 0.18 && accentHue >= 22 && accentHue <= 68;
 
   if (isGreenAccent || (isGreenBg && accentSat < 0.15)) {
-    return isDark ? '#E5B85C' : '#945600';
+    return isDark ? '#E6C37A' : '#8F570A';
   }
   if (isWarmGoldAccent) {
-    return isDark ? '#E5B85C' : '#945600';
+    // Pair warm gold accents with a calm sage-emerald companion for true two-tone depth
+    return isDark ? '#6FD3A7' : '#0E7654';
   }
   if (accentSat < 0.15) {
     // Neutral / monochrome accent: follow background temperature
     if (bgSat >= 0.08 && bgHue >= 25 && bgHue <= 70) {
-      return isDark ? '#E5B85C' : '#945600';
+      return isDark ? '#E6C37A' : '#8F570A';
     }
     return isDark ? '#7DD3FC' : '#0369A1';
   }
   if (accentHue > 178 && accentHue <= 240) {
     // Sky / Cyan / Blue accents -> crisp Indigo-Periwinkle companion
-    return isDark ? '#818CF8' : '#4338CA';
+    return isDark ? '#97A3F8' : '#483EC4';
   }
   if (accentHue > 240 && accentHue <= 315) {
     // Lavender / Violet accents -> crisp Aqua-Teal companion
-    return isDark ? '#5EEAD4' : '#0F766E';
+    return isDark ? '#54D1BE' : '#0D7064';
   }
   // Coral / Rose / Crimson accents -> Soft Lavender-Orchid companion
-  return isDark ? '#C084FC' : '#7E22CE';
+  return isDark ? '#C798F7' : '#7C2DC4';
 }
+
+interface CuratedAccentPair {
+  swatch: string;
+  dark: string;
+  light: string;
+  darkInk: string;
+  darkGold: string;
+  lightGold: string;
+  aliases: string[];
+}
+
+const CURATED_ACCENTS: CuratedAccentPair[] = [
+  {
+    swatch: '#36CE8F',
+    dark: '#36CE8F',
+    light: '#0B724E',
+    darkInk: '#06291D',
+    darkGold: '#E6C37A',
+    lightGold: '#8F570A',
+    aliases: ['#04E199', '#2CD49B', '#36CE8F'],
+  },
+  {
+    swatch: '#E6C37A',
+    dark: '#E6C37A',
+    light: '#8C5808',
+    darkInk: '#1F1606',
+    darkGold: '#6FD3A7',
+    lightGold: '#0E7654',
+    aliases: ['#E5B85C', '#E6C173', '#E6C37A'],
+  },
+  {
+    swatch: '#4ABCE8',
+    dark: '#4ABCE8',
+    light: '#0C6B94',
+    darkInk: '#052230',
+    darkGold: '#97A3F8',
+    lightGold: '#483EC4',
+    aliases: ['#38BDF8', '#4CBCEB', '#4ABCE8'],
+  },
+  {
+    swatch: '#F08397',
+    dark: '#F08397',
+    light: '#B83350',
+    darkInk: '#360B17',
+    darkGold: '#C798F7',
+    lightGold: '#7C2DC4',
+    aliases: ['#FB7185', '#F28496', '#F08397'],
+  },
+  {
+    swatch: '#B297F5',
+    dark: '#B297F5',
+    light: '#6842C7',
+    darkInk: '#1A0F38',
+    darkGold: '#54D1BE',
+    lightGold: '#0D7064',
+    aliases: ['#A78BFA', '#B096F5', '#B297F5'],
+  },
+];
 
 export interface ResolvedThemeTokens {
   isDark: boolean;
@@ -208,17 +303,61 @@ export function resolveThemeTokens(
   let outline: string;
   let outlineVariant: string;
 
+  const [br, bgG, bb] = hexToRgb(bg);
+  const [bgHue, bgSat, bgLum] = rgbToHsl(br, bgG, bb);
+  const isCustomColoredBg = bgSat >= 0.18;
+
+  let resolvedBg = bg;
+
   if (isDark) {
-    if (upperBg === '#0B1513') {
-      surfaceLowest = '#06100E';
-      surfaceLow = '#131D1B';
-      surface = '#17221F';
-      surfaceHigh = '#222C2A';
-      surfaceHighest = '#2D3734';
-      onSurface = '#DAE5E1';
-      onSurfaceVariant = '#BACAC5';
-      outline = '#859490';
-      outlineVariant = '#3C4A46';
+    if (upperBg === '#0B1513' || upperBg === '#071310') {
+      resolvedBg = '#071310';
+      surfaceLowest = '#040D0B';
+      surfaceLow = '#0C1D18';
+      surface = '#10241F';
+      surfaceHigh = '#162F28';
+      surfaceHighest = '#1E3C34';
+      onSurface = '#E6F2EE';
+      onSurfaceVariant = '#9CC0B3';
+      outline = '#508474';
+      outlineVariant = '#1D3B32';
+    } else if (upperBg === '#11151C' || upperBg === '#0D121A') {
+      resolvedBg = '#0D121A';
+      surfaceLowest = '#090D14';
+      surfaceLow = '#131A24';
+      surface = '#18202C';
+      surfaceHigh = '#202A3A';
+      surfaceHighest = '#293548';
+      onSurface = '#E8EEF5';
+      onSurfaceVariant = '#9EB0C7';
+      outline = '#5F748F';
+      outlineVariant = '#263345';
+    } else if (upperBg === '#141416' || upperBg === '#111113') {
+      resolvedBg = '#111113';
+      surfaceLowest = '#0B0B0D';
+      surfaceLow = '#17171A';
+      surface = '#1D1D21';
+      surfaceHigh = '#26262B';
+      surfaceHighest = '#303036';
+      onSurface = '#EFEFF2';
+      onSurfaceVariant = '#A8A8B3';
+      outline = '#6E6E7A';
+      outlineVariant = '#2E2E35';
+    } else if (isCustomColoredBg) {
+      surfaceLowest = hslToHex(bgHue, Math.min(0.55, bgSat * 1.05), Math.max(0.03, bgLum - 0.025));
+      surfaceLow = hslToHex(bgHue, Math.min(0.45, bgSat * 0.85), Math.min(0.28, bgLum + 0.028));
+      surface = hslToHex(bgHue, Math.min(0.42, bgSat * 0.82), Math.min(0.32, bgLum + 0.048));
+      surfaceHigh = hslToHex(bgHue, Math.min(0.40, bgSat * 0.78), Math.min(0.36, bgLum + 0.082));
+      surfaceHighest = hslToHex(bgHue, Math.min(0.38, bgSat * 0.74), Math.min(0.40, bgLum + 0.12));
+      onSurface = hslToHex(bgHue, Math.min(0.42, bgSat * 0.7), 0.93);
+      onSurfaceVariant = hslToHex(bgHue, Math.min(0.3, bgSat * 0.52), 0.7);
+      outlineVariant = hslToHex(bgHue, Math.min(0.32, bgSat * 0.6), Math.min(0.42, bgLum + 0.12));
+      outline = ensureContrastHex(
+        hslToHex(bgHue, Math.min(0.26, bgSat * 0.45), 0.48),
+        surface,
+        true,
+        4.2
+      );
     } else {
       surfaceLowest = shiftHex(bg, -6);
       surfaceLow = shiftHex(bg, 8);
@@ -228,18 +367,30 @@ export function resolveThemeTokens(
       onSurface = mixHex('#EDF2F7', bg, 0.08);
       onSurfaceVariant = mixHex('#B4C0CC', bg, 0.14);
       outline = mixHex('#85929E', bg, 0.16);
-      outlineVariant = shiftHex(bg, 46);
+      outlineVariant = shiftHex(bg, 40);
     }
-  } else if (upperBg === '#F1FCF8') {
+  } else if (upperBg === '#F1FCF8' || upperBg === '#F2F9F6') {
+    resolvedBg = '#F2F9F6';
     surfaceLowest = '#FFFFFF';
-    surfaceLow = '#EBF6F2';
-    surface = '#E5F0EC';
-    surfaceHigh = '#DFEBE7';
-    surfaceHighest = '#DAE5E1';
-    onSurface = '#131D1B';
-    onSurfaceVariant = '#3C4A46';
-    outline = '#6B7A76';
-    outlineVariant = '#BACAC5';
+    surfaceLow = '#EAF5F0';
+    surface = '#E1EFE9';
+    surfaceHigh = '#D6E8E0';
+    surfaceHighest = '#C9E0D6';
+    onSurface = '#0F261F';
+    onSurfaceVariant = '#355C4F';
+    outline = '#4A7869';
+    outlineVariant = '#BDD6CB';
+  } else if (upperBg === '#F4F1EA' || upperBg === '#F5F1E8') {
+    resolvedBg = '#F5F1E8';
+    surfaceLowest = '#FFFDF9';
+    surfaceLow = '#EFE9DC';
+    surface = '#E7E0D0';
+    surfaceHigh = '#DED6C4';
+    surfaceHighest = '#D3C9B5';
+    onSurface = '#221E18';
+    onSurfaceVariant = '#5A5246';
+    outline = '#7D7364';
+    outlineVariant = '#CFC5B2';
   } else {
     surfaceLowest = '#FFFFFF';
     surfaceLow = shiftHex(bg, -4);
@@ -249,40 +400,51 @@ export function resolveThemeTokens(
     onSurface = mixHex('#14181C', bg, 0.06);
     onSurfaceVariant = mixHex('#434C54', bg, 0.1);
     outline = mixHex('#6D767E', bg, 0.12);
-    outlineVariant = shiftHex(bg, -38);
+    outlineVariant = shiftHex(bg, -32);
   }
 
-  const rawPrimary =
-    !isDark && prefs.accentColor.toUpperCase() === '#04E199'
-      ? '#006C47'
-      : ensureContrastHex(prefs.accentColor, surface, isDark, 4.5);
+  const upperAccent = prefs.accentColor.toUpperCase();
+  const curatedAccent = CURATED_ACCENTS.find((item) => item.aliases.includes(upperAccent));
+  const refinedAccent = curatedAccent ? curatedAccent.swatch : prefs.accentColor;
+
+  const rawPrimary = curatedAccent
+    ? isDark
+      ? curatedAccent.dark
+      : curatedAccent.light
+    : ensureContrastHex(refinedAccent, surface, isDark, 4.6);
 
   const primary = isDark
     ? ensureContrastHex(rawPrimary, surface, true, 4.5)
-    : ensureContrastHex(rawPrimary, surfaceLowest, false, 4.6);
+    : ensureContrastHex(rawPrimary, surface, false, 4.6);
 
-  const onPrimary = pickReadableInkOnColor(primary);
-  const primaryContainer = prefs.accentColor;
-  const onPrimaryContainer = pickReadableInkOnColor(primaryContainer);
+  const onPrimary =
+    isDark && curatedAccent ? curatedAccent.darkInk : pickReadableInkOnColor(primary);
+  const primaryContainer = refinedAccent;
+  const onPrimaryContainer = curatedAccent ? curatedAccent.darkInk : pickReadableInkOnColor(primaryContainer);
 
-  const autoCompanionBase = resolveCompanionBaseHex(bg, prefs.accentColor, isDark);
+  const autoCompanionBase = curatedAccent
+    ? isDark
+      ? curatedAccent.darkGold
+      : curatedAccent.lightGold
+    : resolveCompanionBaseHex(resolvedBg, refinedAccent, isDark);
   const companionBase =
     prefs.secondaryColorMode === 'custom' && prefs.secondaryColor
       ? prefs.secondaryColor
       : autoCompanionBase;
   const gold = isDark
     ? ensureContrastHex(companionBase, surface, true, 4.6)
-    : ensureContrastHex(companionBase, surfaceLowest, false, 4.6);
-  const onGold = pickReadableInkOnColor(gold);
+    : ensureContrastHex(companionBase, surface, false, 4.6);
+  const onGold =
+    isDark && companionBase.toUpperCase() === '#E6C37A' ? '#1F1606' : pickReadableInkOnColor(gold);
 
-  const secondary = isDark ? '#FFB2B9' : '#A93349';
-  const onSecondary = isDark ? '#67001F' : '#FFFFFF';
-  const secondaryContainer = isDark ? '#891933' : '#FE7488';
-  const onSecondaryContainer = isDark ? '#FFD9DC' : '#730425';
+  const secondary = isDark ? '#F28B99' : '#B83B52';
+  const onSecondary = isDark ? '#4A0818' : '#FFFFFF';
+  const secondaryContainer = isDark ? '#3D1A23' : '#FBE4E8';
+  const onSecondaryContainer = isDark ? '#FFC5CD' : '#7A192E';
 
   return {
     isDark,
-    bg,
+    bg: resolvedBg,
     surfaceLowest,
     surfaceLow,
     surface,
@@ -305,7 +467,7 @@ export function resolveThemeTokens(
     goldRgb: hexToRgbTuple(gold),
     accentRgb: hexToRgbTuple(primary),
     tertiary: gold,
-    tertiaryContainer: mixHex(gold, surface, isDark ? 0.55 : 0.72),
-    iconFilter: computeIconFilter(prefs.accentColor),
+    tertiaryContainer: mixHex(gold, surface, isDark ? 0.62 : 0.78),
+    iconFilter: computeIconFilter(refinedAccent),
   };
 }

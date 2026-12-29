@@ -5,6 +5,8 @@ import type { ActivityEntry, PrayerKey } from '../../types/nazmli';
 import { localizeCategory, localizePrayerName, localizePriority } from '../../utils/i18n';
 import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
+import { PageContextBar } from '../PageContextBar';
+import { RosetteWatermark } from '../RosetteWatermark';
 
 const PRAYER_ORDER: PrayerKey[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
@@ -136,8 +138,8 @@ export function AnalyticsView() {
   }, [focusSessions, dailyFocusTarget, isAr, todayISO]);
 
   const weeklyFocusTotal = useMemo(() => weeklyFocusBars.reduce((sum, b) => sum + b.mins, 0), [weeklyFocusBars]);
-  const maxBar = Math.max(dailyFocusTarget, 60, ...weeklyFocusBars.map((b) => b.mins));
-  const targetLineBottomPct = Math.min(92, Math.max(8, Math.round((dailyFocusTarget / maxBar) * 100)));
+  const maxBar = Math.max(Math.ceil(dailyFocusTarget * 1.25), 60, ...weeklyFocusBars.map((b) => b.mins));
+  const targetLineBottomPct = Math.min(82, Math.max(10, Math.round((dailyFocusTarget / maxBar) * 100)));
   const bestDay = weeklyFocusBars.reduce((best, cur) => (cur.mins > best.mins ? cur : best), weeklyFocusBars[0]);
 
   // Peak focus window computed from real focus sessions (3-hour bucket)
@@ -365,30 +367,32 @@ export function AnalyticsView() {
   const hasEveningNote = data.eveningReviewNote.trim().length > 0;
 
   return (
-    <div className="w-full flex flex-col gap-6 pb-6">
-      {/* Header with Daily Review Action */}
-      <header className="pb-4 border-b border-nz-outline-variant/75 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <p className="font-body text-[13px] text-nz-on-surface-variant">
-            {isAr
-              ? 'ملخص شامل لتقدمك في المهام، التركيز، العادات، والأوسمة عبر مساحتك.'
-              : 'Your complete record across tasks, deep focus, habits, milestones, and activity.'}
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setDailyReviewOpen(true)}
-          className="nz-btn-glow inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold shrink-0"
-        >
-          <Icon name={hasEveningNote ? 'check_circle' : 'calendar_check'} size={15} />
-          <span>{isAr ? 'المراجعة اليومية' : 'Daily Review'}</span>
-        </button>
-      </header>
+    <div className="w-full flex flex-col gap-5 pb-6">
+      {/* Compact Context Bar with Daily Review Action */}
+      <PageContextBar
+        actions={
+          <button
+            type="button"
+            onClick={() => setDailyReviewOpen(true)}
+            className="nz-btn-glow inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold whitespace-nowrap shrink-0"
+          >
+            <Icon name={hasEveningNote ? 'check_circle' : 'calendar_check'} size={15} />
+            <span>{isAr ? 'المراجعة اليومية' : 'Daily Review'}</span>
+          </button>
+        }
+      >
+        <span>
+          {isAr
+            ? 'ملخص شامل لتقدمك في المهام، التركيز، العادات، والأوسمة عبر مساحتك.'
+            : 'Your complete record across tasks, deep focus, habits, milestones, and activity.'}
+        </span>
+      </PageContextBar>
 
       {/* Level Hero + Personal Goals & Streak */}
       <section className="rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant/80 p-5 flex flex-col gap-5 relative overflow-hidden">
         <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-gold to-nz-primary" />
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <RosetteWatermark className="z-0 absolute -bottom-14 -end-12 w-44 h-44 text-gold opacity-[0.07]" />
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded-full bg-gold/15 border border-gold/45 flex items-center justify-center shrink-0">
               <Icon name="award" size={19} className="text-gold" />
@@ -416,18 +420,18 @@ export function AnalyticsView() {
           </div>
         </div>
 
-        <div className="w-full h-2.5 rounded-full bg-nz-surface-highest overflow-hidden">
+        <div className="relative z-10 w-full h-2.5 rounded-full bg-nz-surface-highest overflow-hidden">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-nz-primary to-gold transition-all nz-bar-sheen"
+            className="h-full rounded-full bg-gradient-to-r from-nz-primary to-gold transition-all"
             style={{ width: `${levelInfo.pct}%` }}
           />
         </div>
 
-        {/* Weekly Goal, Today Focus Target & Active Streak */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <div className="p-3.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/65 flex flex-col gap-2">
+        {/* Weekly Goal, Today Focus Target & Active Streak — unboxed hairline grid */}
+        <div className="relative z-10 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x rtl:md:divide-x-reverse divide-nz-outline-variant/60 pt-4 border-t border-nz-outline-variant/60">
+          <div className="pb-4 md:pb-0 md:pe-5 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-label text-[12px] text-nz-on-surface-variant">
+              <span className="font-label text-[12px] font-medium text-nz-on-surface-variant">
                 {isAr ? 'هدف المهام الأسبوعي' : 'Weekly Task Goal'}
               </span>
               <span className="font-mono text-[12px] font-semibold text-nz-primary tabular-nums">
@@ -436,20 +440,20 @@ export function AnalyticsView() {
             </div>
             <div className="h-1.5 rounded-full bg-nz-surface-highest overflow-hidden">
               <div
-                className="h-full rounded-full bg-nz-primary transition-all nz-bar-sheen"
+                className="h-full rounded-full bg-nz-primary transition-all"
                 style={{ width: `${weeklyGoalPct}%` }}
               />
             </div>
-            <span className="font-body text-[11.5px] text-nz-on-surface-variant">
+            <span className="font-body text-[12px] text-nz-on-surface-variant">
               {weeklyGoalPct >= 100
                 ? isAr ? 'تحقق هدف الأسبوع!' : 'Weekly goal reached!'
                 : isAr ? `متبقي ${Math.max(0, weeklyGoal - weekCompletedTasks)} مهام` : `${Math.max(0, weeklyGoal - weekCompletedTasks)} tasks left this week`}
             </span>
           </div>
 
-          <div className="p-3.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/65 flex flex-col gap-2">
+          <div className="py-4 md:py-0 md:px-5 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-label text-[12px] text-nz-on-surface-variant">
+              <span className="font-label text-[12px] font-medium text-nz-on-surface-variant">
                 {isAr ? 'هدف التركيز اليومي' : 'Today Focus Target'}
               </span>
               <span className="font-mono text-[12px] font-semibold text-gold tabular-nums">
@@ -458,20 +462,20 @@ export function AnalyticsView() {
             </div>
             <div className="h-1.5 rounded-full bg-nz-surface-highest overflow-hidden">
               <div
-                className="h-full rounded-full bg-gold transition-all nz-bar-sheen nz-bar-sheen-delayed"
+                className="h-full rounded-full bg-gold transition-all"
                 style={{ width: `${todayFocusPct}%` }}
               />
             </div>
-            <span className="font-body text-[11.5px] text-nz-on-surface-variant">
+            <span className="font-body text-[12px] text-nz-on-surface-variant">
               {todayFocusPct >= 100
                 ? isAr ? 'بلغت هدف التركيز اليوم!' : 'Daily focus target hit!'
                 : isAr ? `متبقي ${Math.max(0, dailyFocusTarget - todayFocusMin)} دقيقة` : `${Math.max(0, dailyFocusTarget - todayFocusMin)}m left for today's goal`}
             </span>
           </div>
 
-          <div className="p-3.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/65 flex flex-col gap-2">
+          <div className="pt-4 md:pt-0 md:ps-5 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 font-label text-[12px] text-nz-on-surface-variant">
+              <span className="inline-flex items-center gap-1.5 font-label text-[12px] font-medium text-nz-on-surface-variant">
                 <Icon name="flame" size={13} className="text-gold" />
                 <span>{isAr ? 'السلسلة النشطة' : 'Active Streak'}</span>
               </span>
@@ -487,8 +491,8 @@ export function AnalyticsView() {
                       d.active
                         ? 'bg-nz-primary border-nz-primary text-nz-on-primary'
                         : d.isToday
-                          ? 'bg-nz-primary/15 border-nz-primary text-nz-primary'
-                          : 'bg-nz-surface-low border-nz-outline-variant/70'
+                          ? 'bg-nz-primary/15 border-nz-primary text-nz-primary nz-today-medallion'
+                          : 'bg-nz-surface border-nz-outline-variant/70'
                     }`}
                   >
                     {d.active && <Icon name="check" size={10} strokeWidth={2.8} />}
@@ -500,14 +504,14 @@ export function AnalyticsView() {
           </div>
         </div>
 
-        {/* XP Source Cards */}
+        {/* XP Source Breakdown — clean hairline columns without box clutter */}
         <div
-          className={`grid gap-3 pt-1 ${
+          className={`relative z-10 grid gap-x-5 gap-y-3 pt-4 border-t border-nz-outline-variant/60 ${
             islamic ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5' : 'grid-cols-1 sm:grid-cols-3'
           }`}
         >
           {xpSources.map((src) => (
-            <div key={src.key} className="p-3 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/60 flex flex-col gap-1.5">
+            <div key={src.key} className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-1.5">
                 <span className="inline-flex items-center gap-1.5 font-label text-[12px] text-nz-on-surface-variant truncate">
                   <Icon name={src.icon} size={13} className="text-nz-primary shrink-0" />
@@ -519,7 +523,10 @@ export function AnalyticsView() {
                 +{src.xp} XP
               </span>
               <div className="h-1 rounded-full bg-nz-surface-highest overflow-hidden">
-                <div className={`h-full ${src.barClass} transition-all`} style={{ width: `${src.pct}%` }} />
+                <div
+                  className={`h-full ${src.barClass} transition-all`}
+                  style={{ width: `${src.pct}%` }}
+                />
               </div>
             </div>
           ))}
@@ -530,16 +537,16 @@ export function AnalyticsView() {
       <section
         className={`grid grid-cols-2 sm:grid-cols-3 ${
           islamic ? 'lg:grid-cols-6' : 'lg:grid-cols-5'
-        } divide-y lg:divide-y-0 lg:divide-x divide-nz-outline-variant/75 border-y border-nz-outline-variant/75 py-4`}
+        } divide-y lg:divide-y-0 lg:divide-x rtl:lg:divide-x-reverse divide-nz-outline-variant/75 border-y border-nz-outline-variant/75 py-4`}
       >
         <div className="px-4 py-2">
-          <span className="font-label text-[11px] uppercase tracking-wider text-nz-on-surface-variant">
+          <span className="font-label text-[12px] font-medium text-nz-on-surface-variant">
             {isAr ? 'أفضل وقت للتركيز' : 'Peak Focus Window'}
           </span>
           <div className="font-display text-[20px] text-nz-on-surface mt-1 tabular-nums">{peakFocusWindow}</div>
         </div>
         <div className="px-4 py-2">
-          <span className="font-label text-[11px] uppercase tracking-wider text-nz-on-surface-variant">
+          <span className="font-label text-[12px] font-medium text-nz-on-surface-variant">
             {isAr ? 'أفضل يوم تركيز' : 'Best Focus Day'}
           </span>
           <div className="font-display text-[20px] text-nz-primary mt-1 tabular-nums">
@@ -547,7 +554,7 @@ export function AnalyticsView() {
           </div>
         </div>
         <div className="px-4 py-2">
-          <span className="font-label text-[11px] uppercase tracking-wider text-nz-on-surface-variant">
+          <span className="font-label text-[12px] font-medium text-nz-on-surface-variant">
             {isAr ? 'جلسات التركيز' : 'Focus Sessions'}
           </span>
           <div className="font-display text-[20px] text-nz-on-surface mt-1 tabular-nums">
@@ -560,7 +567,7 @@ export function AnalyticsView() {
           </div>
         </div>
         <div className="px-4 py-2">
-          <span className="font-label text-[11px] uppercase tracking-wider text-nz-on-surface-variant">
+          <span className="font-label text-[12px] font-medium text-nz-on-surface-variant">
             {isAr ? 'نسبة إنجاز المهام' : 'Task Completion'}
           </span>
           <div className="font-display text-[20px] text-nz-on-surface mt-1 tabular-nums">
@@ -571,7 +578,7 @@ export function AnalyticsView() {
           </div>
         </div>
         <div className="px-4 py-2">
-          <span className="font-label text-[11px] uppercase tracking-wider text-nz-on-surface-variant">
+          <span className="font-label text-[12px] font-medium text-nz-on-surface-variant">
             {isAr ? 'انتظام العادات' : 'Habit Consistency'}
           </span>
           <div className="font-display text-[20px] text-nz-primary mt-1 tabular-nums">
@@ -583,7 +590,7 @@ export function AnalyticsView() {
         </div>
         {islamic && (
           <div className="px-4 py-2">
-            <span className="font-label text-[11px] uppercase tracking-wider text-nz-on-surface-variant">
+            <span className="font-label text-[12px] font-medium text-nz-on-surface-variant">
               {isAr ? 'الصلوات والتسبيح' : 'Prayers & Tasbih'}
             </span>
             <div className="font-display text-[20px] text-gold mt-1 tabular-nums">
@@ -602,7 +609,7 @@ export function AnalyticsView() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-[17px] text-nz-on-surface">
-                {isAr ? 'دقائق التركيز اليومية (٧ أيام)' : 'Daily Focus Minutes (7 Days)'}
+                {isAr ? 'وقت التركيز' : 'Focus Time'}
               </h2>
               <p className="font-body text-[12px] text-nz-on-surface-variant">
                 {isAr
@@ -626,7 +633,11 @@ export function AnalyticsView() {
               className="pointer-events-none absolute inset-x-0 border-t border-dashed border-gold/55 flex justify-end"
               style={{ bottom: `${targetLineBottomPct}%` }}
             >
-              <span className="-mt-4 px-1.5 py-0.5 rounded bg-nz-surface-low font-mono text-[10px] text-gold tabular-nums">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 -top-px h-px nz-line-flow-gold"
+              />
+              <span className="relative -mt-4 px-1.5 py-0.5 rounded bg-nz-surface-low font-mono text-[10px] text-gold tabular-nums">
                 {isAr ? `الهدف ${dailyFocusTarget}د` : `Goal ${dailyFocusTarget}m`}
               </span>
             </div>
@@ -641,9 +652,9 @@ export function AnalyticsView() {
                   {bar.mins}
                 </span>
                 <div
-                  className={`w-full max-w-[64px] rounded-t-[4px] transition-all ${
+                  className={`w-full max-w-[64px] rounded-t-[var(--nz-radius-sm)] transition-all ${
                     bar.hitTarget
-                      ? 'bg-gradient-to-t from-nz-primary to-gold nz-bar-sheen'
+                      ? 'bg-gradient-to-t from-nz-primary to-gold'
                       : bar.mins > 0
                         ? 'bg-nz-primary/80'
                         : 'bg-nz-outline-variant/40'
@@ -666,7 +677,7 @@ export function AnalyticsView() {
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-[17px] text-nz-on-surface">
-                {isAr ? 'فئات المهام وأولوياتها' : 'Task Categories & Steps'}
+                {isAr ? 'الفئات' : 'Categories'}
               </h2>
               {subtaskTotals.total > 0 && (
                 <span className="font-mono text-[11.5px] text-nz-primary tabular-nums">
@@ -687,7 +698,7 @@ export function AnalyticsView() {
                   <div className="h-2 rounded-full bg-nz-surface-highest overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all ${item.cat === 'spiritual' ? 'bg-gold' : 'bg-nz-primary'}`}
-                      style={{ width: `${item.total > 0 ? Math.max(4, item.donePct) : 0}%` }}
+                      style={{ width: `${item.done > 0 ? Math.max(4, item.donePct) : 0}%` }}
                     />
                   </div>
                 </div>
@@ -723,7 +734,7 @@ export function AnalyticsView() {
         >
           <div className="flex items-center justify-between">
             <h2 className="font-display text-[17px] text-nz-on-surface">
-              {isAr ? 'التزام العادات (آخر ٧ أيام)' : 'Habit Consistency (Last 7 Days)'}
+              {isAr ? 'التزام العادات' : 'Habit Streak'}
             </h2>
             <span className="font-mono text-[12px] text-nz-primary tabular-nums">
               {habitSummary.weeklyPct}% {isAr ? 'من الأهداف' : 'of weekly target'}
@@ -745,9 +756,9 @@ export function AnalyticsView() {
               onAction={() => setActiveView('habits')}
             />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 pt-1">
               {habitSummary.rows.slice(0, 6).map((h) => (
-                <div key={h.id} className="p-3 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/60 flex flex-col gap-1.5">
+                <div key={h.id} className="pb-2.5 border-b border-nz-outline-variant/45 flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-label text-[12.5px] font-medium text-nz-on-surface truncate">{h.label}</span>
                     <span className="font-mono text-[11.5px] text-nz-primary tabular-nums shrink-0">
@@ -770,7 +781,7 @@ export function AnalyticsView() {
           <section className="lg:col-span-5 flex flex-col gap-3 rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant/75 p-4">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-[17px] text-nz-on-surface">
-                {isAr ? 'انتظام الصلوات الخمس' : 'Five-Prayer Consistency'}
+                {isAr ? 'الصلوات' : 'Prayers'}
               </h2>
               <span className="font-mono text-[12px] text-gold tabular-nums">
                 {prayerStats.loggedDaysCount} {isAr ? 'أيام مسجلة' : 'logged days'}
@@ -800,7 +811,7 @@ export function AnalyticsView() {
       {/* Rewards & Badges */}
       <section className="flex flex-col gap-3 pt-2 border-t border-nz-outline-variant/75">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-display text-[18px] text-nz-on-surface">{isAr ? 'المكافآت والأوسمة' : 'Rewards & Badges'}</h2>
+          <h2 className="font-display text-[18px] text-nz-on-surface">{isAr ? 'الأوسمة' : 'Badges'}</h2>
           <span className="font-mono text-[12px] text-gold tabular-nums">
             {unlockedBadgesCount}/{badges.length} {isAr ? 'مكتمل' : 'unlocked'}
           </span>
@@ -853,7 +864,7 @@ export function AnalyticsView() {
       <section className="flex flex-col gap-3 pt-2 border-t border-nz-outline-variant/75">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-baseline gap-2">
-            <h2 className="font-display text-[18px] text-nz-on-surface">{isAr ? 'سجل النشاط' : 'Activity History'}</h2>
+            <h2 className="font-display text-[18px] text-nz-on-surface">{isAr ? 'السجل' : 'History'}</h2>
             <span className="font-mono text-[11.5px] text-nz-on-surface-variant tabular-nums">
               ({filteredActivity.length})
             </span>
@@ -863,14 +874,15 @@ export function AnalyticsView() {
               <button
                 key={k}
                 type="button"
+                aria-pressed={activityFilter === k}
                 onClick={() => {
                   setActivityFilter(k);
                   setShowAllActivity(false);
                 }}
-                className={`px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] capitalize transition-colors ${
+                className={`nz-choice-btn px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] capitalize ${
                   activityFilter === k
                     ? 'bg-nz-surface-highest text-nz-primary font-semibold'
-                    : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                    : 'text-nz-on-surface-variant'
                 }`}
               >
                 {isAr
@@ -966,7 +978,7 @@ export function AnalyticsView() {
                 <button
                   type="button"
                   onClick={() => setShowAllActivity((prev) => !prev)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12px] text-nz-on-surface-variant hover:text-nz-on-surface transition-colors"
+                  className="nz-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12px] text-nz-on-surface-variant"
                 >
                   <Icon name={showAllActivity ? 'chevron_up' : 'chevron_down'} size={14} />
                   <span>

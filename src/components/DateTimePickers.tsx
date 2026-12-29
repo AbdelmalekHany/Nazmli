@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNazmli } from '../context/NazmliContext';
 import { Icon } from './Icon';
@@ -46,23 +46,43 @@ function ModalFrame({
   title,
   subtitle,
   icon,
+  isAr,
   onClose,
   children,
 }: {
   title: string;
   subtitle: string;
   icon: string;
+  isAr: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        onCloseRef.current();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown, true);
+      previouslyFocused?.focus();
+    };
+  }, []);
+
   const modal = (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/72 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') onClose();
       }}
     >
       <section
@@ -83,9 +103,9 @@ function ModalFrame({
           </div>
           <button
             type="button"
-            aria-label="Close"
+            aria-label={isAr ? 'إغلاق' : 'Close'}
             onClick={onClose}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--nz-radius-sm)] text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-on-surface"
+            className="nz-icon-btn nz-icon-spin flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--nz-radius-sm)] border border-transparent text-nz-on-surface-variant"
           >
             <Icon name="close" size={16} />
           </button>
@@ -180,9 +200,9 @@ export function DatePickerField({
         type="button"
         aria-label={ariaLabel ?? (isAr ? 'اختر التاريخ' : 'Select date')}
         onClick={openPicker}
-        className={`inline-flex min-w-0 items-center gap-2 text-start ${className}`}
+        className={`group nz-trigger-field inline-flex min-w-0 items-center gap-2 text-start ${className}`}
       >
-        <Icon name="calendar_month" size={14} className="shrink-0 text-nz-on-surface-variant" />
+        <Icon name="calendar_month" size={14} className="shrink-0 text-nz-on-surface-variant group-hover:text-nz-primary transition-colors" />
         <span className={`truncate ${value ? '' : 'text-nz-on-surface-variant'}`}>
           {selectedDate ? formatDate(selectedDate, isAr) : isAr ? 'اختر التاريخ' : 'Select date'}
         </span>
@@ -192,31 +212,37 @@ export function DatePickerField({
           title={isAr ? 'اختر التاريخ' : 'Select Date'}
           subtitle={draftAsDate ? formatDate(draftAsDate, isAr) : isAr ? 'لا يوجد تاريخ محدد' : 'No date selected'}
           icon="calendar_month"
+          isAr={isAr}
           onClose={() => setOpen(false)}
         >
           <div className="flex flex-wrap gap-1 border-b border-nz-outline-variant bg-nz-surface-low px-4 py-2.5">
-            {presets.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => choosePreset(preset.id)}
-                className={`rounded-[var(--nz-radius-sm)] border px-2 py-1 font-label text-[10px] ${
-                  draftDate === toISODate(
-                    preset.id === 'tomorrow'
-                      ? new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
-                      : preset.id === 'next-week'
-                        ? new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7)
-                        : preset.id === 'friday'
-                          ? new Date(today.getFullYear(), today.getMonth(), today.getDate() + ((5 - today.getDay() + 7) % 7))
-                          : today
-                  )
-                    ? 'border-nz-primary bg-nz-surface-high text-nz-primary'
-                    : 'border-nz-outline-variant bg-nz-surface text-nz-on-surface-variant hover:text-nz-on-surface'
-                }`}
-              >
-                {preset.text}
-              </button>
-            ))}
+            {presets.map((preset) => {
+              const targetIso = toISODate(
+                preset.id === 'tomorrow'
+                  ? new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
+                  : preset.id === 'next-week'
+                    ? new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7)
+                    : preset.id === 'friday'
+                      ? new Date(today.getFullYear(), today.getMonth(), today.getDate() + ((5 - today.getDay() + 7) % 7))
+                      : today
+              );
+              const isPresetActive = draftDate === targetIso;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isPresetActive}
+                  onClick={() => choosePreset(preset.id)}
+                  className={`nz-choice-btn rounded-[var(--nz-radius-sm)] border px-2 py-1 font-label text-[10px] ${
+                    isPresetActive
+                      ? 'border-nz-primary bg-nz-surface-high text-nz-primary font-semibold'
+                      : 'border-nz-outline-variant bg-nz-surface text-nz-on-surface-variant'
+                  }`}
+                >
+                  {preset.text}
+                </button>
+              );
+            })}
           </div>
           <div className="flex flex-col gap-3 px-4 py-4">
             <div className="flex items-center justify-between gap-2">
@@ -224,7 +250,7 @@ export function DatePickerField({
                 type="button"
                 aria-label={isAr ? 'الشهر السابق' : 'Previous month'}
                 onClick={() => shiftMonth(-1)}
-                className="flex h-8 w-8 items-center justify-center rounded-[var(--nz-radius-sm)] border border-nz-outline-variant bg-nz-surface text-nz-on-surface-variant hover:border-nz-primary"
+                className="nz-icon-btn nz-icon-nudge-start flex h-8 w-8 items-center justify-center rounded-[var(--nz-radius-sm)] border border-nz-outline-variant bg-nz-surface text-nz-on-surface-variant"
               >
                 <Icon name={isAr ? 'chevron_right' : 'chevron_left'} size={16} />
               </button>
@@ -236,7 +262,7 @@ export function DatePickerField({
                 type="button"
                 aria-label={isAr ? 'الشهر التالي' : 'Next month'}
                 onClick={() => shiftMonth(1)}
-                className="flex h-8 w-8 items-center justify-center rounded-[var(--nz-radius-sm)] border border-nz-outline-variant bg-nz-surface text-nz-on-surface-variant hover:border-nz-primary"
+                className="nz-icon-btn nz-icon-nudge-end flex h-8 w-8 items-center justify-center rounded-[var(--nz-radius-sm)] border border-nz-outline-variant bg-nz-surface text-nz-on-surface-variant"
               >
                 <Icon name={isAr ? 'chevron_left' : 'chevron_right'} size={16} />
               </button>
@@ -259,7 +285,7 @@ export function DatePickerField({
                     disabled={!inMonth}
                     aria-pressed={selected}
                     onClick={() => setDraft(date)}
-                    className={`h-8 rounded-[var(--nz-radius-sm)] font-mono text-[11px] tabular-nums transition-colors ${
+                    className={`nz-choice-btn h-8 rounded-[var(--nz-radius-sm)] font-mono text-[11px] tabular-nums ${
                       selected
                         ? 'bg-nz-primary font-semibold text-nz-on-primary'
                         : !inMonth
@@ -283,7 +309,7 @@ export function DatePickerField({
                   onChange('');
                   setOpen(false);
                 }}
-                className="rounded-[var(--nz-radius-sm)] px-2 py-1.5 font-label text-[11px] text-nz-on-surface-variant hover:text-nz-secondary"
+                className="nz-btn-danger rounded-[var(--nz-radius-sm)] border border-transparent px-2.5 py-1.5 font-label text-[11px] text-nz-on-surface-variant"
               >
                 {isAr ? 'مسح التاريخ' : 'Clear Date'}
               </button>
@@ -294,7 +320,7 @@ export function DatePickerField({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-[var(--nz-radius-sm)] border border-nz-outline-variant bg-nz-surface-high px-3 py-1.5 font-label text-[11px] text-nz-on-surface hover:bg-nz-surface-highest"
+                className="nz-btn-secondary rounded-[var(--nz-radius-sm)] border border-nz-outline-variant bg-nz-surface-high px-3 py-1.5 font-label text-[11px] text-nz-on-surface"
               >
                 {isAr ? 'إلغاء' : 'Cancel'}
               </button>
@@ -305,7 +331,7 @@ export function DatePickerField({
                   if (draftDate) onChange(draftDate);
                   setOpen(false);
                 }}
-                className="rounded-[var(--nz-radius-sm)] bg-nz-primary px-3 py-1.5 font-label text-[11px] font-semibold text-nz-on-primary disabled:cursor-not-allowed disabled:opacity-50"
+                className="nz-btn-glow rounded-[var(--nz-radius-sm)] bg-nz-primary px-3 py-1.5 font-label text-[11px] font-semibold text-nz-on-primary disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isAr ? 'تطبيق' : 'Apply'}
               </button>
@@ -368,9 +394,9 @@ export function TimePickerField({
         type="button"
         aria-label={ariaLabel ?? (isAr ? 'اختر الوقت' : 'Select time')}
         onClick={openPicker}
-        className={`inline-flex min-w-0 items-center gap-2 text-start ${className}`}
+        className={`group nz-trigger-field inline-flex min-w-0 items-center gap-2 text-start ${className}`}
       >
-        <Icon name="clock" size={14} className="shrink-0 text-nz-on-surface-variant" />
+        <Icon name="clock" size={14} className="shrink-0 text-nz-on-surface-variant group-hover:text-nz-primary transition-colors" />
         <span className={`truncate ${value ? '' : 'text-nz-on-surface-variant'}`}>
           {value ? displayTime(value) : isAr ? 'اختر الوقت' : 'Select time'}
         </span>
@@ -380,6 +406,7 @@ export function TimePickerField({
           title={isAr ? 'اختر الوقت' : 'Select Time'}
           subtitle={displayTime(draftTime)}
           icon="clock"
+          isAr={isAr}
           onClose={() => setOpen(false)}
         >
           <div className="flex items-center justify-between gap-3 border-b border-nz-outline-variant bg-nz-surface-low px-4 py-4">
@@ -399,8 +426,8 @@ export function TimePickerField({
                   type="button"
                   aria-pressed={period === item}
                   onClick={() => setParts(hour, minute, item)}
-                  className={`rounded-[var(--nz-radius-sm)] px-3 py-1 font-label text-[10px] ${
-                    period === item ? 'bg-nz-primary text-nz-on-primary' : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                  className={`nz-choice-btn rounded-[var(--nz-radius-sm)] px-3 py-1 font-label text-[10px] ${
+                    period === item ? 'bg-nz-primary text-nz-on-primary' : 'text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high'
                   }`}
                 >
                   {item}
@@ -420,10 +447,10 @@ export function TimePickerField({
                     type="button"
                     aria-pressed={hour === item}
                     onClick={() => setParts(item, minute, period)}
-                    className={`h-8 rounded-[var(--nz-radius-sm)] font-mono text-[11px] tabular-nums ${
+                    className={`nz-choice-btn h-8 rounded-[var(--nz-radius-sm)] font-mono text-[11px] tabular-nums ${
                       hour === item
                         ? 'bg-nz-primary font-semibold text-nz-on-primary'
-                        : 'border border-nz-outline-variant bg-nz-surface text-nz-on-surface hover:border-nz-primary'
+                        : 'border border-nz-outline-variant bg-nz-surface text-nz-on-surface hover:border-nz-primary/60'
                     }`}
                   >
                     {String(item).padStart(2, '0')}
@@ -442,10 +469,10 @@ export function TimePickerField({
                     type="button"
                     aria-pressed={minute === item}
                     onClick={() => setParts(hour, item, period)}
-                    className={`h-8 rounded-[var(--nz-radius-sm)] font-mono text-[11px] tabular-nums ${
+                    className={`nz-choice-btn h-8 rounded-[var(--nz-radius-sm)] font-mono text-[11px] tabular-nums ${
                       minute === item
                         ? 'bg-nz-primary font-semibold text-nz-on-primary'
-                        : 'border border-nz-outline-variant bg-nz-surface text-nz-on-surface hover:border-nz-primary'
+                        : 'border border-nz-outline-variant bg-nz-surface text-nz-on-surface hover:border-nz-primary/60'
                     }`}
                   >
                     {String(item).padStart(2, '0')}
@@ -462,7 +489,7 @@ export function TimePickerField({
                   onChange('');
                   setOpen(false);
                 }}
-                className="rounded-[var(--nz-radius-sm)] px-2 py-1.5 font-label text-[11px] text-nz-on-surface-variant hover:text-nz-secondary"
+                className="nz-btn-danger rounded-[var(--nz-radius-sm)] border border-transparent px-2.5 py-1.5 font-label text-[11px] text-nz-on-surface-variant"
               >
                 {isAr ? 'أي وقت' : 'Anytime'}
               </button>
@@ -473,7 +500,7 @@ export function TimePickerField({
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-[var(--nz-radius-sm)] border border-nz-outline-variant bg-nz-surface-high px-3 py-1.5 font-label text-[11px] text-nz-on-surface hover:bg-nz-surface-highest"
+                className="nz-btn-secondary rounded-[var(--nz-radius-sm)] border border-nz-outline-variant bg-nz-surface-high px-3 py-1.5 font-label text-[11px] text-nz-on-surface"
               >
                 {isAr ? 'إلغاء' : 'Cancel'}
               </button>
@@ -483,7 +510,7 @@ export function TimePickerField({
                   onChange(draftTime);
                   setOpen(false);
                 }}
-                className="rounded-[var(--nz-radius-sm)] bg-nz-primary px-3 py-1.5 font-label text-[11px] font-semibold text-nz-on-primary"
+                className="nz-btn-glow rounded-[var(--nz-radius-sm)] bg-nz-primary px-3 py-1.5 font-label text-[11px] font-semibold text-nz-on-primary"
               >
                 {isAr ? 'تعيين الوقت' : 'Set Time'}
               </button>

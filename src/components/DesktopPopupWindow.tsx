@@ -81,8 +81,8 @@ export function DesktopPopupWindow() {
 
     let lastHeight = 0;
     const resizePopup = () => {
-      const height = Math.ceil(cardHost.getBoundingClientRect().height) + 16;
-      if (height === lastHeight) return;
+      const height = Math.ceil(cardHost.getBoundingClientRect().height);
+      if (height <= 0 || height === lastHeight) return;
       lastHeight = height;
       getPopupBridge()?.ResizePopup?.(height);
     };
@@ -97,7 +97,7 @@ export function DesktopPopupWindow() {
   const bridge = getPopupBridge();
 
   return (
-    <div className="w-screen h-screen flex items-end justify-end p-2 bg-transparent overflow-hidden select-none">
+    <div className="w-screen h-screen flex items-end justify-end p-0 bg-transparent overflow-hidden select-none">
       <div ref={cardHostRef} className="w-full">
         <NotificationPopupCard
           key={active.id}
@@ -115,6 +115,7 @@ export function DesktopPopupWindow() {
           onAction={(actionId) => bridge?.PopupAction?.(active.id, actionId)}
           onDismiss={() => bridge?.PopupDismissed?.(active.id)}
           onClearQueue={() => bridge?.ClearNotificationQueue?.()}
+          desktopSurface
           className="w-full max-w-full"
         />
       </div>

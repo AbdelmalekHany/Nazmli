@@ -29,29 +29,29 @@ export function offsetDateISO(offsetDays: number): string {
 }
 
 export const BG_PRESETS = [
-  { name: 'Velvet Forest', nameAr: 'غابة مخملية', hex: '#0B1513', mode: 'dark' as const },
-  { name: 'Midnight Slate', nameAr: 'رمادي ليلي', hex: '#11151C', mode: 'dark' as const },
-  { name: 'Deep Charcoal', nameAr: 'فحمي عميق', hex: '#141416', mode: 'dark' as const },
-  { name: 'Warm Parchment', nameAr: 'رق دافئ', hex: '#F4F1EA', mode: 'light' as const },
-  { name: 'Soft Mint', nameAr: 'نعناع هادئ', hex: '#F1FCF8', mode: 'light' as const },
+  { name: 'Velvet Forest', nameAr: 'غابة مخملية', hex: '#071310', mode: 'dark' as const },
+  { name: 'Midnight Slate', nameAr: 'رمادي ليلي', hex: '#0D121A', mode: 'dark' as const },
+  { name: 'Deep Charcoal', nameAr: 'فحمي عميق', hex: '#111113', mode: 'dark' as const },
+  { name: 'Warm Parchment', nameAr: 'رق دافئ', hex: '#F5F1E8', mode: 'light' as const },
+  { name: 'Soft Mint', nameAr: 'نعناع هادئ', hex: '#F2F9F6', mode: 'light' as const },
 ];
 
 export const ACCENT_PRESETS = [
-  { name: 'Emerald', nameAr: 'زمردي', hex: '#04E199' },
-  { name: 'Warm Gold', nameAr: 'ذهبي دافئ', hex: '#E5B85C' },
-  { name: 'Sky Teal', nameAr: 'أزرق سماوي', hex: '#38BDF8' },
-  { name: 'Coral Rose', nameAr: 'وردي مرجاني', hex: '#FB7185' },
-  { name: 'Soft Lavender', nameAr: 'لافندر هادئ', hex: '#A78BFA' },
+  { name: 'Emerald', nameAr: 'زمردي', hex: '#36CE8F' },
+  { name: 'Warm Gold', nameAr: 'ذهبي دافئ', hex: '#E6C37A' },
+  { name: 'Sky Teal', nameAr: 'أزرق سماوي', hex: '#4ABCE8' },
+  { name: 'Coral Rose', nameAr: 'وردي مرجاني', hex: '#F08397' },
+  { name: 'Soft Lavender', nameAr: 'لافندر هادئ', hex: '#B297F5' },
 ];
 
 export const SECONDARY_PRESETS = [
-  { name: 'Warm Gold', nameAr: 'ذهبي دافئ', hex: '#E5B85C' },
-  { name: 'Emerald', nameAr: 'زمردي', hex: '#04E199' },
-  { name: 'Sky Teal', nameAr: 'أزرق سماوي', hex: '#38BDF8' },
-  { name: 'Indigo', nameAr: 'نيلي', hex: '#818CF8' },
-  { name: 'Aqua Teal', nameAr: 'فيروزي', hex: '#2DD4BF' },
-  { name: 'Soft Lavender', nameAr: 'لافندر هادئ', hex: '#A78BFA' },
-  { name: 'Coral Rose', nameAr: 'وردي مرجاني', hex: '#FB7185' },
+  { name: 'Warm Gold', nameAr: 'ذهبي دافئ', hex: '#E6C37A' },
+  { name: 'Emerald', nameAr: 'زمردي', hex: '#36CE8F' },
+  { name: 'Sky Teal', nameAr: 'أزرق سماوي', hex: '#4ABCE8' },
+  { name: 'Indigo', nameAr: 'نيلي', hex: '#97A3F8' },
+  { name: 'Aqua Teal', nameAr: 'فيروزي', hex: '#54D1BE' },
+  { name: 'Soft Lavender', nameAr: 'لافندر هادئ', hex: '#B297F5' },
+  { name: 'Coral Rose', nameAr: 'وردي مرجاني', hex: '#F08397' },
 ];
 
 export const CITY_COORDS: Record<
@@ -586,12 +586,12 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
   islamicMode: true,
   notificationsEnabled: true,
 
-  bgColor: '#0B1513',
+  bgColor: '#071310',
   bgPresetName: 'Velvet Forest',
-  accentColor: '#04E199',
+  accentColor: '#36CE8F',
   accentPresetName: 'Emerald',
   secondaryColorMode: 'auto',
-  secondaryColor: '#E5B85C',
+  secondaryColor: '#E6C37A',
   secondaryPresetName: 'Warm Gold',
   bgStyle: 'geometric',
   patternIntensity: 'subtle',

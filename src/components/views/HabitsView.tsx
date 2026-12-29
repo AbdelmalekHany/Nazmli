@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { HABIT_WEEKLY_MILESTONES, useNazmli } from '../../context/NazmliContext';
-import { getTodayISO, getWeekStartISO, offsetDateISO } from '../../data/defaults';
+import { getWeekStartISO, offsetDateISO } from '../../data/defaults';
 import { HABIT_PRESET_GROUPS, HABIT_PRESETS, type HabitPreset, type HabitPresetGroupId } from '../../data/habitPresets';
 import type { TaskCategory } from '../../types/nazmli';
 import { CustomSelect } from '../CustomSelect';
 import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
+import { PageContextBar } from '../PageContextBar';
 
 function computeHabitStreak(completedDates: string[]): number {
   if (completedDates.length === 0) return 0;
@@ -27,6 +28,7 @@ function computeHabitStreak(completedDates: string[]): number {
 export function HabitsView() {
   const {
     data,
+    todayISO,
     addHabit,
     addHabitPresets,
     toggleHabitDate,
@@ -39,7 +41,6 @@ export function HabitsView() {
   } = useNazmli();
 
   const isAr = data.preferences.language === 'ar';
-  const todayISO = getTodayISO();
 
   const [activeListId, setActiveListId] = useState<string>('all');
   const [addingList, setAddingList] = useState(false);
@@ -128,6 +129,22 @@ export function HabitsView() {
     const weekSet = new Set(last7Days.map((d) => d.iso));
     return filteredHabits.reduce((sum, h) => sum + h.completedDates.filter((d) => weekSet.has(d)).length, 0);
   }, [filteredHabits, last7Days]);
+
+  const uncheckedToday = useMemo(
+    () => filteredHabits.filter((h) => !h.completedDates.includes(todayISO)),
+    [filteredHabits, todayISO]
+  );
+
+  const heatmapOverallPct = useMemo(() => {
+    if (filteredHabits.length === 0) return 0;
+    const totalSlots = heatmapDays.length * filteredHabits.length;
+    const totalDone = heatmapDays.reduce((sum, day) => sum + day.done, 0);
+    return Math.round((totalDone / Math.max(1, totalSlots)) * 100);
+  }, [heatmapDays, filteredHabits.length]);
+
+  const markAllToday = () => {
+    uncheckedToday.forEach((h) => toggleHabitDate(h.id, todayISO));
+  };
 
   const allHabitsWeeklyCheckoffs = useMemo(() => {
     const weekSet = new Set(last7Days.map((d) => d.iso));
@@ -226,20 +243,42 @@ export function HabitsView() {
   };
 
   return (
-    <div className="w-full min-h-full flex flex-col gap-5">
-      {/* Unboxed Header */}
-      <header className="pb-4 border-b border-nz-outline-variant/75 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <p className="font-body text-[13px] text-nz-on-surface-variant">
-            {isAr
-              ? `${filteredHabits.length} عادات · ${totalCheckoffsThisWeek} إنجازات في آخر ٧ أيام · اضغط على أي عادة لتعديل تقويمها`
-              : `${filteredHabits.length} habits · ${totalCheckoffsThisWeek} check-offs in the last 7 days · click any habit to backfill its calendar`}
-          </p>
-        </div>
-      </header>
+    <div className="w-full min-h-full flex flex-col gap-3.5">
+      {/* Compact Context Bar */}
+      <PageContextBar
+        actions={
+          <button
+            type="button"
+            onClick={handleOpenPresetsForActiveList}
+            aria-expanded={presetsOpen}
+            className={`nz-glow-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] border font-label text-[12.5px] font-medium whitespace-nowrap shrink-0 ${
+              presetsOpen
+                ? 'bg-nz-primary/15 border-nz-primary/45 text-nz-primary nz-active-glow'
+                : 'bg-nz-surface border-nz-outline-variant text-nz-on-surface hover:border-nz-primary hover:text-nz-primary'
+            }`}
+          >
+            <Icon name="star" size={14} />
+            <span>{isAr ? 'قوالب جاهزة' : 'Presets'}</span>
+          </button>
+        }
+      >
+        <span className="tabular-nums">
+          <span className="text-nz-on-surface font-medium">{filteredHabits.length}</span>{' '}
+          {isAr ? 'عادات' : `habit${filteredHabits.length === 1 ? '' : 's'}`}
+        </span>
+        <span className="text-nz-outline/65" aria-hidden="true">·</span>
+        <span className="tabular-nums">
+          <span className="text-nz-on-surface font-medium">{totalCheckoffsThisWeek}</span>{' '}
+          {isAr ? 'إنجازات في آخر ٧ أيام' : 'check-offs in 7d'}
+        </span>
+        <span className="hidden md:inline text-nz-outline/65" aria-hidden="true">·</span>
+        <span className="hidden md:inline text-nz-on-surface-variant/85">
+          {isAr ? 'اضغط على أي عادة لتعديل تقويمها' : 'Click any habit to edit its calendar'}
+        </span>
+      </PageContextBar>
 
       {/* Custom Habit List Tabs (All, Islamic, Morning, General, + Add List) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-nz-outline-variant/55">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -278,7 +317,7 @@ export function HabitsView() {
                       renameHabitList(list.id, renameDraft);
                       setRenamingListId(null);
                     }}
-                    className="px-2 py-1 w-28 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-primary font-label text-[12px] text-nz-on-surface"
+                    className="nz-input-field px-2 py-1 w-28 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-primary font-label text-[12px] text-nz-on-surface focus:outline-none"
                   />
                 </form>
               );
@@ -312,11 +351,11 @@ export function HabitsView() {
                 value={newListName}
                 onChange={(e) => setNewListName(e.target.value)}
                 placeholder={isAr ? 'اسم القائمة...' : 'List name...'}
-                className="px-2.5 py-1 w-32 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-primary font-body text-[12px] text-nz-on-surface focus:outline-none"
+                className="nz-input-field px-2.5 py-1 w-32 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-primary font-body text-[12px] text-nz-on-surface focus:outline-none"
               />
               <button
                 type="submit"
-                className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-primary text-nz-on-primary font-label text-[11.5px] font-semibold"
+                className="nz-btn-glow px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-primary text-nz-on-primary font-label text-[11.5px] font-semibold"
               >
                 {isAr ? 'إضافة' : 'Add'}
               </button>
@@ -326,7 +365,8 @@ export function HabitsView() {
                   setAddingList(false);
                   setNewListName('');
                 }}
-                className="px-1.5 py-1 text-nz-on-surface-variant hover:text-nz-on-surface"
+                aria-label={isAr ? 'إلغاء' : 'Cancel'}
+                className="nz-icon-btn nz-icon-spin w-6 h-6 rounded-[var(--nz-radius-sm)] border border-transparent inline-flex items-center justify-center text-nz-on-surface-variant"
               >
                 <Icon name="close" size={13} />
               </button>
@@ -341,31 +381,18 @@ export function HabitsView() {
               <span>{isAr ? 'إضافة قائمة' : 'Add List'}</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={handleOpenPresetsForActiveList}
-            aria-expanded={presetsOpen}
-            className={`nz-glow-chip inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--nz-radius)] border font-label text-[12px] font-medium ${
-              presetsOpen
-                ? 'bg-nz-primary/15 border-nz-primary/45 text-nz-primary nz-active-glow'
-                : 'bg-nz-surface border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-primary'
-            }`}
-          >
-            <Icon name="star" size={13} />
-            <span>{isAr ? 'قوالب جاهزة' : 'Presets'}</span>
-          </button>
         </div>
 
         {/* Inline rename & delete confirm for selected custom list */}
         {activeListObj && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => {
                 setRenamingListId(activeListObj.id);
                 setRenameDraft(activeListObj.name);
               }}
-              className="font-label text-[12px] text-nz-on-surface-variant hover:text-nz-on-surface"
+              className="nz-link-pill px-2 py-1 font-label text-[12px] text-nz-on-surface-variant hover:text-nz-primary"
             >
               {isAr ? 'إعادة تسمية' : 'Rename'}
             </button>
@@ -377,7 +404,7 @@ export function HabitsView() {
                   setActiveListId('all');
                   setConfirmDeleteListId(null);
                 }}
-                className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-secondary-container text-nz-on-secondary-container font-label text-[11.5px] font-semibold"
+                className="nz-btn-danger-solid px-2.5 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-secondary text-nz-on-secondary font-label text-[11.5px] font-semibold"
               >
                 {isAr ? 'تأكيد الحذف؟' : 'Delete?'}
               </button>
@@ -386,7 +413,7 @@ export function HabitsView() {
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteListId(activeListObj.id)}
-                  className="font-label text-[12px] text-nz-on-surface-variant hover:text-nz-secondary"
+                  className="nz-btn-danger px-2 py-1 rounded-[var(--nz-radius-sm)] border border-transparent font-label text-[12px] text-nz-on-surface-variant"
                 >
                   {isAr ? 'حذف' : 'Delete'}
                 </button>
@@ -413,10 +440,10 @@ export function HabitsView() {
                 ? `عادة جديدة${activeListObj ? ` في ${localizeListName(activeListObj)}` : ''}...`
                 : `New habit${activeListObj ? ` in ${activeListObj.name}` : ''}...`
             }
-            className={`flex-1 min-w-[200px] px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border font-body text-[13.5px] text-nz-on-surface placeholder:text-nz-on-surface-variant focus:outline-none transition-colors ${
+            className={`nz-input-field flex-1 min-w-[200px] px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border font-body text-[13.5px] text-nz-on-surface placeholder:text-nz-on-surface-variant focus:outline-none ${
               habitNameError
-                ? 'border-nz-secondary focus:border-nz-secondary'
-                : 'border-nz-outline-variant focus:border-nz-primary'
+                ? 'border-nz-secondary focus:border-nz-secondary focus-visible:ring-2 focus-visible:ring-nz-secondary/25'
+                : 'border-nz-outline-variant'
             }`}
           />
           {activeListId === 'all' && visibleLists.length > 1 && (
@@ -474,6 +501,7 @@ export function HabitsView() {
                   <button
                     key={g.id}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setPresetGroup(g.id)}
                     className={`nz-glow-chip inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--nz-radius)] border font-label text-[12px] font-medium ${
                       active
@@ -511,7 +539,7 @@ export function HabitsView() {
                 type="button"
                 onClick={() => setPresetsOpen(false)}
                 aria-label={isAr ? 'إغلاق القوالب' : 'Close presets'}
-                className="w-7 h-7 rounded-[var(--nz-radius-sm)] inline-flex items-center justify-center text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface transition-colors"
+                className="nz-icon-btn nz-icon-spin w-7 h-7 rounded-[var(--nz-radius-sm)] border border-transparent inline-flex items-center justify-center text-nz-on-surface-variant"
               >
                 <Icon name="close" size={14} />
               </button>
@@ -590,28 +618,46 @@ export function HabitsView() {
             />
           ) : (
             <div className="overflow-x-auto">
-              {/* Header row */}
-              <div className="grid grid-cols-[minmax(180px,1fr)_repeat(7,36px)_76px_32px] items-center gap-1.5 pb-2 border-b border-nz-outline-variant/75 text-nz-on-surface-variant font-label text-[11.5px]">
-                <span>{isAr ? 'العادة' : 'Habit'}</span>
+              {/* Header row with weekday + day number so columns are unmistakable */}
+              <div className="relative grid grid-cols-[minmax(180px,1fr)_repeat(7,36px)_76px_32px] items-end gap-1.5 pb-2 border-b border-nz-outline-variant/75 text-nz-on-surface-variant font-label text-[11px]">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 -bottom-px h-px nz-line-flow-subtle nz-flow-d1"
+                />
+                <div className="flex items-center justify-between gap-2 pe-2">
+                  <span>{isAr ? 'العادة' : 'Habit'}</span>
+                  {uncheckedToday.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllToday}
+                      className="nz-link-pill px-2 py-0.5 font-label text-[11px] font-medium text-nz-primary whitespace-nowrap"
+                    >
+                      {isAr ? `إنجاز الكل اليوم (${uncheckedToday.length})` : `Mark all today (${uncheckedToday.length})`}
+                    </button>
+                  )}
+                </div>
                 {last7Days.map((d) => (
                   <span
                     key={d.iso}
-                    className={`text-center py-1 rounded-t-[var(--nz-radius-sm)] ${
+                    className={`flex flex-col items-center gap-0.5 py-1 rounded-[var(--nz-radius-sm)] ${
                       d.isToday
-                        ? 'bg-nz-primary/[0.08] text-nz-primary font-semibold'
+                        ? 'bg-nz-primary/[0.1] text-nz-primary font-semibold'
                         : ''
                     }`}
                   >
-                    {d.short}
+                    <span className="leading-none">{d.short}</span>
+                    <span className={`font-mono text-[10px] leading-none tabular-nums ${d.isToday ? 'text-nz-primary' : 'text-nz-on-surface-variant/70'}`}>
+                      {d.dayNum}
+                    </span>
                   </span>
                 ))}
-                <span className="text-end">{isAr ? 'الأسبوع' : 'Week'}</span>
+                <span className="text-end pb-1">{isAr ? 'الأسبوع' : 'Week'}</span>
                 <span />
               </div>
 
               {/* Habit rows */}
               <div className="divide-y divide-nz-outline-variant/55">
-                {filteredHabits.map((habit) => {
+                {filteredHabits.map((habit, idx) => {
                   const doneWeek = last7Days.filter((d) => habit.completedDates.includes(d.iso)).length;
                   const weekPct = Math.min(100, Math.round((doneWeek / Math.max(1, habit.targetPerWeek)) * 100));
                   const streak = computeHabitStreak(habit.completedDates);
@@ -619,12 +665,13 @@ export function HabitsView() {
                   return (
                     <div
                       key={habit.id}
-                      className="nz-row-glow grid grid-cols-[minmax(180px,1fr)_repeat(7,36px)_76px_32px] items-center gap-1.5 py-3 px-1.5 -mx-1.5 rounded-[var(--nz-radius)]"
+                      style={{ '--stagger-i': Math.min(idx, 10) } as React.CSSProperties}
+                      className="nz-row-glow nz-stagger-in grid grid-cols-[minmax(180px,1fr)_repeat(7,36px)_76px_32px] items-center gap-1.5 py-3 px-1.5 -mx-1.5 rounded-[var(--nz-radius)]"
                     >
                       <button
                         type="button"
                         onClick={() => setHabitCalendarId(habit.id)}
-                        className="text-start flex flex-col min-w-0 group"
+                        className="nz-link-pill px-1.5 py-1 -mx-1.5 text-start flex flex-col min-w-0 group"
                       >
                         <span className="font-body text-[13.5px] font-medium text-nz-on-surface group-hover:text-nz-primary truncate transition-colors">
                           {isAr ? habit.nameAr : habit.name}
@@ -648,17 +695,18 @@ export function HabitsView() {
                         return (
                           <div
                             key={d.iso}
-                            className={`flex items-center justify-center py-1 -my-1 rounded-[4px] ${
+                            className={`flex items-center justify-center py-1 -my-1 rounded-[var(--nz-radius-sm)] ${
                               d.isToday ? 'bg-nz-primary/[0.045]' : ''
                             }`}
                           >
                             <button
                               type="button"
+                              aria-pressed={checked}
                               onClick={() => toggleHabitDate(habit.id, d.iso)}
                               aria-label={`${isAr ? habit.nameAr : habit.name} — ${d.iso}`}
                               className={`nz-dot-glow w-7 h-7 rounded-full border flex items-center justify-center ${
                                 checked
-                                  ? 'bg-nz-primary border-nz-primary text-nz-on-primary nz-dot-checked-glow'
+                                  ? 'bg-nz-primary border-nz-primary text-nz-on-primary nz-dot-checked-glow nz-check-pop'
                                   : d.isToday
                                     ? 'bg-nz-surface border-nz-primary/55 hover:bg-nz-primary/15'
                                     : 'bg-nz-surface border-nz-outline-variant/70 hover:border-nz-primary/45'
@@ -688,7 +736,7 @@ export function HabitsView() {
                         type="button"
                         onClick={() => deleteHabit(habit.id)}
                         aria-label={isAr ? `حذف ${habit.nameAr}` : `Delete ${habit.name}`}
-                        className="w-7 h-7 mx-auto rounded-[var(--nz-radius-sm)] flex items-center justify-center text-nz-on-surface-variant hover:text-nz-secondary hover:bg-nz-secondary-container/30"
+                        className="nz-icon-btn-danger w-7 h-7 mx-auto rounded-[var(--nz-radius-sm)] border border-transparent flex items-center justify-center text-nz-on-surface-variant"
                       >
                         <Icon name="delete" size={13} />
                       </button>
@@ -703,11 +751,13 @@ export function HabitsView() {
         {/* RIGHT: 28-Day Consistency Heatmap & XP Milestones */}
         <aside className="lg:col-span-4 flex flex-col divide-y divide-nz-outline-variant/75">
           <section className="pb-5 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <h2 className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-on-surface-variant">
-                {isAr ? 'الالتزام خلال ٢٨ يوماً' : '28-Day Consistency'}
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-label text-[12.5px] font-semibold text-nz-on-surface-variant">
+                {isAr ? 'آخر ٢٨ يوماً' : 'Last 28 Days'}
               </h2>
-              <span className="font-mono text-[11px] text-nz-primary">{isAr ? 'آخر ٤ أسابيع' : 'Last 4 weeks'}</span>
+              <span className="font-mono text-[12px] font-semibold text-nz-primary tabular-nums">
+                {heatmapOverallPct}%
+              </span>
             </div>
             <div className="grid grid-cols-7 gap-1.5">
               {heatmapDays.map((day) => {
@@ -727,17 +777,28 @@ export function HabitsView() {
                         ? `${day.dateLabel}: ${day.done} من ${day.total}`
                         : `${day.dateLabel}: ${day.done}/${day.total} habits`
                     }
-                    className={`aspect-square rounded-[4px] border ${bg} transition-transform duration-150 hover:scale-110 hover:z-10 hover:shadow-[0_0_12px_rgba(var(--nz-accent-rgb),0.45)]`}
+                    className={`aspect-square rounded-[var(--nz-radius-sm)] border ${bg} transition-transform duration-150 hover:scale-110 hover:z-10 hover:shadow-[0_0_12px_rgba(var(--nz-accent-rgb),0.45)]`}
                   />
                 );
               })}
+            </div>
+            <div className="flex items-center justify-between text-[11px] font-label text-nz-on-surface-variant">
+              <span>{isAr ? 'آخر ٤ أسابيع' : 'Last 4 weeks'}</span>
+              <span className="inline-flex items-center gap-1" aria-hidden="true">
+                <span>{isAr ? 'أقل' : 'Less'}</span>
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-nz-surface border border-nz-outline-variant/50" />
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-nz-primary/25 border border-nz-primary/35" />
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-nz-primary/55 border border-nz-primary/60" />
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-nz-primary border border-nz-primary" />
+                <span>{isAr ? 'أكثر' : 'More'}</span>
+              </span>
             </div>
           </section>
 
           <section className="pt-5 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-on-surface-variant">
-                {isAr ? 'معالم النقاط' : 'XP Milestones'}
+              <h2 className="font-label text-[12.5px] font-semibold text-nz-on-surface-variant">
+                {isAr ? 'الإنجازات' : 'Milestones'}
               </h2>
               <span className="font-mono text-[11px] text-nz-on-surface-variant tabular-nums">
                 {allHabitsWeeklyCheckoffs} {isAr ? 'هذا الأسبوع' : 'this week'}
@@ -749,11 +810,13 @@ export function HabitsView() {
               return (
                 <div key={m.id} className="flex items-center justify-between py-2 border-b border-nz-outline-variant/45 last:border-b-0">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <Icon
-                      name={done ? 'check_circle' : 'radio_button_unchecked'}
-                      size={15}
-                      className={done ? 'text-nz-primary shrink-0' : 'text-nz-outline shrink-0'}
-                    />
+                    <span className="rounded-full flex items-center justify-center shrink-0">
+                      <Icon
+                        name={done ? 'check_circle' : 'radio_button_unchecked'}
+                        size={15}
+                        className={done ? 'text-nz-primary' : 'text-nz-outline'}
+                      />
+                    </span>
                     <span className={`font-body text-[13px] truncate ${done ? 'text-nz-on-surface font-medium' : 'text-nz-on-surface-variant'}`}>
                       {isAr ? m.labelAr : m.labelEn}
                     </span>

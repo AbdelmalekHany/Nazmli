@@ -106,7 +106,7 @@ export function NumberStepper({
 
   return (
     <div
-      className={`group/stepper inline-flex items-center gap-1 p-[3px] rounded-[var(--nz-radius)] border border-nz-outline-variant/85 bg-nz-surface-lowest hover:border-nz-outline focus-within:border-nz-primary focus-within:shadow-[0_0_0_3px_rgba(var(--nz-accent-rgb),0.14),0_0_16px_-6px_rgba(var(--nz-accent-rgb),0.28)] transition-[border-color,box-shadow,background-color] duration-150 ${hCls} ${className}`}
+      className={`nz-trigger-field group/stepper inline-flex items-center gap-1 p-[3px] rounded-[var(--nz-radius)] border border-nz-outline-variant/85 bg-nz-surface-lowest ${hCls} ${className}`}
     >
       <button
         type="button"
@@ -114,7 +114,7 @@ export function NumberStepper({
         aria-label={`Decrease ${ariaLabel ?? 'value'}`}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => nudge(-step)}
-        className={`${btnCls} shrink-0 flex items-center justify-center rounded-[calc(var(--nz-radius)-3px)] bg-nz-surface border border-nz-outline-variant/50 text-nz-on-surface-variant hover:bg-nz-primary/14 hover:border-nz-primary/40 hover:text-nz-primary active:scale-[0.91] disabled:opacity-30 disabled:bg-transparent disabled:border-transparent disabled:hover:text-nz-on-surface-variant transition-[transform,background-color,border-color,color] duration-150`}
+        className={`nz-stepper-btn ${btnCls} shrink-0 flex items-center justify-center rounded-[calc(var(--nz-radius)-3px)] bg-nz-surface border border-nz-outline-variant/55 text-nz-on-surface-variant disabled:opacity-30 disabled:bg-transparent disabled:border-transparent disabled:hover:text-nz-on-surface-variant`}
       >
         <Icon name="remove" size={13} strokeWidth={2.3} />
       </button>
@@ -175,7 +175,7 @@ export function NumberStepper({
         aria-label={`Increase ${ariaLabel ?? 'value'}`}
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => nudge(step)}
-        className={`${btnCls} shrink-0 flex items-center justify-center rounded-[calc(var(--nz-radius)-3px)] bg-nz-surface border border-nz-outline-variant/50 text-nz-on-surface-variant hover:bg-nz-primary/14 hover:border-nz-primary/40 hover:text-nz-primary active:scale-[0.91] disabled:opacity-30 disabled:bg-transparent disabled:border-transparent disabled:hover:text-nz-on-surface-variant transition-[transform,background-color,border-color,color] duration-150`}
+        className={`nz-stepper-btn ${btnCls} shrink-0 flex items-center justify-center rounded-[calc(var(--nz-radius)-3px)] bg-nz-surface border border-nz-outline-variant/55 text-nz-on-surface-variant disabled:opacity-30 disabled:bg-transparent disabled:border-transparent disabled:hover:text-nz-on-surface-variant`}
       >
         <Icon name="add" size={13} strokeWidth={2.3} />
       </button>

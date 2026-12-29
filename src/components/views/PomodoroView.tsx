@@ -6,6 +6,7 @@ import { CustomSelect } from '../CustomSelect';
 import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
 import { NumberStepper } from '../NumberStepper';
+import { PageContextBar } from '../PageContextBar';
 
 export function PomodoroView() {
   const {
@@ -115,20 +116,56 @@ export function PomodoroView() {
 
   return (
     <div className="w-full min-h-full flex flex-col">
-      {/* Unboxed Header */}
-      <header className="pb-4 border-b border-nz-outline-variant/75 flex items-end justify-between gap-3">
-        <div>
-          <p className="font-body text-[13px] text-nz-on-surface-variant">
-            {isAr
-              ? `${todaySessions.length} جلسة اليوم · ${todaySessions.reduce((a, s) => a + s.durationMin, 0)} د تركيز`
-              : `${todaySessions.length} session${todaySessions.length === 1 ? '' : 's'} today · ${todaySessions.reduce((a, s) => a + s.durationMin, 0)}m focused`}
-          </p>
-        </div>
-      </header>
+      {/* Compact Context Bar */}
+      <PageContextBar
+        actions={
+          <div className="inline-flex items-center gap-2.5 font-body text-[12px] text-nz-on-surface-variant">
+            <span>{isAr ? 'الهدف اليومي' : 'Daily target'}</span>
+            <span
+              className="h-[4px] w-20 rounded-full bg-nz-surface-high overflow-hidden"
+              role="progressbar"
+              aria-valuenow={dailyTargetPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={isAr ? 'تقدم هدف التركيز اليومي' : 'Daily focus target progress'}
+            >
+              <span
+                className="block h-full rounded-full bg-gradient-to-r from-nz-primary/80 to-nz-primary transition-all duration-500 ease-out"
+                style={{ width: `${dailyTargetPct}%` }}
+              />
+            </span>
+            <span className="font-mono text-[11.5px] font-medium text-nz-on-surface tabular-nums">
+              {todayFocusMin}/{dailyFocusTarget}{isAr ? 'د' : 'm'}
+            </span>
+          </div>
+        }
+      >
+        <span className="tabular-nums">
+          <span className="text-nz-on-surface font-medium">{todaySessions.length}</span>{' '}
+          {isAr
+            ? 'جلسة اليوم'
+            : `session${todaySessions.length === 1 ? '' : 's'} today`}
+        </span>
+        <span className="text-nz-outline/65" aria-hidden="true">·</span>
+        <span className="tabular-nums">
+          <span className="text-nz-on-surface font-medium">
+            {todayFocusMin}{isAr ? 'د' : 'm'}
+          </span>{' '}
+          {isAr ? 'تركيز' : 'focused'}
+        </span>
+        <span className="hidden sm:inline text-nz-outline/65" aria-hidden="true">·</span>
+        <span className="hidden sm:inline tabular-nums text-nz-on-surface-variant/85">
+          {isAr ? `الدورة ${cycleCount}/4` : `Cycle ${cycleCount}/4`}
+        </span>
+      </PageContextBar>
 
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
         {/* LEFT: Expanded Modern Focus Centerpiece + Controls + Settings */}
-        <section className="lg:col-span-7 lg:pe-8 py-6 sm:py-8 flex flex-col items-center justify-center gap-7 lg:border-e border-nz-outline-variant/75">
+        <section className="relative lg:col-span-7 lg:pe-8 py-6 sm:py-8 flex flex-col items-center justify-center gap-7 lg:border-e border-nz-outline-variant/75">
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none hidden lg:block absolute inset-y-6 end-0 w-px ${isBreak ? 'nz-spine-flow-gold' : 'nz-spine-flow-subtle'} nz-flow-d1`}
+          />
           {/* Mode Switcher */}
           <div className="nz-seg-group grid-cols-3 p-1 rounded-[var(--nz-radius-md)] bg-nz-surface/90 shadow-sm min-w-[290px]">
             <span
@@ -152,6 +189,7 @@ export function PomodoroView() {
                 <button
                   key={m.id}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => switchTimerMode(m.id)}
                   className={`nz-seg-btn px-3.5 py-1.5 rounded-[var(--nz-radius)] font-label text-[13px] font-medium whitespace-nowrap ${
                     active
@@ -174,7 +212,7 @@ export function PomodoroView() {
               aria-hidden="true"
               className={`pointer-events-none absolute -inset-6 rounded-full nz-focus-halo ${
                 isBreak ? 'nz-focus-halo-break' : ''
-              } ${timerRunning ? 'nz-focus-halo-active' : 'opacity-30 scale-95'}`}
+              } ${timerRunning ? 'nz-focus-halo-active' : 'opacity-45'}`}
             />
 
             {/* Calm expanding pulse ring while actively focusing */}
@@ -190,7 +228,7 @@ export function PomodoroView() {
             {/* Inner subtle glass dial backdrop */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-[16%] rounded-full bg-nz-surface-low/95 border border-nz-outline-variant/45 shadow-[inset_0_2px_24px_rgba(0,0,0,0.28)]"
+              className="pointer-events-none absolute inset-[16%] rounded-full bg-nz-surface-low/95 border border-nz-outline-variant/45 shadow-[inset_0_2px_18px_rgba(var(--nz-accent-rgb),0.08)] dark:shadow-[inset_0_2px_24px_rgba(0,0,0,0.28)]"
             />
 
             <svg viewBox="0 0 320 320" className="relative w-full h-full overflow-visible" aria-hidden="true">
@@ -203,8 +241,8 @@ export function PomodoroView() {
                 stroke={accentStroke}
                 strokeWidth="1"
                 strokeDasharray="2 14"
-                opacity={timerRunning ? 0.34 : 0.12}
-                className={`nz-focus-orbit ${timerRunning ? '' : 'nz-focus-orbit-paused'}`}
+                opacity={timerRunning ? 0.34 : 0.18}
+                className={timerRunning ? 'nz-focus-orbit' : 'nz-focus-orbit-idle'}
               />
 
               {/* 60 Precision dial ticks */}
@@ -329,7 +367,7 @@ export function PomodoroView() {
               type="button"
               onClick={resetTimer}
               title={isAr ? 'إعادة ضبط المؤقت' : 'Reset timer'}
-              className="w-12 h-12 rounded-full bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface hover:border-nz-outline active:scale-95 transition-all flex items-center justify-center"
+              className="nz-icon-btn-danger nz-icon-spin w-12 h-12 rounded-full bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant flex items-center justify-center"
             >
               <Icon name="restart_alt" size={19} />
             </button>
@@ -337,10 +375,10 @@ export function PomodoroView() {
             <button
               type="button"
               onClick={toggleTimerRunning}
-              className={`inline-flex items-center gap-2.5 px-9 py-3.5 rounded-full font-label text-[15px] font-semibold active:scale-[0.97] transition-all duration-200 ${
+              className={`inline-flex items-center gap-2.5 px-9 py-3.5 rounded-full font-label text-[15px] font-semibold ${
                 isBreak
-                  ? 'bg-gold text-nz-on-gold shadow-[0_8px_28px_rgba(var(--nz-gold-rgb),0.28)] hover:brightness-105'
-                  : 'bg-nz-primary text-nz-on-primary shadow-[0_8px_28px_rgba(var(--nz-accent-rgb),0.28)] hover:brightness-105'
+                  ? 'nz-btn-glow-gold bg-gold text-nz-on-gold shadow-[0_8px_28px_rgba(var(--nz-gold-rgb),0.28)]'
+                  : 'nz-btn-glow bg-nz-primary text-nz-on-primary shadow-[0_8px_28px_rgba(var(--nz-accent-rgb),0.28)]'
               }`}
             >
               <Icon name={timerRunning ? 'pause' : 'play_arrow'} size={20} />
@@ -351,7 +389,7 @@ export function PomodoroView() {
               type="button"
               onClick={() => extendTimerMinutes(5)}
               title={isAr ? 'إضافة 5 دقائق إضافية' : 'Add 5 extra minutes'}
-              className="h-12 px-3.5 rounded-full bg-nz-surface border border-nz-outline-variant font-mono text-[12px] font-semibold text-nz-on-surface-variant hover:text-nz-primary hover:border-nz-primary active:scale-95 transition-all flex items-center justify-center"
+              className="nz-glow-chip h-12 px-3.5 rounded-full bg-nz-surface border border-nz-outline-variant font-mono text-[12px] font-semibold text-nz-on-surface-variant hover:text-nz-primary flex items-center justify-center"
             >
               +5m
             </button>
@@ -360,7 +398,7 @@ export function PomodoroView() {
               type="button"
               onClick={() => completeTimerSession(true)}
               title={isAr ? 'إنهاء وتسجيل المدة المنقضية الآن' : 'Finish and log elapsed time now'}
-              className="w-12 h-12 rounded-full bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-primary hover:border-nz-primary active:scale-95 transition-all flex items-center justify-center"
+              className="nz-icon-btn w-12 h-12 rounded-full bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant flex items-center justify-center"
             >
               <Icon name="check" size={19} />
             </button>
@@ -369,7 +407,7 @@ export function PomodoroView() {
               <button
                 type="button"
                 onClick={() => switchTimerMode('focus')}
-                className="h-12 px-4 rounded-full bg-nz-surface border border-nz-primary/40 font-label text-[12.5px] font-semibold text-nz-primary hover:bg-nz-primary/12 active:scale-95 transition-all inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="nz-glow-chip h-12 px-4 rounded-full bg-nz-surface border border-nz-primary/40 font-label text-[12.5px] font-semibold text-nz-primary hover:bg-nz-primary/12 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
               >
                 <Icon name="arrow_forward" size={14} className="rtl:rotate-180" />
                 <span>{isAr ? 'تخطي الاستراحة' : 'Skip break'}</span>
@@ -383,12 +421,13 @@ export function PomodoroView() {
               <button
                 key={preset}
                 type="button"
+                aria-pressed={timerMode === 'focus' && focusMin === preset}
                 disabled={timerRunning}
                 onClick={() => {
                   setPomodoroDurations(preset, shortMin, longMin);
                   if (timerMode !== 'focus') switchTimerMode('focus');
                 }}
-                className={`px-2.5 py-1 rounded-[var(--nz-radius-sm)] border font-mono text-[11.5px] transition-colors ${
+                className={`nz-choice-btn px-2.5 py-1 rounded-[var(--nz-radius-sm)] border font-mono text-[11.5px] ${
                   timerMode === 'focus' && focusMin === preset
                     ? 'bg-nz-primary/15 border-nz-primary/55 text-nz-primary font-semibold'
                     : 'bg-nz-surface border-nz-outline-variant/75 text-nz-on-surface-variant hover:text-nz-on-surface disabled:opacity-45'
@@ -405,7 +444,7 @@ export function PomodoroView() {
                   setPomodoroDurations(linkedTask.durationMin, shortMin, longMin);
                   if (timerMode !== 'focus') switchTimerMode('focus');
                 }}
-                className="px-2.5 py-1 rounded-[var(--nz-radius-sm)] border border-gold/45 bg-gold/10 font-label text-[11.5px] text-gold hover:bg-gold/20 disabled:opacity-45 transition-colors"
+                className="nz-btn-gold px-2.5 py-1 rounded-[var(--nz-radius-sm)] border border-gold/45 bg-gold/10 font-label text-[11.5px] text-gold disabled:opacity-45"
               >
                 {isAr ? `مطابقة المهمة (${linkedTask.durationMin}د)` : `Match task (${linkedTask.durationMin}m)`}
               </button>
@@ -417,23 +456,27 @@ export function PomodoroView() {
               {[0, 1, 2, 3].map((idx) => (
                 <span
                   key={idx}
-                  className={`w-2 h-2 rounded-full ${
-                    idx < cycleCount ? 'bg-nz-primary' : 'bg-nz-surface-highest border border-nz-outline-variant'
+                  className={`w-2 h-2 rounded-full transition-colors ${
+                    idx < cycleCount
+                      ? 'bg-nz-primary'
+                      : idx === cycleCount
+                        ? 'bg-nz-primary/35 border border-nz-primary/65'
+                        : 'bg-nz-surface-highest border border-nz-outline-variant'
                   }`}
                 />
               ))}
             </div>
             <span>
               {isAr
-                ? `${4 - cycleCount} متبقية للاستراحة الطويلة · Space للتشغيل`
-                : `${4 - cycleCount} to long break · Space to toggle`}
+                ? `${4 - cycleCount} متبقية للاستراحة الطويلة`
+                : `${4 - cycleCount} sessions to long break`}
             </span>
           </div>
 
           {/* On-Page Timer Settings (per Stitch refinement) */}
           <div className="w-full max-w-2xl pt-5 border-t border-nz-outline-variant/75 flex flex-col gap-3.5">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-[16px] text-nz-on-surface">{isAr ? 'إعدادات المؤقت' : 'Timer Settings'}</h2>
+              <h2 className="font-display text-[16px] text-nz-on-surface">{isAr ? 'الضبط' : 'Settings'}</h2>
               <span className="font-label text-[11.5px] text-nz-on-surface-variant">{isAr ? 'يُحفظ تلقائياً' : 'Saved automatically'}</span>
             </div>
 
@@ -482,7 +525,7 @@ export function PomodoroView() {
                 role="switch"
                 aria-checked={data.preferences.autoStartBreaks}
                 onClick={() => updatePreferences({ autoStartBreaks: !data.preferences.autoStartBreaks })}
-                className="flex items-center gap-2.5"
+                className="nz-switch-row flex items-center gap-2.5 px-2 py-1 -mx-2 rounded-[var(--nz-radius)]"
               >
                 <span
                   data-checked={data.preferences.autoStartBreaks}
@@ -509,7 +552,7 @@ export function PomodoroView() {
                 <button
                   type="button"
                   onClick={() => playAlarmTone(data.preferences.alarmTone, 3)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12px] text-nz-primary hover:border-nz-primary"
+                  className="nz-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12px] text-nz-primary"
                 >
                   <Icon name="volume" size={13} />
                   <span>{isAr ? 'تجربة' : 'Test'}</span>
@@ -531,7 +574,7 @@ export function PomodoroView() {
                     voiceCueOnPomodoro: !(data.preferences.voiceCuesEnabled && data.preferences.voiceCueOnPomodoro),
                   })
                 }
-                className="flex items-center gap-2.5"
+                className="nz-switch-row flex items-center gap-2.5 px-2 py-1 -mx-2 rounded-[var(--nz-radius)]"
               >
                 <span
                   data-checked={data.preferences.voiceCuesEnabled && data.preferences.voiceCueOnPomodoro}
@@ -547,7 +590,7 @@ export function PomodoroView() {
               <button
                 type="button"
                 onClick={() => playVoiceCue('pomodoro-start', data.preferences, true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface border border-gold/40 font-label text-[12px] text-gold hover:bg-gold/10"
+                className="nz-btn-gold inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface border border-gold/40 font-label text-[12px] text-gold"
               >
                 <Icon name="play_arrow" size={13} />
                 <span>{isAr ? 'معاينة النغمة' : 'Preview sound'}</span>
@@ -563,8 +606,8 @@ export function PomodoroView() {
             <section className="pb-5 flex flex-col gap-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-primary">
-                    {isAr ? 'خطوات المهمة الحالية' : 'Current Task Steps'}
+                  <span className="font-label text-[12.5px] font-semibold text-nz-primary">
+                    {isAr ? 'الخطوات' : 'Steps'}
                   </span>
                   <h2 className="font-display text-[17px] text-nz-on-surface truncate mt-0.5">
                     {linkedTask.title}
@@ -574,7 +617,7 @@ export function PomodoroView() {
                   <button
                     type="button"
                     onClick={() => toggleTask(linkedTask.id)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant font-label text-[11.5px] text-nz-on-surface-variant hover:border-nz-primary hover:text-nz-primary transition-colors"
+                    className="nz-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant font-label text-[11.5px] text-nz-on-surface-variant hover:text-nz-primary"
                   >
                     <Icon name="check" size={12} />
                     <span>{isAr ? 'إكمال' : 'Done'}</span>
@@ -582,7 +625,7 @@ export function PomodoroView() {
                   <button
                     type="button"
                     onClick={() => setTaskDetailsId(linkedTask.id)}
-                    className="px-2 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] text-nz-on-surface-variant hover:text-nz-on-surface"
+                    className="nz-link-pill px-2 py-1 font-label text-[11.5px] text-nz-on-surface-variant hover:text-nz-primary"
                   >
                     {isAr ? 'التفاصيل' : 'Details'}
                   </button>
@@ -596,10 +639,10 @@ export function PomodoroView() {
                       key={st.id}
                       type="button"
                       onClick={() => toggleTaskSubtask(linkedTask.id, st.id)}
-                      className="flex items-center gap-2.5 py-1 px-1.5 -mx-1.5 rounded-[var(--nz-radius-sm)] hover:bg-nz-surface/50 text-start group transition-colors"
+                      className="nz-row-glow flex items-center gap-2.5 py-1 px-1.5 -mx-1.5 rounded-[var(--nz-radius-sm)] hover:bg-nz-surface/50 text-start group transition-colors"
                     >
                       <span
-                        className={`w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${
+                        className={`nz-dot-glow w-4 h-4 rounded-[var(--nz-radius-sm)] border flex items-center justify-center shrink-0 ${
                           st.done
                             ? 'bg-nz-primary border-nz-primary text-nz-on-primary'
                             : 'border-nz-outline-variant group-hover:border-nz-primary'
@@ -640,12 +683,12 @@ export function PomodoroView() {
                   value={quickStepDraft}
                   onChange={(e) => setQuickStepDraft(e.target.value)}
                   placeholder={isAr ? '+ أضف خطوة...' : '+ Add step...'}
-                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/80 font-body text-[12.5px] text-nz-on-surface placeholder:text-nz-on-surface-variant/75 focus:outline-none focus:border-nz-primary"
+                  className="nz-input-field flex-1 min-w-0 px-2.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/80 font-body text-[12.5px] text-nz-on-surface placeholder:text-nz-on-surface-variant/75 focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={!quickStepDraft.trim()}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12px] font-semibold text-nz-primary hover:border-nz-primary hover:bg-nz-primary/10 disabled:opacity-45 disabled:pointer-events-none transition-colors whitespace-nowrap shrink-0"
+                  className="nz-btn-secondary inline-flex items-center gap-1 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12px] font-semibold text-nz-primary hover:text-nz-primary disabled:opacity-45 disabled:pointer-events-none whitespace-nowrap shrink-0"
                 >
                   <Icon name="add" size={13} />
                   <span>{isAr ? 'إضافة' : 'Add'}</span>
@@ -658,8 +701,8 @@ export function PomodoroView() {
           <section className={`${linkedTask ? 'py-5' : 'pb-5'} flex flex-col gap-3`}>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <h2 className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-on-surface-variant">
-                  {isAr ? 'قائمة المهام المرتبطة' : 'Linked Task Queue'}
+                <h2 className="font-label text-[12.5px] font-semibold text-nz-on-surface-variant">
+                  {isAr ? 'المهام' : 'Task Queue'}
                 </h2>
                 <span className="font-mono text-[11.5px] text-nz-on-surface-variant tabular-nums">{openTasks.length}</span>
               </div>
@@ -667,7 +710,7 @@ export function PomodoroView() {
                 <button
                   type="button"
                   onClick={() => openAddTaskModal(todayISO)}
-                  className="inline-flex items-center gap-1 font-label text-[11.5px] font-medium text-nz-primary hover:underline"
+                  className="nz-link-pill px-2 py-0.5 inline-flex items-center gap-1 font-label text-[11.5px] font-medium text-nz-primary"
                 >
                   <Icon name="add" size={12} />
                   <span>{isAr ? 'مهمة' : 'Add task'}</span>
@@ -683,7 +726,7 @@ export function PomodoroView() {
                   value={queueFilter}
                   onChange={(e) => setQueueFilter(e.target.value)}
                   placeholder={isAr ? 'بحث في المهام...' : 'Filter linked tasks...'}
-                  className="w-full ps-8 pe-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/80 font-body text-[12px] text-nz-on-surface placeholder:text-nz-on-surface-variant/75 focus:outline-none focus:border-nz-primary"
+                  className="nz-input-field w-full ps-8 pe-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/80 font-body text-[12px] text-nz-on-surface placeholder:text-nz-on-surface-variant/75 focus:outline-none"
                 />
               </label>
             )}
@@ -706,6 +749,7 @@ export function PomodoroView() {
                 title={isAr ? 'لا توجد مهام مطابقة للبحث' : 'No matching tasks found'}
                 description={isAr ? 'جرّب عبارة أخرى أو امسح البحث.' : 'Try another search term or clear your filter.'}
                 actionLabel={isAr ? 'مسح البحث' : 'Clear search'}
+                actionTone="danger"
                 onAction={() => setQueueFilter('')}
               />
             ) : (
@@ -722,12 +766,12 @@ export function PomodoroView() {
                           onClick={() => toggleTask(t.id)}
                           aria-label={isAr ? 'إكمال المهمة' : 'Complete task'}
                           title={isAr ? 'إكمال المهمة' : 'Complete task'}
-                          className="w-4 h-4 rounded-full border border-nz-outline hover:border-nz-primary hover:bg-nz-primary/15 shrink-0 flex items-center justify-center transition-colors"
+                          className="nz-dot-glow w-4 h-4 rounded-full border border-nz-outline hover:border-nz-primary hover:bg-nz-primary/15 shrink-0 flex items-center justify-center"
                         />
                         <button
                           type="button"
                           onClick={() => setTimerTaskId(t.id)}
-                          className="flex items-center gap-2 min-w-0 flex-1 text-start"
+                          className="nz-row-glow px-1.5 py-1 rounded-[var(--nz-radius-sm)] flex items-center gap-2 min-w-0 flex-1 text-start"
                         >
                           <span className={`font-body text-[13px] truncate ${selected ? 'text-nz-primary font-medium' : 'text-nz-on-surface'}`}>
                             {t.title}
@@ -738,14 +782,14 @@ export function PomodoroView() {
                             </span>
                           )}
                           {selected && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-nz-primary shrink-0" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-nz-primary nz-focus-dot-live shrink-0" />
                           )}
                         </button>
                       </div>
                       <button
                         type="button"
                         onClick={() => setTaskDetailsId(t.id)}
-                        className="font-mono text-[11px] text-nz-on-surface-variant hover:text-nz-on-surface tabular-nums shrink-0"
+                        className="nz-link-pill px-1.5 py-0.5 font-mono text-[11px] text-nz-on-surface-variant hover:text-nz-primary tabular-nums shrink-0"
                       >
                         {t.durationMin}{isAr ? 'د' : 'm'}
                       </button>
@@ -760,8 +804,8 @@ export function PomodoroView() {
           <section className="pt-5 flex flex-col gap-3 flex-1">
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-on-surface-variant">
-                  {isAr ? 'سجل جلسات اليوم' : "Today's Session Log"}
+                <h2 className="font-label text-[12.5px] font-semibold text-nz-on-surface-variant">
+                  {isAr ? 'الجلسات' : 'Sessions'}
                 </h2>
                 <span className={`font-mono text-[11.5px] tabular-nums ${dailyTargetPct >= 100 ? 'text-gold font-semibold' : 'text-nz-primary'}`}>
                   {todayFocusMin}/{dailyFocusTarget}{isAr ? 'د' : 'm'}

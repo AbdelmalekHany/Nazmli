@@ -5,6 +5,7 @@ import { formatCountdown, formatHijriDate } from '../../utils/prayerTimes';
 import { localizeCategory } from '../../utils/i18n';
 import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
+import { PageContextBar } from '../PageContextBar';
 
 type TimelineRow =
   | { kind: 'prayer'; id: string; key: PrayerKey; label: string; time: string; min: number }
@@ -340,73 +341,94 @@ export function TodayView() {
   };
 
   return (
-    <div className="w-full h-full min-h-0 flex flex-col overflow-hidden">
-      {/* Unboxed Header with Progress Meter */}
-      <header className="flex flex-col md:flex-row md:items-end justify-between gap-3 pb-4 border-b border-nz-outline-variant/75">
-        <div className="flex flex-col gap-1 min-w-0">
-          <p className="flex flex-wrap items-center gap-x-2 font-body text-[13px] text-nz-on-surface-variant">
-            <span>
-              {todayLabel}
-              {data.preferences.islamicMode ? ` · ${hijri}` : ''} ·{' '}
-              {isAr
-                ? `تم إنجاز ${doneCount} من ${todayTasks.length}`
-                : `${doneCount} of ${todayTasks.length} tasks done`}
-              {totalScheduledMin > 0
-                ? ` · ${formatDuration(totalScheduledMin, isAr)} ${isAr ? 'مجدولة' : 'planned'}`
-                : ''}
-            </span>
-            {todayTasks.length > 0 && doneCount === todayTasks.length ? (
-              <span className="inline-flex items-center gap-1 font-label text-[12px] font-medium text-gold">
-                <Icon name="check_circle" size={13} />
-                {isAr ? 'أنجزت مهام اليوم' : 'All done for today'}
-              </span>
-            ) : (
-              <span className="font-mono text-[12px] text-nz-primary/90 tabular-nums">
-                {donePct}%
-              </span>
+    <div className="w-full h-full min-h-0 flex flex-col overflow-y-auto lg:overflow-hidden">
+      {/* Compact Context Bar */}
+      <PageContextBar
+        actions={
+          <>
+            {activeTask && !activeTask.completed && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTimerTaskId(activeTask.id);
+                  setActiveView('pomodoro');
+                }}
+                className="nz-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:text-nz-primary font-label text-[12.5px] font-medium whitespace-nowrap shrink-0"
+              >
+                <Icon name="play_arrow" size={14} />
+                <span className="hidden sm:inline">{isAr ? 'بدء التركيز' : 'Start Focus'}</span>
+              </button>
             )}
-          </p>
-          {/* Whisper-soft completion track */}
-          <div className="mt-2 h-[3px] w-full max-w-xs rounded-full bg-nz-surface-high/75 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-nz-primary/75 to-nz-primary transition-all duration-500 ease-out"
-              style={{ width: `${donePct}%` }}
-            />
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {activeTask && !activeTask.completed && (
             <button
               type="button"
-              onClick={() => {
-                setTimerTaskId(activeTask.id);
-                setActiveView('pomodoro');
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:border-nz-primary hover:text-nz-primary font-label text-[13px] font-medium transition-colors"
+              onClick={() => openAddTaskModal(todayISO)}
+              className="nz-btn-glow inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold whitespace-nowrap shrink-0"
             >
-              <Icon name="play_arrow" size={14} />
-              <span className="hidden sm:inline">{isAr ? 'بدء التركيز' : 'Start Focus'}</span>
+              <Icon name="add" size={15} />
+              <span>{isAr ? 'إضافة مهمة' : 'Add Task'}</span>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => openAddTaskModal(todayISO)}
-            className="nz-btn-glow inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold"
-          >
-            <Icon name="add" size={15} />
-            <span>{isAr ? 'إضافة مهمة' : 'Add Task'}</span>
-          </button>
-        </div>
-      </header>
+          </>
+        }
+      >
+        <span className="text-nz-on-surface font-medium">{todayLabel}</span>
+        {data.preferences.islamicMode && (
+          <>
+            <span className="text-nz-outline/65" aria-hidden="true">·</span>
+            <span>{hijri}</span>
+          </>
+        )}
+        <span className="text-nz-outline/65" aria-hidden="true">·</span>
+        <span className="tabular-nums">
+          <span className="text-nz-on-surface font-medium">{doneCount}</span>
+          {' / '}
+          {todayTasks.length}{' '}
+          {isAr ? 'مهمة' : 'done'}
+        </span>
+        {totalScheduledMin > 0 && (
+          <>
+            <span className="text-nz-outline/65" aria-hidden="true">·</span>
+            <span className="tabular-nums">
+              {formatDuration(totalScheduledMin, isAr)} {isAr ? 'مجدولة' : 'planned'}
+            </span>
+          </>
+        )}
+        {todayTasks.length > 0 && doneCount === todayTasks.length ? (
+          <>
+            <span className="text-nz-outline/65" aria-hidden="true">·</span>
+            <span className="inline-flex items-center gap-1 font-label text-[12px] font-medium text-gold">
+              <Icon name="check_circle" size={13} />
+              {isAr ? 'أنجزت مهام اليوم' : 'All done'}
+            </span>
+          </>
+        ) : (
+          <span className="inline-flex items-center gap-2 ms-1">
+            <span
+              className="h-[4px] w-16 sm:w-20 rounded-full bg-nz-surface-high overflow-hidden"
+              role="progressbar"
+              aria-valuenow={donePct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={isAr ? 'تقدم مهام اليوم' : 'Today task progress'}
+            >
+              <span
+                className="block h-full rounded-full bg-gradient-to-r from-nz-primary/80 to-nz-primary transition-all duration-500 ease-out"
+                style={{ width: `${donePct}%` }}
+              />
+            </span>
+            <span className="font-mono text-[11.5px] font-medium text-nz-primary tabular-nums">
+              {donePct}%
+            </span>
+          </span>
+        )}
+      </PageContextBar>
 
       {/* Full-Width Split Layout */}
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-hidden">
+      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 lg:min-h-0 lg:overflow-hidden">
         {/* LEFT: Spatial Day Timeline */}
-        <section className="lg:col-span-7 xl:col-span-8 flex flex-col min-w-0 min-h-0 overflow-hidden lg:pe-6 py-4 lg:border-e border-nz-outline-variant/75">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <span className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-on-surface-variant">
-              {isAr ? 'الجدول الزمني الكامل' : 'Day Timeline'}
+        <section className="lg:col-span-7 xl:col-span-8 flex flex-col min-w-0 lg:min-h-0 lg:overflow-hidden lg:pe-6 py-4 lg:border-e border-nz-outline-variant/75">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 mb-3">
+            <span className="font-label text-[12.5px] font-semibold text-nz-on-surface-variant">
+              {isAr ? 'الجدول' : 'Schedule'}
             </span>
             <span className="font-mono text-[11.5px] text-nz-on-surface-variant tabular-nums">
               {freeMinBeforeNextPrayer !== null && (
@@ -433,12 +455,13 @@ export function TodayView() {
               className="flex-1"
             />
           ) : (
-            <div className="relative flex-1 min-h-0 flex flex-col justify-between gap-0 overflow-hidden">
-              {/* Soft gradient vertical spine (8px px-2 + 50px time + 16px gap + 7px half-dot = 81px) */}
-              <div
-                className="absolute start-[81px] top-4 bottom-4 w-px bg-gradient-to-b from-nz-primary/40 via-nz-outline-variant/55 to-nz-outline-variant/25"
-                aria-hidden="true"
-              />
+            <div className="flex-1 lg:min-h-0 lg:overflow-y-auto pe-1 -me-1">
+              <div className="relative min-h-full flex flex-col justify-between gap-0">
+                {/* Soft gradient vertical spine with gentle traveling shimmer (8px px-2 + 50px time + 16px gap + 7px half-dot = 81px) */}
+                <div
+                  className="absolute start-[81px] top-4 bottom-4 w-px bg-gradient-to-b from-nz-primary/40 via-nz-outline-variant/55 to-nz-outline-variant/25 nz-spine-flow"
+                  aria-hidden="true"
+                />
 
               {timelineRows.map((row) => {
                 if (row.kind === 'now') {
@@ -453,7 +476,7 @@ export function TodayView() {
                       </span>
                       <span className="relative z-10 w-3.5 h-3.5 rounded-full bg-nz-primary nz-now-pulse shrink-0" />
                       <div className="flex-1 flex items-center gap-2.5">
-                        <div className="h-px flex-1 bg-gradient-to-r from-nz-primary/65 via-nz-primary/25 to-transparent rtl:bg-gradient-to-l" />
+                        <div className="h-px flex-1 bg-gradient-to-r from-nz-primary/65 via-nz-primary/25 to-transparent rtl:bg-gradient-to-l nz-now-beam" />
                         <span className="font-label text-[10.5px] font-semibold uppercase tracking-[0.12em] text-nz-primary/90 shrink-0">
                           {isAr ? 'الآن' : 'Now'}
                         </span>
@@ -504,7 +527,7 @@ export function TodayView() {
                         <button
                           type="button"
                           onClick={() => openAddTaskModal(todayISO, row.labelTime)}
-                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-[11px] font-label text-nz-on-surface-variant hover:text-nz-primary transition-all duration-150 shrink-0"
+                          className="nz-link-pill opacity-0 group-hover:opacity-100 focus:opacity-100 px-2 py-0.5 text-[11px] font-label text-nz-on-surface-variant hover:text-nz-primary transition-all duration-150 shrink-0"
                         >
                           {isAr ? `+ إضافة ${row.labelTime}` : `+ Schedule ${row.labelTime}`}
                         </button>
@@ -541,7 +564,7 @@ export function TodayView() {
                         isDrop
                           ? 'bg-nz-primary/14 ring-1 ring-inset ring-nz-primary/60'
                           : isNext
-                            ? 'bg-gold/[0.06] ring-1 ring-inset ring-gold/20'
+                            ? 'bg-gold/[0.06] ring-1 ring-inset ring-gold/25'
                             : isPast && isPrayed
                               ? 'opacity-65 hover:opacity-100 hover:bg-nz-surface/25'
                               : 'hover:bg-nz-surface/25'
@@ -559,7 +582,7 @@ export function TodayView() {
                           isPrayed
                             ? 'bg-nz-primary border-nz-primary nz-check-pop'
                             : isNext
-                              ? 'bg-gold border-gold shadow-[0_0_0_5px_rgba(var(--nz-gold-rgb),0.14)]'
+                              ? 'bg-gold border-gold'
                               : 'bg-nz-bg border-nz-outline-variant/80'
                         }`}
                       >
@@ -592,6 +615,7 @@ export function TodayView() {
                         {isPast ? (
                           <button
                             type="button"
+                            aria-pressed={isPrayed}
                             onClick={() => togglePrayerLogged(row.key)}
                             className={`nz-choice-btn px-2.5 py-1 rounded-full font-label text-[11.5px] font-medium shrink-0 inline-flex items-center gap-1 ${
                               isPrayed
@@ -687,9 +711,9 @@ export function TodayView() {
                           ? isAr ? 'تحديد كغير مكتملة' : 'Mark incomplete'
                           : isAr ? 'تحديد كمكتملة' : 'Mark complete'
                       }
-                      className={`relative z-10 w-3.5 h-3.5 rounded-full shrink-0 border flex items-center justify-center transition-all duration-200 ${
+                      className={`nz-dot-glow relative z-10 w-3.5 h-3.5 rounded-full shrink-0 border flex items-center justify-center ${
                         t.completed
-                          ? 'bg-nz-primary border-nz-primary text-nz-on-primary nz-check-pop'
+                          ? 'nz-dot-checked-glow bg-nz-primary border-nz-primary text-nz-on-primary nz-check-pop'
                           : t.failed
                             ? 'bg-nz-secondary-container border-nz-secondary'
                             : 'bg-nz-bg border-nz-primary/65 hover:border-nz-primary hover:bg-nz-primary/18'
@@ -743,7 +767,7 @@ export function TodayView() {
                               e.stopPropagation();
                               resolveTaskConflict(t);
                             }}
-                            className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-gold/15 border border-gold/40 font-label text-[11px] font-semibold text-gold hover:bg-gold/25 transition-colors"
+                            className="nz-btn-gold px-2 py-1 rounded-[var(--nz-radius-sm)] bg-gold/15 border border-gold/40 font-label text-[11px] font-semibold text-gold"
                           >
                             {isAr ? 'إصلاح الوقت' : 'Resolve'}
                           </button>
@@ -758,7 +782,7 @@ export function TodayView() {
                             }}
                             title={isAr ? 'بدء التركيز على هذه المهمة' : 'Focus on this task'}
                             aria-label={isAr ? 'بدء التركيز على هذه المهمة' : 'Focus on this task'}
-                            className="opacity-0 group-hover:opacity-100 focus:opacity-100 w-7 h-7 rounded-[var(--nz-radius-sm)] bg-nz-primary/15 text-nz-primary hover:bg-nz-primary hover:text-nz-on-primary flex items-center justify-center transition-all"
+                            className="nz-icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100 w-7 h-7 rounded-[var(--nz-radius-sm)] bg-nz-primary/15 border border-transparent text-nz-primary flex items-center justify-center"
                           >
                             <Icon name="play_arrow" size={13} />
                           </button>
@@ -769,7 +793,7 @@ export function TodayView() {
                             e.stopPropagation();
                             setTaskDetailsId(t.id);
                           }}
-                          className="font-label text-[11.5px] text-nz-on-surface-variant hover:text-nz-primary px-1.5 py-1 rounded-[var(--nz-radius-sm)]"
+                          className="nz-link-pill font-label text-[11.5px] text-nz-on-surface-variant hover:text-nz-primary px-2 py-1"
                         >
                           {isAr ? 'التفاصيل' : 'Details'}
                         </button>
@@ -778,16 +802,26 @@ export function TodayView() {
                   </div>
                 );
               })}
+              </div>
             </div>
           )}
         </section>
 
         {/* RIGHT: Inspector Panel (Active Task, Flexible Queue, Evening Review) */}
-        <aside className="lg:col-span-5 xl:col-span-4 lg:ps-6 py-4 flex flex-col min-w-0 min-h-0 divide-y divide-nz-outline-variant/75">
+        <aside className="lg:col-span-5 xl:col-span-4 lg:ps-6 py-4 flex flex-col min-w-0 lg:min-h-0 lg:overflow-y-auto divide-y divide-nz-outline-variant/75 border-t lg:border-t-0 border-nz-outline-variant/75">
           {/* Active Task */}
-          <section className="pb-3.5 flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <span className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-primary">
+          <section className="relative overflow-hidden pb-3.5 flex flex-col gap-2">
+            {activeTask && !activeTask.completed && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-6 -inset-x-4 h-24 bg-[radial-gradient(ellipse_65%_80%_at_20%_0%,rgba(var(--nz-accent-rgb),0.12),transparent_72%)]"
+              />
+            )}
+            <div className="relative flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 font-label text-[12.5px] font-semibold text-nz-primary">
+                {activeTask && !activeTask.completed && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-nz-primary nz-focus-dot-live" aria-hidden="true" />
+                )}
                 {isAr ? 'المهمة المحددة' : 'Active Task'}
               </span>
               {activeTask && (
@@ -830,10 +864,10 @@ export function TodayView() {
                         key={st.id}
                         type="button"
                         onClick={() => toggleTaskSubtask(activeTask.id, st.id)}
-                        className="flex items-center gap-2.5 py-1 text-start group"
+                        className="nz-row-glow flex items-center gap-2.5 py-1 px-1.5 -mx-1.5 rounded-[var(--nz-radius-sm)] hover:bg-nz-surface/65 text-start group transition-colors"
                       >
                         <span
-                          className={`w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${
+                          className={`nz-dot-glow w-4 h-4 rounded-[var(--nz-radius-sm)] border flex items-center justify-center shrink-0 ${
                             st.done
                               ? 'bg-nz-primary border-nz-primary text-nz-on-primary'
                               : 'border-nz-outline-variant group-hover:border-nz-primary'
@@ -869,12 +903,12 @@ export function TodayView() {
                       value={quickSubtask}
                       onChange={(e) => setQuickSubtask(e.target.value)}
                       placeholder={isAr ? '+ أضف خطوة فرعية...' : '+ Add a quick step...'}
-                      className="flex-1 min-w-0 px-2.5 py-1.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant/80 font-body text-[12.5px] text-nz-on-surface placeholder:text-nz-on-surface-variant/75 focus:outline-none focus:border-nz-primary"
+                      className="nz-input-field flex-1 min-w-0 px-2.5 py-1.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant/80 font-body text-[12.5px] text-nz-on-surface placeholder:text-nz-on-surface-variant/75 focus:outline-none"
                     />
                     {quickSubtask.trim() && (
                       <button
                         type="submit"
-                        className="px-2.5 py-1.5 rounded-[var(--nz-radius-sm)] bg-nz-primary/15 text-nz-primary font-label text-[11.5px] font-semibold hover:bg-nz-primary hover:text-nz-on-primary transition-colors"
+                        className="nz-glow-chip px-2.5 py-1.5 rounded-[var(--nz-radius-sm)] bg-nz-primary/15 border border-nz-primary/35 text-nz-primary font-label text-[11.5px] font-semibold hover:bg-nz-primary hover:text-nz-on-primary"
                       >
                         {isAr ? 'إضافة' : 'Add'}
                       </button>
@@ -889,7 +923,7 @@ export function TodayView() {
                       setTimerTaskId(activeTask.id);
                       setActiveView('pomodoro');
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold"
+                    className="nz-btn-glow inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold"
                   >
                     <Icon name="play_arrow" size={13} />
                     <span>{isAr ? 'تركيز' : 'Focus'}</span>
@@ -897,7 +931,7 @@ export function TodayView() {
                   <button
                     type="button"
                     onClick={() => toggleTask(activeTask.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface font-label text-[12.5px] font-medium hover:border-nz-primary"
+                    className="nz-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:text-nz-primary font-label text-[12.5px] font-medium"
                   >
                     <Icon name="check" size={13} />
                     <span>{activeTask.completed ? (isAr ? 'تراجع' : 'Undo') : isAr ? 'إكمال' : 'Complete'}</span>
@@ -905,7 +939,7 @@ export function TodayView() {
                   <button
                     type="button"
                     onClick={() => markTaskFailed(activeTask.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant font-label text-[12.5px] hover:border-nz-secondary hover:text-nz-secondary"
+                    className="nz-btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant font-label text-[12.5px]"
                   >
                     <Icon name="x_circle" size={13} />
                     <span>{activeTask.failed ? (isAr ? 'إعادة' : 'Reset') : isAr ? 'لم تنجز' : 'Fail'}</span>
@@ -913,7 +947,7 @@ export function TodayView() {
                   <button
                     type="button"
                     onClick={() => setTaskDetailsId(activeTask.id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-transparent border border-nz-outline-variant text-nz-on-surface-variant font-label text-[12.5px] hover:text-nz-on-surface"
+                    className="nz-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-transparent border border-nz-outline-variant text-nz-on-surface-variant font-label text-[12.5px]"
                   >
                     <span>{isAr ? 'التفاصيل' : 'Details'}</span>
                   </button>
@@ -951,8 +985,8 @@ export function TodayView() {
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-on-surface-variant">
-                  {isAr ? 'قائمة المهام المرنة' : 'Flexible Queue'}
+                <span className="font-label text-[12.5px] font-semibold text-nz-on-surface-variant">
+                  {isAr ? 'التالي' : 'Up Next'}
                 </span>
                 <span className="font-mono text-[11px] text-nz-on-surface-variant tabular-nums">
                   {flexibleTasks.length}
@@ -962,7 +996,7 @@ export function TodayView() {
                 <button
                   type="button"
                   onClick={autoScheduleFlexible}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-primary/12 border border-nz-primary/35 font-label text-[11px] font-semibold text-nz-primary hover:bg-nz-primary/20 transition-colors"
+                  className="nz-glow-chip inline-flex items-center gap-1 px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-primary/12 border border-nz-primary/35 font-label text-[11px] font-semibold text-nz-primary hover:bg-nz-primary/20"
                 >
                   <Icon name="bolt" size={11} />
                   <span>{isAr ? 'جدولة تلقائية' : 'Auto-schedule'}</span>
@@ -998,7 +1032,7 @@ export function TodayView() {
                       setDragTaskId(null);
                       setDropTargetKey(null);
                     }}
-                    className={`py-1.5 px-1.5 -mx-1.5 rounded-[var(--nz-radius-sm)] flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing transition-colors ${
+                    className={`nz-row-glow py-1.5 px-1.5 -mx-1.5 rounded-[var(--nz-radius-sm)] flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing ${
                       activeTask?.id === t.id ? 'bg-nz-surface' : 'hover:bg-nz-surface/40'
                     }`}
                   >
@@ -1015,8 +1049,10 @@ export function TodayView() {
                             ? isAr ? 'تحديد كغير مكتملة' : 'Mark incomplete'
                             : isAr ? 'تحديد كمكتملة' : 'Mark complete'
                         }
-                        className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${
-                          t.completed ? 'bg-nz-primary border-nz-primary text-nz-on-primary' : 'border-nz-outline'
+                        className={`nz-dot-glow w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${
+                          t.completed
+                            ? 'nz-dot-checked-glow bg-nz-primary border-nz-primary text-nz-on-primary'
+                            : 'border-nz-outline hover:border-nz-primary hover:bg-nz-primary/15'
                         }`}
                       >
                         {t.completed && <Icon name="check" size={10} />}
@@ -1035,7 +1071,7 @@ export function TodayView() {
                         e.stopPropagation();
                         setTaskDetailsId(t.id);
                       }}
-                      className="font-mono text-[11px] text-nz-on-surface-variant hover:text-nz-primary shrink-0"
+                      className="nz-link-pill px-1.5 py-0.5 font-mono text-[11px] text-nz-on-surface-variant hover:text-nz-primary shrink-0"
                     >
                       {formatDuration(t.durationMin, isAr)}
                     </button>
@@ -1048,13 +1084,13 @@ export function TodayView() {
           {/* Evening Review */}
           <section className="pt-3.5 flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <span className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-on-surface-variant">
-                {isAr ? 'المراجعة المسائية' : 'Evening Review'}
+              <span className="font-label text-[12.5px] font-semibold text-nz-on-surface-variant">
+                {isAr ? 'ملخص اليوم' : 'Wrap-Up'}
               </span>
               <button
                 type="button"
                 onClick={() => setDailyReviewOpen(true)}
-                className="font-label text-[12px] font-medium text-nz-primary hover:underline"
+                className="nz-link-pill px-2 py-0.5 font-label text-[12px] font-medium text-nz-primary"
               >
                 {isAr ? 'فتح المراجعة' : 'Open check-in'}
               </button>
@@ -1068,7 +1104,7 @@ export function TodayView() {
                   ? 'اكتب ملاحظة سريعة عمّا سار بشكل جيد اليوم وما تريد نقله للغد...'
                   : 'Write a quick note on what went well today and what to move to tomorrow...'
               }
-              className="w-full p-2.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/80 font-body text-[13px] text-nz-on-surface placeholder:text-nz-on-surface-variant/80 focus:outline-none focus:border-nz-primary resize-none"
+              className="nz-input-field w-full p-2.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/80 font-body text-[13px] text-nz-on-surface placeholder:text-nz-on-surface-variant/80 focus:outline-none resize-none"
             />
           </section>
         </aside>

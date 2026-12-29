@@ -12,7 +12,7 @@ import type {
   WeekStart,
 } from '../types/nazmli';
 import { calculatePrayerTimes } from '../utils/prayerTimes';
-import { hexToRgb, resolveThemeTokens } from '../utils/theme';
+import { hexToRgb, pickReadableInkOnColor, resolveThemeTokens } from '../utils/theme';
 import { CustomSelect } from './CustomSelect';
 import { TimePickerField } from './DateTimePickers';
 import { Icon } from './Icon';
@@ -439,7 +439,7 @@ export function FirstRunSetupModal() {
           {/* Delicate Rotating Geometric 8-Point Rosette */}
           <svg
             viewBox="0 0 220 220"
-            className="nz-rosette-idle pointer-events-none absolute -top-16 -end-16 w-[240px] h-[240px]"
+            className="pointer-events-none absolute -top-16 -end-16 w-[240px] h-[240px]"
             style={{ opacity: previewIsLight ? 0.1 : 0.085, color: previewAccentInk }}
           >
             <g fill="none" stroke="currentColor" strokeWidth="1">
@@ -713,7 +713,7 @@ export function FirstRunSetupModal() {
                   type="button"
                   disabled={finishing}
                   onClick={() => setSetupModalOpen(false)}
-                  className="font-label text-[12px] text-nz-on-surface-variant hover:text-nz-on-surface px-2.5 py-1.5 rounded-[var(--nz-radius-sm)] transition-colors whitespace-nowrap"
+                  className="nz-btn-ghost font-label text-[12px] text-nz-on-surface-variant px-2.5 py-1.5 rounded-[var(--nz-radius-sm)] whitespace-nowrap"
                 >
                   {isAr ? 'تخطي الإعداد' : 'Skip setup'}
                 </button>
@@ -722,7 +722,7 @@ export function FirstRunSetupModal() {
                   disabled={finishing}
                   onClick={() => setSetupModalOpen(false)}
                   aria-label={isAr ? 'إغلاق' : 'Close'}
-                  className="w-8 h-8 rounded-[var(--nz-radius)] flex items-center justify-center text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high transition-colors"
+                  className="nz-icon-btn nz-icon-spin w-8 h-8 rounded-[var(--nz-radius)] border border-transparent flex items-center justify-center text-nz-on-surface-variant"
                 >
                   <Icon name="close" size={16} />
                 </button>
@@ -740,12 +740,12 @@ export function FirstRunSetupModal() {
                       key={s.id}
                       type="button"
                       onClick={() => goToStep(s.id)}
-                      className={`flex items-center justify-center gap-1.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] transition-colors whitespace-nowrap ${
+                      className={`nz-link-pill flex items-center justify-center gap-1.5 py-1 px-1.5 font-label text-[11.5px] whitespace-nowrap ${
                         active
                           ? 'text-nz-primary font-semibold'
                           : done
                             ? 'text-nz-on-surface hover:text-nz-primary'
-                            : 'text-nz-on-surface-variant/70 hover:text-nz-on-surface'
+                            : 'text-nz-on-surface-variant/75 hover:text-nz-on-surface'
                       }`}
                     >
                       <span
@@ -824,11 +824,12 @@ export function FirstRunSetupModal() {
                     <div className="grid grid-cols-2 gap-2.5">
                       <button
                         type="button"
+                        aria-pressed={lang === 'en'}
                         onClick={() => setLang('en')}
                         className={`nz-choice-btn p-3 rounded-[var(--nz-radius-md)] border text-start flex items-center justify-between ${
                           lang === 'en'
                             ? 'bg-nz-primary/12 border-nz-primary text-nz-on-surface shadow-[0_0_16px_-6px_rgba(var(--nz-accent-rgb),0.4)]'
-                            : 'bg-nz-surface/65 border-nz-outline-variant/65 text-nz-on-surface-variant hover:border-nz-outline hover:text-nz-on-surface'
+                            : 'bg-nz-surface/65 border-nz-outline-variant/65 text-nz-on-surface-variant'
                         }`}
                       >
                         <div>
@@ -839,11 +840,12 @@ export function FirstRunSetupModal() {
                       </button>
                       <button
                         type="button"
+                        aria-pressed={lang === 'ar'}
                         onClick={() => setLang('ar')}
                         className={`nz-choice-btn p-3 rounded-[var(--nz-radius-md)] border text-start flex items-center justify-between ${
                           lang === 'ar'
                             ? 'bg-nz-primary/12 border-nz-primary text-nz-on-surface shadow-[0_0_16px_-6px_rgba(var(--nz-accent-rgb),0.4)]'
-                            : 'bg-nz-surface/65 border-nz-outline-variant/65 text-nz-on-surface-variant hover:border-nz-outline hover:text-nz-on-surface'
+                            : 'bg-nz-surface/65 border-nz-outline-variant/65 text-nz-on-surface-variant'
                         }`}
                       >
                         <div>
@@ -870,7 +872,7 @@ export function FirstRunSetupModal() {
                             goToStep(2);
                           }
                         }}
-                        className="px-3.5 py-2.5 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant/85 font-body text-[14px] text-nz-on-surface placeholder:text-nz-outline focus:outline-none focus:border-nz-primary focus:shadow-[0_0_0_3px_rgba(var(--nz-accent-rgb),0.14)] transition-[border-color,box-shadow]"
+                        className="nz-input-field px-3.5 py-2.5 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant/85 font-body text-[14px] text-nz-on-surface placeholder:text-nz-outline"
                       />
                     </label>
 
@@ -892,8 +894,7 @@ export function FirstRunSetupModal() {
                           </span>
                           <div className="flex flex-wrap items-center gap-2.5">
                             {BG_PRESETS.map((preset) => {
-                              const selected = bgColor.toLowerCase() === preset.hex.toLowerCase();
-                              const isLightSwatch = preset.mode === 'light';
+                              const selected = resolvedTokens.bg.toLowerCase() === preset.hex.toLowerCase();
                               return (
                                 <button
                                   key={preset.name}
@@ -905,19 +906,18 @@ export function FirstRunSetupModal() {
                                     setBgPresetName(preset.name);
                                     setTheme(preset.mode);
                                   }}
-                                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform hover:scale-110 ${
+                                  className={`nz-swatch-btn w-8 h-8 rounded-full flex items-center justify-center ${
                                     selected
                                       ? 'ring-2 ring-nz-primary ring-offset-2 ring-offset-nz-surface-low'
                                       : 'border border-nz-outline-variant/85'
                                   }`}
-                                  style={{ backgroundColor: preset.hex }}
+                                  style={{ backgroundColor: preset.hex, color: pickReadableInkOnColor(preset.hex) }}
                                 >
                                   {selected && (
                                     <Icon
                                       name="check"
                                       size={13}
                                       strokeWidth={2.8}
-                                      className={isLightSwatch ? 'text-[#131d1b]' : 'text-[#eaf2ef]'}
                                     />
                                   )}
                                 </button>
@@ -932,7 +932,7 @@ export function FirstRunSetupModal() {
                           </span>
                           <div className="flex flex-wrap items-center gap-2.5">
                             {ACCENT_PRESETS.map((preset) => {
-                              const selected = accentColor.toLowerCase() === preset.hex.toLowerCase();
+                              const selected = resolvedTokens.primaryContainer.toLowerCase() === preset.hex.toLowerCase();
                               return (
                                 <button
                                   key={preset.name}
@@ -943,14 +943,14 @@ export function FirstRunSetupModal() {
                                     setAccentColor(preset.hex);
                                     setAccentPresetName(preset.name);
                                   }}
-                                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform hover:scale-110 ${
+                                  className={`nz-swatch-btn w-8 h-8 rounded-full flex items-center justify-center ${
                                     selected
                                       ? 'ring-2 ring-nz-on-surface ring-offset-2 ring-offset-nz-surface-low'
-                                      : 'border border-white/15'
+                                      : 'border border-nz-outline-variant/70'
                                   }`}
-                                  style={{ backgroundColor: preset.hex }}
+                                  style={{ backgroundColor: preset.hex, color: pickReadableInkOnColor(preset.hex) }}
                                 >
-                                  {selected && <Icon name="check" size={13} strokeWidth={2.8} className="text-[#0c1614]" />}
+                                  {selected && <Icon name="check" size={13} strokeWidth={2.8} />}
                                 </button>
                               );
                             })}
@@ -982,6 +982,7 @@ export function FirstRunSetupModal() {
                           <button
                             key={p.id}
                             type="button"
+                            aria-pressed={active}
                             onClick={() => {
                               setDailyFocusTarget(p.daily);
                               setWeeklyGoal(p.weekly);
@@ -989,7 +990,7 @@ export function FirstRunSetupModal() {
                             className={`nz-choice-btn rounded-[var(--nz-radius)] border px-2.5 py-2 text-center ${
                               active
                                 ? 'bg-nz-primary/12 border-nz-primary text-nz-primary'
-                                : 'bg-nz-surface/60 border-nz-outline-variant/60 text-nz-on-surface-variant hover:text-nz-on-surface hover:border-nz-outline'
+                                : 'bg-nz-surface/60 border-nz-outline-variant/60 text-nz-on-surface-variant'
                             }`}
                           >
                             <div className="font-label text-[12.5px] font-semibold">
@@ -1059,11 +1060,12 @@ export function FirstRunSetupModal() {
                             type="button"
                             role="radio"
                             aria-checked={weekStartsOn === opt.value}
+                            aria-pressed={weekStartsOn === opt.value}
                             onClick={() => setWeekStartsOn(opt.value)}
-                            className={`nz-seg-btn py-2 font-label text-[12.5px] font-medium whitespace-nowrap ${
+                            className={`nz-seg-btn rounded-[var(--nz-radius-sm)] py-2 font-label text-[12.5px] font-medium whitespace-nowrap ${
                               weekStartsOn === opt.value
                                 ? 'text-nz-primary font-semibold'
-                                : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                                : 'text-nz-on-surface-variant'
                             }`}
                           >
                             {opt.label}
@@ -1111,7 +1113,7 @@ export function FirstRunSetupModal() {
                         role="switch"
                         aria-checked={notificationsEnabled}
                         onClick={() => setNotificationsEnabled((v) => !v)}
-                        className="py-3 flex items-center justify-between gap-3 text-start"
+                        className="nz-switch-row py-3 px-2 -mx-2 rounded-[var(--nz-radius)] flex items-center justify-between gap-3 text-start"
                       >
                         <div className="min-w-0">
                           <div className="font-label text-[13px] font-medium text-nz-on-surface">
@@ -1147,10 +1149,10 @@ export function FirstRunSetupModal() {
                       role="switch"
                       aria-checked={islamic}
                       onClick={() => setIslamic((v) => !v)}
-                      className={`rounded-[var(--nz-radius-md)] border px-3.5 py-3 flex items-center justify-between gap-3 text-start transition-colors ${
+                      className={`nz-glow-chip rounded-[var(--nz-radius-md)] border px-3.5 py-3 flex items-center justify-between gap-3 text-start ${
                         islamic
                           ? 'bg-nz-primary/[0.08] border-nz-primary/45'
-                          : 'bg-nz-surface/65 border-nz-outline-variant/65'
+                          : 'bg-nz-surface/65 border-nz-outline-variant/65 hover:border-nz-primary/40'
                       }`}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -1228,8 +1230,9 @@ export function FirstRunSetupModal() {
                             />
                             <button
                               type="button"
+                              aria-pressed={asrMethod === 'shafi'}
                               onClick={() => setAsrMethod('shafi')}
-                              className={`nz-seg-btn px-3 py-1 font-label text-[11.5px] ${
+                              className={`nz-seg-btn rounded-[var(--nz-radius-sm)] px-3 py-1 font-label text-[11.5px] ${
                                 asrMethod === 'shafi' ? 'text-nz-primary font-semibold' : 'text-nz-on-surface-variant'
                               }`}
                             >
@@ -1237,8 +1240,9 @@ export function FirstRunSetupModal() {
                             </button>
                             <button
                               type="button"
+                              aria-pressed={asrMethod === 'hanafi'}
                               onClick={() => setAsrMethod('hanafi')}
-                              className={`nz-seg-btn px-3 py-1 font-label text-[11.5px] ${
+                              className={`nz-seg-btn rounded-[var(--nz-radius-sm)] px-3 py-1 font-label text-[11.5px] ${
                                 asrMethod === 'hanafi' ? 'text-nz-primary font-semibold' : 'text-nz-on-surface-variant'
                               }`}
                             >
@@ -1281,7 +1285,7 @@ export function FirstRunSetupModal() {
                           role="switch"
                           aria-checked={gentleReminders}
                           onClick={() => setGentleReminders((v) => !v)}
-                          className="pt-3 border-t border-nz-outline-variant/45 flex items-center justify-between gap-3 text-start"
+                          className="nz-switch-row pt-3 pb-2 px-2 -mx-2 rounded-[var(--nz-radius)] border-t border-nz-outline-variant/45 flex items-center justify-between gap-3 text-start"
                         >
                           <div className="min-w-0">
                             <div className="font-label text-[12.5px] font-medium text-nz-on-surface">
@@ -1369,11 +1373,12 @@ export function FirstRunSetupModal() {
                           type="button"
                           role="switch"
                           aria-checked={desktopIslandEnabled}
+                          data-checked={desktopIslandEnabled}
                           aria-label={isAr ? 'تفعيل الجزيرة العائمة' : 'Enable Desktop Island'}
                           onClick={() => setDesktopIslandEnabled((enabled) => !enabled)}
                           className="nz-switch-track w-9 h-5 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
                         >
-                          <span data-checked={desktopIslandEnabled} className="nz-switch-knob w-4 h-4" />
+                          <span className="nz-switch-knob w-4 h-4" />
                         </button>
                       </div>
                       <label className="flex flex-col gap-1">
@@ -1486,7 +1491,7 @@ export function FirstRunSetupModal() {
                 <button
                   type="button"
                   onClick={() => goToStep((step - 1) as SetupStep)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--nz-radius)] font-label text-[12.5px] text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high transition-colors"
+                  className="nz-btn-ghost inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--nz-radius)] font-label text-[12.5px] text-nz-on-surface-variant"
                 >
                   <Icon name="chevron_left" size={14} className="rtl:rotate-180" />
                   <span>{isAr ? 'رجوع' : 'Back'}</span>

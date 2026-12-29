@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNazmli } from '../../context/NazmliContext';
-import { getTodayISO } from '../../data/defaults';
-import type { TaskCategory, TaskPriority } from '../../types/nazmli';
+import { timeStringToMinutes, useNazmli } from '../../context/NazmliContext';
+import type { PrayerKey, TaskCategory, TaskItem, TaskPriority } from '../../types/nazmli';
 import {
   type AssistantChatMessage,
   NazmliAssistantEngine,
@@ -11,11 +10,14 @@ import {
   interpretAssistantRequest,
   isAssistantAIConfigured,
 } from '../../utils/assistantInterpreter';
+import { calculatePrayerTimes, formatHijriDate } from '../../utils/prayerTimes';
 import { CustomSelect } from '../CustomSelect';
 import { DatePickerField, TimePickerField } from '../DateTimePickers';
 import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
 import { NumberStepper } from '../NumberStepper';
+import { PageContextBar } from '../PageContextBar';
+import { RosetteWatermark } from '../RosetteWatermark';
 
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEKDAY_SHORT_AR = ['أحد', 'إثن', 'ثلا', 'أرب', 'خمي', 'جمع', 'سبت'];
@@ -33,10 +35,33 @@ function toISODate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function minutesToHHMM(totalMin: number): string {
+  const clamped = ((Math.round(totalMin) % 1440) + 1440) % 1440;
+  const h = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function findEarliestClearSlot(
+  durationMin: number,
+  earliestStart: number,
+  busy: Array<{ start: number; end: number }>,
+  latestEnd = 23 * 60 + 30
+): number | null {
+  let cursor = Math.ceil(earliestStart / 5) * 5;
+  for (const block of busy) {
+    if (block.end <= cursor) continue;
+    if (cursor + durationMin <= block.start) return cursor;
+    cursor = Math.max(cursor, Math.ceil(block.end / 5) * 5);
+  }
+  return cursor + durationMin <= latestEnd ? cursor : null;
+}
+
 export function PlannerView() {
   const {
     data,
     prayers,
+    todayISO,
     addTask,
     updateTask,
     toggleTask,
@@ -48,6 +73,7 @@ export function PlannerView() {
     pauseFocusSession,
     setActiveView,
     setTaskDetailsId,
+    setTimerTaskId,
     openAddTaskModal,
     updateWorkingHours,
     plannerAssistantFocusTick,
@@ -55,13 +81,14 @@ export function PlannerView() {
   } = useNazmli();
 
   const isAr = data.preferences.language === 'ar';
-  const todayISO = getTodayISO();
   const [selectedDate, setSelectedDate] = useState(todayISO);
   const [monthOffset, setMonthOffset] = useState(0);
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [dropDateIso, setDropDateIso] = useState<string | null>(null);
+  const [dropPrayerKey, setDropPrayerKey] = useState<PrayerKey | null>(null);
 
   // Gemini translates English requests into commands; the local engine validates and executes them.
+  const assistantSectionRef = useRef<HTMLElement>(null);
   const assistantInputRef = useRef<HTMLInputElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const dataRef = useRef(data);
@@ -149,7 +176,10 @@ export function PlannerView() {
   useEffect(() => {
     if (plannerAssistantFocusTick > 0) {
       setAssistantOpen(true);
-      window.setTimeout(() => assistantInputRef.current?.focus(), 60);
+      window.setTimeout(() => {
+        assistantSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        assistantInputRef.current?.focus();
+      }, 60);
     }
   }, [plannerAssistantFocusTick]);
 
@@ -299,20 +329,169 @@ export function PlannerView() {
     };
   }, [data.tasks, selectedDate]);
 
-  const selectedDateLabel = useMemo(() => {
+  const selectedDateObj = useMemo(() => {
     const [y, m, d] = selectedDate.split('-').map(Number);
-    return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString(isAr ? 'ar-EG' : 'en-US', {
+    return new Date(y || new Date().getFullYear(), (m || 1) - 1, d || 1, 12, 0, 0);
+  }, [selectedDate]);
+
+  const selectedDateLabel = useMemo(() => {
+    return selectedDateObj.toLocaleDateString(isAr ? 'ar-EG' : 'en-US', {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
     });
-  }, [selectedDate, isAr]);
+  }, [selectedDateObj, isAr]);
+
+  const selectedIsFriday = selectedDateObj.getDay() === 5;
+  const selectedHijriLabel = useMemo(
+    () => formatHijriDate(data.preferences.language, selectedDateObj),
+    [data.preferences.language, selectedDateObj]
+  );
+
+  const selectedDayPrayers = useMemo(
+    () =>
+      calculatePrayerTimes({
+        date: selectedDateObj,
+        city: data.preferences.city,
+        customLat: data.preferences.customLat,
+        customLng: data.preferences.customLng,
+        customTimezone: data.preferences.customTimezone,
+        method: data.preferences.calculationMethod,
+        asrMethod: data.preferences.asrMethod,
+      }),
+    [
+      selectedDateObj,
+      data.preferences.city,
+      data.preferences.customLat,
+      data.preferences.customLng,
+      data.preferences.customTimezone,
+      data.preferences.calculationMethod,
+      data.preferences.asrMethod,
+    ]
+  );
+
+  const selectedDayPrayerSlots = useMemo(() => {
+    const logged = new Set(data.prayedByDate[selectedDate] ?? []);
+    const defs: Array<{ key: PrayerKey; label: string; time: string }> = [
+      { key: 'fajr', label: isAr ? 'الفجر' : 'Fajr', time: selectedDayPrayers.fajr },
+      { key: 'dhuhr', label: isAr ? 'الظهر' : 'Dhuhr', time: selectedDayPrayers.dhuhr },
+      { key: 'asr', label: isAr ? 'العصر' : 'Asr', time: selectedDayPrayers.asr },
+      { key: 'maghrib', label: isAr ? 'المغرب' : 'Maghrib', time: selectedDayPrayers.maghrib },
+      { key: 'isha', label: isAr ? 'العشاء' : 'Isha', time: selectedDayPrayers.isha },
+    ];
+    return defs.map((d) => {
+      const min = timeStringToMinutes(d.time);
+      return {
+        ...d,
+        min,
+        afterTime: minutesToHHMM(min + 20),
+        isLogged: logged.has(d.key),
+      };
+    });
+  }, [data.prayedByDate, selectedDate, selectedDayPrayers, isAr]);
+
+  const unscheduledForSelected = useMemo(
+    () =>
+      selectedAgenda
+        .filter((t) => !t.completed && !t.failed && !t.startTime)
+        .sort((a, b) => {
+          const score = (p: TaskPriority) => (p === 'high' ? 3 : p === 'medium' ? 2 : 1);
+          return score(b.priority) - score(a.priority);
+        }),
+    [selectedAgenda]
+  );
+
+  const getSelectedDayBusyIntervals = (excludeTaskId?: string) => {
+    const busy: Array<{ start: number; end: number }> = [];
+    if (data.preferences.islamicMode) {
+      selectedDayPrayerSlots.forEach((p) => {
+        busy.push({ start: p.min, end: p.min + 20 });
+      });
+    }
+    selectedAgenda.forEach((t) => {
+      if (t.completed || t.failed || t.id === excludeTaskId || !t.startTime) return;
+      const start = timeStringToMinutes(t.startTime);
+      busy.push({ start, end: start + Math.max(5, Number(t.durationMin) || 30) });
+    });
+    return busy.sort((a, b) => a.start - b.start);
+  };
+
+  const getOverlappingPrayer = (task: TaskItem) => {
+    if (!data.preferences.islamicMode || task.completed || task.failed || !task.startTime) return null;
+    const start = timeStringToMinutes(task.startTime);
+    const end = start + Math.max(5, Number(task.durationMin) || 30);
+    return selectedDayPrayerSlots.find((p) => start < p.min + 15 && end > p.min) ?? null;
+  };
+
+  const shiftTaskClearOfPrayer = (task: TaskItem) => {
+    const prevTime = task.startTime;
+    const currentStart = task.startTime ? timeStringToMinutes(task.startTime) : 9 * 60;
+    const dur = Math.max(5, Number(task.durationMin) || 30);
+    const busy = getSelectedDayBusyIntervals(task.id);
+    const workStart = timeStringToMinutes(data.workingHours.start || '09:00');
+    const slot =
+      findEarliestClearSlot(dur, currentStart + 5, busy) ??
+      findEarliestClearSlot(dur, workStart, busy);
+    if (slot === null) {
+      showToast(
+        isAr ? 'لا توجد فترة فارغة كافية في هذا اليوم.' : 'No clear slot left on this day.',
+        'warning'
+      );
+      return;
+    }
+    const nextTime = minutesToHHMM(slot);
+    updateTask(task.id, { startTime: nextTime });
+    showToast(
+      isAr ? `تم نقل "${task.title}" إلى ${nextTime}` : `Shifted "${task.title}" to ${nextTime}`,
+      'success',
+      {
+        undoLabel: isAr ? 'تراجع' : 'Undo',
+        onUndo: () => updateTask(task.id, { startTime: prevTime }),
+      }
+    );
+  };
+
+  const autoScheduleForSelectedDate = () => {
+    if (unscheduledForSelected.length === 0) return;
+    const workStart = timeStringToMinutes(data.workingHours.start || '09:00');
+    const busy = getSelectedDayBusyIntervals();
+    const placed: Array<{ id: string; time: string }> = [];
+
+    for (const task of unscheduledForSelected) {
+      const dur = Math.max(5, Number(task.durationMin) || 30);
+      const slot = findEarliestClearSlot(dur, workStart, busy);
+      if (slot === null) continue;
+      placed.push({ id: task.id, time: minutesToHHMM(slot) });
+      busy.push({ start: slot, end: slot + dur + 5 });
+      busy.sort((a, b) => a.start - b.start);
+    }
+
+    if (placed.length === 0) {
+      showToast(
+        isAr ? 'لا توجد مساحات فارغة متبقية في هذا اليوم.' : 'No open slots left on this day.',
+        'warning'
+      );
+      return;
+    }
+
+    placed.forEach((p) => updateTask(p.id, { startTime: p.time }));
+    showToast(
+      isAr
+        ? `تمت جدولة ${placed.length} مهمة تلقائياً ليوم ${selectedDateLabel}`
+        : `Scheduled ${placed.length} task${placed.length === 1 ? '' : 's'} around prayers & fixed blocks`,
+      'success',
+      {
+        undoLabel: isAr ? 'تراجع' : 'Undo',
+        onUndo: () => placed.forEach((p) => updateTask(p.id, { startTime: undefined })),
+      }
+    );
+  };
 
   const openMinutes = useMemo(() => {
     const [sh, sm] = data.workingHours.start.split(':').map(Number);
     const [eh, em] = data.workingHours.end.split(':').map(Number);
     const total = Math.max(0, eh * 60 + em - (sh * 60 + sm));
-    const used = selectedAgenda.filter((t) => !t.completed).reduce((acc, t) => acc + t.durationMin, 0);
+    const used = selectedAgenda.filter((t) => !t.completed && !t.failed).reduce((acc, t) => acc + t.durationMin, 0);
     return Math.max(0, total - used);
   }, [data.workingHours, selectedAgenda]);
 
@@ -326,28 +505,107 @@ export function PlannerView() {
 
   return (
     <div className="w-full min-h-full flex flex-col">
-      {/* Header */}
-      <header className="pb-3 border-b border-nz-outline-variant/75 flex items-end justify-between gap-3">
-        <div>
-          <p className="font-body text-[13px] text-nz-on-surface-variant">
-            {isAr
-              ? 'جدوِل المهام، راجع ساعاتك المتاحة، واسحب المهام لأي يوم لإعادة جدولتها.'
-              : 'Schedule tasks, check open hours, and drag any task onto a calendar day to reschedule.'}
-          </p>
-        </div>
-      </header>
+      {/* Compact Context Bar */}
+      <PageContextBar
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setAssistantOpen((prev) => {
+                  const next = !prev;
+                  if (next) {
+                    window.setTimeout(() => {
+                      assistantSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                      assistantInputRef.current?.focus();
+                    }, 60);
+                  }
+                  return next;
+                });
+              }}
+              aria-expanded={assistantOpen}
+              data-active={assistantOpen}
+              className="group nz-ask-trigger inline-flex items-center gap-2 ps-1.5 pe-3 py-1 rounded-[var(--nz-radius)] font-label text-[12.5px] font-semibold whitespace-nowrap shrink-0"
+            >
+              <span className="nz-ask-emblem w-6 h-6 rounded-[var(--nz-radius-sm)] flex items-center justify-center shrink-0">
+                <Icon name="ai-assistant" size={14} />
+              </span>
+              <span>{isAr ? 'اسأل المساعد' : 'Ask Assistant'}</span>
+              <span
+                aria-hidden="true"
+                className={`w-1.5 h-1.5 rounded-full transition-colors ${
+                  assistantOpen ? 'bg-nz-primary' : 'bg-gold/80'
+                }`}
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => openAddTaskModal(selectedDate)}
+              className="nz-btn-glow inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold whitespace-nowrap shrink-0"
+            >
+              <Icon name="add" size={15} />
+              <span>{isAr ? 'إضافة مهمة' : 'Add Task'}</span>
+            </button>
+          </>
+        }
+      >
+        <span className="text-nz-on-surface font-medium">{selectedDateLabel}</span>
+        {data.preferences.islamicMode && (
+          <>
+            <span className="text-nz-outline/65" aria-hidden="true">·</span>
+            <span>{selectedHijriLabel}</span>
+            {selectedIsFriday && (
+              <>
+                <span className="text-nz-outline/65" aria-hidden="true">·</span>
+                <span className="text-gold font-medium">{isAr ? 'الجمعة' : "Jumu'ah"}</span>
+              </>
+            )}
+          </>
+        )}
+        <span className="text-nz-outline/65" aria-hidden="true">·</span>
+        <span className="tabular-nums">
+          <span className="text-nz-on-surface font-medium">
+            {openMinutes >= 60
+              ? isAr
+                ? `${Math.floor(openMinutes / 60)}س${openMinutes % 60 ? ` ${openMinutes % 60}د` : ''}`
+                : `${Math.floor(openMinutes / 60)}h${openMinutes % 60 ? ` ${openMinutes % 60}m` : ''}`
+              : isAr
+                ? `${openMinutes}د`
+                : `${openMinutes}m`}
+          </span>{' '}
+          {isAr ? 'متاحة' : 'open'}
+        </span>
+        {unscheduledTasks.totalCount > 0 && (
+          <>
+            <span className="text-nz-outline/65" aria-hidden="true">·</span>
+            <span className="tabular-nums">
+              <span className="text-nz-on-surface font-medium">{unscheduledTasks.totalCount}</span>{' '}
+              {isAr ? 'غير مجدولة' : 'unscheduled'}
+            </span>
+          </>
+        )}
+        <span className="hidden xl:inline text-nz-outline/65" aria-hidden="true">·</span>
+        <span className="hidden xl:inline text-nz-on-surface-variant/85">
+          {isAr ? 'اسحب أي مهمة إلى يوم في التقويم لإعادة جدولتها' : 'Drag any task onto a day to reschedule'}
+        </span>
+      </PageContextBar>
 
       {/* Split Layout */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
         {/* LEFT COLUMN: Add a Task (primary), Available Time (hairline), Assistant (collapsible), Unscheduled Tasks (calm anchor) */}
-        <div className="lg:col-span-5 lg:pe-6 py-3.5 flex flex-col gap-4 min-w-0">
+        <div className="relative lg:col-span-5 lg:pe-6 py-3.5 flex flex-col gap-4 min-w-0 lg:border-e border-nz-outline-variant/65">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none hidden lg:block absolute inset-y-4 end-0 w-px nz-spine-flow-subtle nz-flow-d1"
+          />
           {/* 1. Add a Task (primary action panel) */}
-          <section className="p-4 rounded-[var(--nz-radius-md)] bg-nz-surface-low/95 border border-nz-outline-variant/85 flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
+          <section className="relative overflow-hidden p-4 rounded-[var(--nz-radius-md)] bg-nz-surface-low/95 border border-nz-outline-variant/85 flex flex-col gap-3">
+            <RosetteWatermark className="z-0 absolute -bottom-12 -end-10 w-36 h-36 text-nz-primary opacity-[0.07]" />
+            <div className="relative z-10 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Icon name="add_task" size={15} className="text-nz-primary shrink-0" />
                 <h2 className="font-display text-[16px] text-nz-on-surface truncate">
-                  {isAr ? 'إضافة مهمة' : 'Add a Task'}
+                  {isAr ? 'إضافة سريعة' : 'Quick Add'}
                 </h2>
               </div>
               <span className="font-mono text-[11px] text-nz-on-surface-variant tabular-nums shrink-0">
@@ -356,7 +614,7 @@ export function PlannerView() {
             </div>
 
             {formStep === 1 && (
-              <div className="flex flex-col gap-2.5">
+              <div className="relative z-10 flex flex-col gap-2.5">
                 <input
                   type="text"
                   value={draftTitle}
@@ -372,7 +630,7 @@ export function PlannerView() {
                     }
                   }}
                   placeholder={isAr ? 'اسم المهمة...' : 'Task name...'}
-                  className="w-full px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-body text-[13px] text-nz-on-surface placeholder:text-nz-on-surface-variant/80 focus:outline-none focus:border-nz-primary"
+                  className="nz-input-field w-full px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-body text-[13px] text-nz-on-surface placeholder:text-nz-on-surface-variant/80 focus:outline-none"
                 />
                 <div className="flex items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-1 p-0.5 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant">
@@ -380,11 +638,12 @@ export function PlannerView() {
                       <button
                         key={p}
                         type="button"
+                        aria-pressed={draftPriority === p}
                         onClick={() => setDraftPriority(p)}
-                        className={`px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] capitalize transition-colors ${
+                        className={`nz-choice-btn px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] capitalize ${
                           draftPriority === p
                             ? 'bg-nz-surface-highest text-nz-primary font-semibold'
-                            : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                            : 'text-nz-on-surface-variant'
                         }`}
                       >
                         {isAr ? (p === 'low' ? 'منخفضة' : p === 'medium' ? 'متوسطة' : 'عالية') : p}
@@ -400,7 +659,7 @@ export function PlannerView() {
                       }
                       setFormStep(2);
                     }}
-                    className="px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold shrink-0"
+                    className="nz-btn-glow px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold shrink-0"
                   >
                     {isAr ? 'التالي' : 'Next'}
                   </button>
@@ -409,7 +668,7 @@ export function PlannerView() {
             )}
 
             {formStep === 2 && (
-              <div className="flex flex-col gap-2.5">
+              <div className="relative z-10 flex flex-col gap-2.5">
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex flex-col gap-1 min-w-0">
                     <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'التاريخ' : 'Date'}</span>
@@ -435,14 +694,14 @@ export function PlannerView() {
                   <button
                     type="button"
                     onClick={() => setFormStep(1)}
-                    className="font-label text-[12px] text-nz-on-surface-variant hover:text-nz-on-surface"
+                    className="nz-btn-ghost px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[12px] text-nz-on-surface-variant"
                   >
                     {isAr ? 'رجوع' : 'Back'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setFormStep(3)}
-                    className="px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold"
+                    className="nz-btn-glow px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold"
                   >
                     {isAr ? 'التالي' : 'Next'}
                   </button>
@@ -451,7 +710,7 @@ export function PlannerView() {
             )}
 
             {formStep === 3 && (
-              <div className="flex flex-col gap-2.5">
+              <div className="relative z-10 flex flex-col gap-2.5">
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex flex-col gap-1 min-w-0">
                     <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'المدة (د)' : 'Duration (min)'}</span>
@@ -487,14 +746,14 @@ export function PlannerView() {
                   <button
                     type="button"
                     onClick={() => setFormStep(2)}
-                    className="font-label text-[12px] text-nz-on-surface-variant hover:text-nz-on-surface"
+                    className="nz-btn-ghost px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[12px] text-nz-on-surface-variant"
                   >
                     {isAr ? 'رجوع' : 'Back'}
                   </button>
                   <button
                     type="button"
                     onClick={handleSaveTask}
-                    className="px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold"
+                    className="nz-btn-glow px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold"
                   >
                     {isAr ? 'حفظ المهمة' : 'Save Task'}
                   </button>
@@ -508,7 +767,7 @@ export function PlannerView() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
                 <h2 className="font-display text-[15px] text-nz-on-surface">
-                  {isAr ? 'أوقاتي المتاحة' : 'Available Time'}
+                  {isAr ? 'ساعات العمل' : 'Work Hours'}
                 </h2>
                 <span className="font-mono text-[12px] text-nz-primary tabular-nums">
                   {data.workingHours.start}–{data.workingHours.end}
@@ -517,7 +776,7 @@ export function PlannerView() {
               <button
                 type="button"
                 onClick={() => setEditingHours((prev) => !prev)}
-                className="font-label text-[11.5px] font-medium text-nz-primary hover:underline shrink-0"
+                className="nz-link-pill px-2 py-0.5 font-label text-[11.5px] font-medium text-nz-primary shrink-0"
               >
                 {editingHours ? (isAr ? 'تم' : 'Done') : (isAr ? 'تعديل' : 'Edit hours')}
               </button>
@@ -553,11 +812,12 @@ export function PlannerView() {
                   <button
                     key={d.idx}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => toggleWorkDay(d.idx)}
-                    className={`py-1.5 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] font-medium border transition-colors ${
+                    className={`nz-choice-btn py-1.5 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] font-medium border ${
                       active
                         ? 'bg-nz-primary/14 border-nz-primary/45 text-nz-primary'
-                        : 'bg-nz-surface-low/65 border-nz-outline-variant/60 text-nz-on-surface-variant hover:text-nz-on-surface'
+                        : 'bg-nz-surface-low/65 border-nz-outline-variant/60 text-nz-on-surface-variant'
                     }`}
                   >
                     {isAr ? d.labelAr : d.label}
@@ -568,17 +828,32 @@ export function PlannerView() {
           </section>
 
           {/* 3. Nazmli Assistant (collapsible secondary utility) */}
-          <section className="rounded-[var(--nz-radius-md)] border border-nz-outline-variant/65 bg-nz-surface-low/60 flex flex-col">
+          <section
+            ref={assistantSectionRef}
+            className={`rounded-[var(--nz-radius-md)] border transition-colors flex flex-col ${
+              assistantOpen
+                ? 'border-nz-primary/45 bg-nz-surface-low/90'
+                : 'border-nz-outline-variant/65 bg-nz-surface-low/65'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
               <button
                 type="button"
                 onClick={() => setAssistantOpen((prev) => !prev)}
                 aria-expanded={assistantOpen}
-                className="flex-1 min-w-0 flex items-center gap-2 text-start group"
+                className="nz-link-pill flex-1 min-w-0 flex items-center gap-2 px-1.5 py-0.5 -mx-1.5 text-start group"
               >
-                <Icon name="bolt" size={14} className="text-nz-primary shrink-0" />
-                <span className="font-display text-[14.5px] text-nz-on-surface truncate">
-                  {isAr ? 'مساعد نظملي' : 'Nazmli Assistant'}
+                <span
+                  className={`w-6 h-6 rounded-[var(--nz-radius-sm)] border flex items-center justify-center shrink-0 transition-colors ${
+                    assistantOpen
+                      ? 'bg-nz-primary text-nz-on-primary border-nz-primary'
+                      : 'bg-nz-primary/14 border-nz-primary/35 text-nz-primary group-hover:bg-nz-primary group-hover:text-nz-on-primary group-hover:border-nz-primary'
+                  }`}
+                >
+                  <Icon name="ai-assistant" size={14} />
+                </span>
+                <span className="font-display text-[14.5px] text-nz-on-surface group-hover:text-nz-primary transition-colors truncate">
+                  {isAr ? 'اسأل نظملي' : 'Ask Nazmli'}
                 </span>
                 {!assistantOpen && (
                   <span className="font-body text-[11.5px] text-nz-on-surface-variant/80 truncate hidden sm:inline">
@@ -593,7 +868,7 @@ export function PlannerView() {
                     onClick={handleAssistantUndo}
                     disabled={assistantThinking}
                     title={isAr ? 'تراجع عن آخر إجراء' : 'Undo last assistant action'}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant/75 font-label text-[11px] text-nz-primary hover:bg-nz-primary/10 transition-colors"
+                    className="nz-btn-secondary inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant/75 font-label text-[11px] text-nz-primary hover:text-nz-primary"
                   >
                     <Icon name="undo" size={11} />
                     <span>{isAr ? 'تراجع' : 'Undo'}</span>
@@ -606,7 +881,7 @@ export function PlannerView() {
                     disabled={assistantThinking}
                     title={isAr ? 'مسح المحادثة' : 'Clear chat history'}
                     aria-label={isAr ? 'مسح المحادثة' : 'Clear chat history'}
-                    className="inline-flex items-center justify-center w-6 h-6 rounded-[var(--nz-radius-sm)] text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high transition-colors"
+                    className="nz-icon-btn-danger inline-flex items-center justify-center w-6 h-6 rounded-[var(--nz-radius-sm)] border border-transparent text-nz-on-surface-variant"
                   >
                     <Icon name="delete" size={12} />
                   </button>
@@ -619,7 +894,7 @@ export function PlannerView() {
                       ? (isAr ? 'طي المساعد' : 'Collapse assistant')
                       : (isAr ? 'فتح المساعد' : 'Expand assistant')
                   }
-                  className="inline-flex items-center justify-center w-6 h-6 rounded-[var(--nz-radius-sm)] text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high transition-colors"
+                  className="nz-icon-btn inline-flex items-center justify-center w-6 h-6 rounded-[var(--nz-radius-sm)] border border-transparent text-nz-on-surface-variant"
                 >
                   <Icon name={assistantOpen ? 'chevron_up' : 'chevron_down'} size={14} />
                 </button>
@@ -670,7 +945,7 @@ export function PlannerView() {
                       type="button"
                       onClick={() => void runAssistantPrompt(chip.cmd)}
                       disabled={assistantThinking}
-                      className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest/80 border border-nz-outline-variant/60 font-label text-[11px] text-nz-on-surface-variant hover:border-nz-primary/45 hover:text-nz-primary transition-colors"
+                      className="nz-glow-chip px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest/80 border border-nz-outline-variant/60 font-label text-[11px] text-nz-on-surface-variant hover:text-nz-primary"
                     >
                       {chip.label}
                     </button>
@@ -689,13 +964,13 @@ export function PlannerView() {
                         ? 'مثال: «أضف مذاكرة أحياء 90 دقيقة بكرة الساعة 5»'
                         : 'e.g. “Add study biology 90m tomorrow at 5pm”'
                     }
-                    className="flex-1 min-w-0 px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-body text-[13px] text-nz-on-surface placeholder:text-nz-on-surface-variant/75 focus:outline-none focus:border-nz-primary"
+                    className="nz-input-field flex-1 min-w-0 px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant font-body text-[13px] text-nz-on-surface placeholder:text-nz-on-surface-variant/75 focus:outline-none"
                   />
                   <button
                     type="submit"
                     aria-label={isAr ? 'إرسال' : 'Send prompt'}
                     disabled={assistantThinking}
-                    className="w-9 h-9 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary flex items-center justify-center shrink-0 hover:opacity-90"
+                    className="nz-btn-glow w-9 h-9 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary flex items-center justify-center shrink-0"
                   >
                     {assistantThinking ? <span className="text-xs">...</span> : <Icon name="send" size={14} />}
                   </button>
@@ -716,7 +991,7 @@ export function PlannerView() {
             <div className="flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-baseline gap-2 min-w-0">
                 <h2 className="font-display text-[15px] text-nz-on-surface truncate">
-                  {isAr ? 'مهام بدون وقت' : 'Unscheduled Tasks'}
+                  {isAr ? 'بلا وقت' : 'Unplanned'}
                 </h2>
                 {unscheduledTasks.totalCount > 0 && (
                   <span className="font-mono text-[11.5px] text-nz-on-surface-variant tabular-nums shrink-0">
@@ -724,14 +999,26 @@ export function PlannerView() {
                   </span>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => openAddTaskModal(selectedDate)}
-                className="inline-flex items-center gap-1 font-label text-[11.5px] font-medium text-nz-primary hover:underline shrink-0"
-              >
-                <Icon name="add" size={12} />
-                <span>{isAr ? 'مرنة' : 'Add'}</span>
-              </button>
+              <div className="flex items-center gap-2.5 shrink-0">
+                {unscheduledForSelected.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={autoScheduleForSelectedDate}
+                    className="nz-glow-chip inline-flex items-center gap-1 px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-primary/12 border border-nz-primary/30 font-label text-[11px] font-semibold text-nz-primary hover:bg-nz-primary/20"
+                  >
+                    <Icon name="bolt" size={11} />
+                    <span>{isAr ? 'جدولة تلقائية' : 'Auto-schedule'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => openAddTaskModal(selectedDate)}
+                  className="nz-link-pill px-2 py-0.5 inline-flex items-center gap-1 font-label text-[11.5px] font-medium text-nz-primary shrink-0"
+                >
+                  <Icon name="add" size={12} />
+                  <span>{isAr ? 'مرنة' : 'Add'}</span>
+                </button>
+              </div>
             </div>
 
             {unscheduledTasks.items.length === 0 ? (
@@ -757,7 +1044,7 @@ export function PlannerView() {
                         setDragTaskId(null);
                         setDropDateIso(null);
                       }}
-                      className={`py-2 px-1.5 -mx-1.5 rounded-[var(--nz-radius)] flex items-center justify-between gap-2 min-w-0 cursor-grab active:cursor-grabbing transition-colors ${
+                      className={`nz-row-glow py-2 px-1.5 -mx-1.5 rounded-[var(--nz-radius)] flex items-center justify-between gap-2 min-w-0 cursor-grab active:cursor-grabbing ${
                         dragTaskId === t.id ? 'opacity-50 bg-nz-surface' : 'hover:bg-nz-surface/45'
                       }`}
                     >
@@ -766,12 +1053,12 @@ export function PlannerView() {
                           type="button"
                           onClick={() => toggleTask(t.id)}
                           aria-label={isAr ? 'إتمام المهمة' : 'Complete task'}
-                          className="w-3.5 h-3.5 rounded-full border border-nz-outline hover:border-nz-primary shrink-0 flex items-center justify-center transition-colors"
+                          className="nz-dot-glow w-3.5 h-3.5 rounded-full border border-nz-outline hover:border-nz-primary hover:bg-nz-primary/15 shrink-0 flex items-center justify-center"
                         />
                         <button
                           type="button"
                           onClick={() => setTaskDetailsId(t.id)}
-                          className="min-w-0 flex-1 font-body text-[12.5px] text-nz-on-surface truncate hover:underline text-start"
+                          className="nz-link-pill min-w-0 flex-1 px-1.5 py-0.5 -mx-1.5 font-body text-[12.5px] text-nz-on-surface hover:text-nz-primary truncate text-start"
                         >
                           {t.title}
                         </button>
@@ -800,7 +1087,7 @@ export function PlannerView() {
                   type="button"
                   onClick={() => setMonthOffset((m) => m - 1)}
                   aria-label={isAr ? 'الشهر السابق' : 'Previous month'}
-                  className="w-7 h-7 rounded-[var(--nz-radius-sm)] bg-nz-surface-low border border-nz-outline-variant/80 flex items-center justify-center text-nz-on-surface-variant hover:text-nz-on-surface transition-colors"
+                  className="nz-icon-btn nz-icon-nudge-start w-7 h-7 rounded-[var(--nz-radius-sm)] bg-nz-surface-low border border-nz-outline-variant/80 flex items-center justify-center text-nz-on-surface-variant"
                 >
                   <Icon name="chevron_left" size={14} className="rtl:rotate-180" />
                 </button>
@@ -810,7 +1097,7 @@ export function PlannerView() {
                     setMonthOffset(0);
                     setSelectedDate(todayISO);
                   }}
-                  className="px-2.5 h-7 rounded-[var(--nz-radius-sm)] bg-nz-surface-low border border-nz-outline-variant/80 font-label text-[11.5px] text-nz-on-surface-variant hover:text-nz-on-surface transition-colors"
+                  className="nz-btn-secondary px-2.5 h-7 rounded-[var(--nz-radius-sm)] bg-nz-surface-low border border-nz-outline-variant/80 font-label text-[11.5px] text-nz-on-surface-variant"
                 >
                   {isAr ? 'اليوم' : 'Today'}
                 </button>
@@ -818,15 +1105,19 @@ export function PlannerView() {
                   type="button"
                   onClick={() => setMonthOffset((m) => m + 1)}
                   aria-label={isAr ? 'الشهر التالي' : 'Next month'}
-                  className="w-7 h-7 rounded-[var(--nz-radius-sm)] bg-nz-surface-low border border-nz-outline-variant/80 flex items-center justify-center text-nz-on-surface-variant hover:text-nz-on-surface transition-colors"
+                  className="nz-icon-btn nz-icon-nudge-end w-7 h-7 rounded-[var(--nz-radius-sm)] bg-nz-surface-low border border-nz-outline-variant/80 flex items-center justify-center text-nz-on-surface-variant"
                 >
                   <Icon name="chevron_right" size={14} className="rtl:rotate-180" />
                 </button>
               </div>
             </div>
 
-            <div className="w-full rounded-[var(--nz-radius-md)] border border-nz-outline-variant/70 bg-nz-surface-low/95 backdrop-blur-[2px] overflow-hidden">
-              <div className="grid grid-cols-7 bg-nz-surface/75 border-b border-nz-outline-variant/60">
+            <div className="w-full rounded-[var(--nz-radius-md)] border border-nz-outline-variant/70 bg-nz-surface-low overflow-hidden">
+              <div className="relative grid grid-cols-7 bg-nz-surface/75 border-b border-nz-outline-variant/60">
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 -bottom-px h-px nz-line-flow-subtle nz-flow-d1"
+                />
                 {calendarData.orderedHeaders.map((h) => (
                   <div key={h} className="py-1.5 text-center font-label text-[11px] font-medium text-nz-on-surface-variant tracking-wide">
                     {h}
@@ -880,27 +1171,29 @@ export function PlannerView() {
                           'success'
                         );
                       }}
-                      className={`h-[46px] sm:h-[52px] xl:h-[56px] 2xl:h-[62px] w-full flex flex-col items-center justify-center gap-1 transition-colors relative focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-nz-primary ${
+                      className={`group h-[46px] sm:h-[52px] xl:h-[56px] 2xl:h-[62px] w-full flex flex-col items-center justify-center gap-1 transition-all duration-150 relative focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-nz-primary ${
                         isDropTarget
                           ? 'bg-nz-primary/20 ring-2 ring-inset ring-nz-primary'
                           : isSelected
-                            ? 'bg-nz-primary/14 ring-1 ring-inset ring-nz-primary/70'
+                            ? 'bg-nz-primary/14 ring-1 ring-inset ring-nz-primary/70 hover:bg-nz-primary/18'
                             : isToday
-                              ? 'bg-nz-surface-high/90 hover:bg-nz-surface-high'
+                              ? 'bg-nz-surface-high/90 hover:bg-nz-surface-high hover:ring-1 hover:ring-inset hover:ring-nz-primary/55'
                               : cell.inMonth
-                                ? 'bg-nz-surface-low hover:bg-nz-surface/90'
-                                : 'bg-nz-surface-lowest/75 hover:bg-nz-surface-low/80'
+                                ? 'bg-nz-surface-low hover:bg-nz-surface-high/75 hover:ring-1 hover:ring-inset hover:ring-nz-primary/50'
+                                : 'bg-nz-surface-lowest/75 hover:bg-nz-surface-low hover:ring-1 hover:ring-inset hover:ring-nz-primary/40'
                       }`}
                     >
                       <span
-                        className={`font-mono text-[13px] tabular-nums leading-none pb-0.5 ${
+                        className={`font-mono text-[12.5px] tabular-nums leading-none flex items-center justify-center transition-colors ${
                           isToday
-                            ? 'border-b-2 border-nz-primary text-nz-primary font-semibold'
+                            ? isSelected
+                              ? 'w-6 h-6 rounded-full bg-nz-primary text-nz-on-primary font-bold'
+                              : 'w-6 h-6 rounded-full ring-1 ring-inset ring-nz-primary text-nz-primary font-semibold'
                             : isSelected
-                              ? 'text-nz-primary font-semibold'
+                              ? 'text-nz-primary font-bold'
                               : cell.inMonth
-                                ? 'text-nz-on-surface font-medium'
-                                : 'text-nz-outline/65'
+                                ? 'text-nz-on-surface font-medium group-hover:text-nz-primary'
+                                : 'text-nz-outline/65 group-hover:text-nz-on-surface-variant'
                         }`}
                       >
                         {cell.day}
@@ -928,6 +1221,26 @@ export function PlannerView() {
                 })}
               </div>
             </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-0.5 font-label text-[11px] text-nz-on-surface-variant">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-nz-primary" />
+                {isAr ? 'مفتوحة' : 'Open'}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-nz-secondary" />
+                {isAr ? 'أولوية عالية' : 'High priority'}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-nz-outline/75" />
+                {isAr ? 'مكتملة' : 'Done'}
+              </span>
+              {data.preferences.islamicMode && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-gold/75" />
+                  {isAr ? 'الجمعة' : "Jumu'ah"}
+                </span>
+              )}
+            </div>
           </section>
 
           {/* Selected Day Agenda & Open Time Window */}
@@ -935,7 +1248,7 @@ export function PlannerView() {
             <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
               <div className="flex items-baseline gap-2 min-w-0 flex-wrap">
                 <h3 className="font-display text-[17px] text-nz-on-surface truncate">
-                  {isAr ? `جدول ${selectedDateLabel}` : `${selectedDateLabel} Agenda`}
+                  {isAr ? `خطة ${selectedDateLabel}` : `${selectedDateLabel} Plan`}
                 </h3>
                 {selectedAgenda.length > 0 && (
                   <span className="font-body text-[11.5px] text-nz-on-surface-variant truncate hidden sm:inline">
@@ -953,7 +1266,7 @@ export function PlannerView() {
                   <button
                     type="button"
                     onClick={() => openAddTaskModal(selectedDate)}
-                    className="inline-flex items-center gap-1 font-label text-[11.5px] font-medium text-nz-on-surface-variant hover:text-nz-primary transition-colors"
+                    className="nz-link-pill px-2 py-0.5 inline-flex items-center gap-1 font-label text-[11.5px] font-medium text-nz-on-surface-variant hover:text-nz-primary"
                   >
                     <Icon name="add" size={13} />
                     <span>{isAr ? 'جدولة' : 'Schedule'}</span>
@@ -961,6 +1274,87 @@ export function PlannerView() {
                 )}
               </div>
             </div>
+
+            {data.preferences.islamicMode && (
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2 text-[11px] font-label text-nz-on-surface-variant">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Icon name="mosque" size={12} className="text-gold shrink-0" />
+                    <span>
+                      {isAr
+                        ? 'مواقيت الصلاة لهذا اليوم — اضغط أو اسحب مهمة للجدولة بعد الصلاة'
+                        : 'Day prayer anchors — click or drop a task to schedule after prayer'}
+                    </span>
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {selectedDayPrayerSlots.map((p) => {
+                    const isDrop = dropPrayerKey === p.key;
+                    const isNextToday = selectedDate === todayISO && prayers.nextPrayer.key === p.key;
+                    return (
+                      <button
+                        key={p.key}
+                        type="button"
+                        onClick={() => openAddTaskModal(selectedDate, p.afterTime)}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          if (dropPrayerKey !== p.key) setDropPrayerKey(p.key);
+                        }}
+                        onDragLeave={() => {
+                          if (dropPrayerKey === p.key) setDropPrayerKey(null);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          const taskId = e.dataTransfer.getData('text/plain') || dragTaskId;
+                          setDropPrayerKey(null);
+                          setDragTaskId(null);
+                          if (!taskId) return;
+                          const task = data.tasks.find((item) => item.id === taskId);
+                          if (!task) return;
+                          const prevDate = task.dueDate;
+                          const prevTime = task.startTime;
+                          updateTask(taskId, { dueDate: selectedDate, startTime: p.afterTime });
+                          showToast(
+                            isAr
+                              ? `تمت جدولة "${task.title}" بعد ${p.label} (${p.afterTime})`
+                              : `Scheduled "${task.title}" after ${p.label} (${p.afterTime})`,
+                            'success',
+                            {
+                              undoLabel: isAr ? 'تراجع' : 'Undo',
+                              onUndo: () => updateTask(taskId, { dueDate: prevDate, startTime: prevTime }),
+                            }
+                          );
+                        }}
+                        title={
+                          isAr
+                            ? `إضافة مهمة بعد ${p.label} (${p.afterTime})`
+                            : `Schedule task after ${p.label} (${p.afterTime})`
+                        }
+                        className={`nz-btn-gold px-2 py-1.5 rounded-[var(--nz-radius-sm)] border text-start flex flex-col gap-0.5 ${
+                          isDrop
+                            ? 'bg-gold/18 border-gold ring-1 ring-inset ring-gold/60'
+                            : isNextToday
+                              ? 'bg-gold/[0.08] border-gold/55 hover:border-gold'
+                              : p.isLogged
+                                ? 'bg-nz-primary/10 border-nz-primary/35 hover:border-nz-primary'
+                                : 'bg-nz-surface-low border-nz-outline-variant/65 hover:border-gold/55 hover:bg-gold/[0.06]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 min-w-0">
+                          <span className={`font-label text-[10.5px] font-medium truncate ${p.isLogged ? 'text-nz-primary' : 'text-gold'}`}>
+                            {p.label}
+                          </span>
+                          {p.isLogged && <Icon name="check" size={10} strokeWidth={2.8} className="text-nz-primary shrink-0" />}
+                        </div>
+                        <span className="font-mono text-[11.5px] font-semibold text-nz-on-surface tabular-nums leading-tight">
+                          {p.time}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {selectedAgenda.length === 0 ? (
               <EmptyState
@@ -974,7 +1368,7 @@ export function PlannerView() {
                 description={
                   isAr
                     ? 'جدوِل مهمة لهذا اليوم أو اسحب مهمة من يوم آخر على التقويم.'
-                    : 'Schedule a task for this date or drag one onto any calendar day.'
+                    : 'Schedule a task for this date, pick a prayer slot above, or drag one onto any day.'
                 }
                 actionLabel={isAr ? 'جدولة مهمة' : 'Schedule task'}
                 actionIcon="add"
@@ -982,56 +1376,97 @@ export function PlannerView() {
               />
             ) : (
               <div className="divide-y divide-nz-outline-variant/55">
-                {selectedAgenda.map((t) => (
-                  <div
-                    key={t.id}
-                    draggable
-                    onDragStart={(e) => {
-                      setDragTaskId(t.id);
-                      e.dataTransfer.setData('text/plain', t.id);
-                      e.dataTransfer.effectAllowed = 'move';
-                    }}
-                    onDragEnd={() => {
-                      setDragTaskId(null);
-                      setDropDateIso(null);
-                    }}
-                    className={`py-2.5 px-2 rounded-[var(--nz-radius)] flex items-center justify-between gap-2.5 min-w-0 cursor-grab active:cursor-grabbing transition-colors ${
-                      dragTaskId === t.id ? 'opacity-50 bg-nz-surface' : 'hover:bg-nz-surface/55'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <Icon name="grip_vertical" size={13} className="text-nz-outline shrink-0 hidden sm:block" />
-                      <button
-                        type="button"
-                        onClick={() => toggleTask(t.id)}
-                        aria-label={t.completed ? (isAr ? 'إلغاء الإتمام' : 'Mark incomplete') : (isAr ? 'إتمام المهمة' : 'Complete task')}
-                        className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center transition-colors ${
-                          t.completed ? 'bg-nz-primary border-nz-primary text-nz-on-primary' : 'border-nz-outline hover:border-nz-primary'
-                        }`}
-                      >
-                        {t.completed && <Icon name="check" size={10} />}
-                      </button>
-                      <span className="font-mono text-[11.5px] text-nz-on-surface-variant tabular-nums w-11 shrink-0">
-                        {t.startTime ?? (isAr ? 'مرنة' : 'Flex')}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setTaskDetailsId(t.id)}
-                        className={`min-w-0 flex-1 font-body text-[13.5px] truncate hover:underline text-start ${
-                          t.completed ? 'line-through text-nz-on-surface-variant' : 'text-nz-on-surface'
-                        }`}
-                      >
-                        {t.title}
-                      </button>
+                {selectedAgenda.map((t) => {
+                  const overlapPrayer = getOverlappingPrayer(t);
+                  return (
+                    <div
+                      key={t.id}
+                      draggable
+                      onDragStart={(e) => {
+                        setDragTaskId(t.id);
+                        e.dataTransfer.setData('text/plain', t.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
+                      onDragEnd={() => {
+                        setDragTaskId(null);
+                        setDropDateIso(null);
+                        setDropPrayerKey(null);
+                      }}
+                      className={`nz-row-glow group py-2.5 px-2 rounded-[var(--nz-radius)] flex items-center justify-between gap-2.5 min-w-0 cursor-grab active:cursor-grabbing ${
+                        dragTaskId === t.id ? 'opacity-50 bg-nz-surface' : 'hover:bg-nz-surface/55'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <Icon name="grip_vertical" size={13} className="text-nz-outline shrink-0 hidden sm:block" />
+                        <button
+                          type="button"
+                          onClick={() => toggleTask(t.id)}
+                          aria-label={t.completed ? (isAr ? 'إلغاء الإتمام' : 'Mark incomplete') : (isAr ? 'إتمام المهمة' : 'Complete task')}
+                          className={`nz-dot-glow w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${
+                            t.completed
+                              ? 'nz-dot-checked-glow bg-nz-primary border-nz-primary text-nz-on-primary'
+                              : 'border-nz-outline hover:border-nz-primary hover:bg-nz-primary/15'
+                          }`}
+                        >
+                          {t.completed && <Icon name="check" size={10} />}
+                        </button>
+                        <span className="font-mono text-[11.5px] text-nz-on-surface-variant tabular-nums w-11 shrink-0">
+                          {t.startTime ?? (isAr ? 'مرنة' : 'Flex')}
+                        </span>
+                        <div className="min-w-0 flex-1 flex flex-col">
+                          <button
+                            type="button"
+                            onClick={() => setTaskDetailsId(t.id)}
+                            className={`nz-link-pill min-w-0 px-1.5 py-0.5 -mx-1.5 font-body text-[13.5px] truncate text-start ${
+                              t.completed ? 'line-through text-nz-on-surface-variant' : 'text-nz-on-surface hover:text-nz-primary'
+                            }`}
+                          >
+                            {t.title}
+                          </button>
+                          {overlapPrayer && (
+                            <span className="inline-flex items-center gap-1 font-mono text-[10.5px] text-gold mt-0.5">
+                              <Icon name="warning" size={10} />
+                              <span>
+                                {isAr
+                                  ? `يتقاطع مع ${overlapPrayer.label} (${overlapPrayer.time})`
+                                  : `Overlaps ${overlapPrayer.label} (${overlapPrayer.time})`}
+                              </span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11.5px] text-nz-on-surface-variant tabular-nums">
+                        {overlapPrayer && (
+                          <button
+                            type="button"
+                            onClick={() => shiftTaskClearOfPrayer(t)}
+                            className="nz-btn-gold px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-gold/15 border border-gold/40 font-label text-[11px] font-semibold text-gold"
+                          >
+                            {isAr ? 'إزاحة' : 'Shift'}
+                          </button>
+                        )}
+                        {!t.completed && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTimerTaskId(t.id);
+                              setActiveView('pomodoro');
+                            }}
+                            title={isAr ? 'بدء جلسة تركيز' : 'Focus on this task'}
+                            aria-label={isAr ? 'بدء جلسة تركيز' : 'Focus on this task'}
+                            className="nz-icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100 w-6 h-6 rounded-[var(--nz-radius-sm)] bg-nz-primary/14 border border-transparent text-nz-primary flex items-center justify-center"
+                          >
+                            <Icon name="play_arrow" size={12} />
+                          </button>
+                        )}
+                        {t.priority === 'high' && !t.completed && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-nz-secondary shrink-0" title={isAr ? 'أولوية عالية' : 'High priority'} />
+                        )}
+                        <span>{t.durationMin}{isAr ? 'د' : 'm'}</span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0 font-mono text-[11.5px] text-nz-on-surface-variant tabular-nums">
-                      {t.priority === 'high' && !t.completed && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-nz-secondary shrink-0" title={isAr ? 'أولوية عالية' : 'High priority'} />
-                      )}
-                      <span>{t.durationMin}{isAr ? 'د' : 'm'}</span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>

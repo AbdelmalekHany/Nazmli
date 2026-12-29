@@ -96,8 +96,8 @@ func (p *PopupBridge) ResizePopup(height int) {
 	if p.ctx == nil {
 		return
 	}
-	if height < 120 {
-		height = 120
+	if height < 80 {
+		height = 80
 	}
 	if height > 480 {
 		height = 480
@@ -198,9 +198,9 @@ func main() {
 			err := wails.Run(&options.App{
 				Title:       "Nazmli Notification",
 				Width:       396,
-				Height:      144,
+				Height:      132,
 				MinWidth:    396,
-				MinHeight:   120,
+				MinHeight:   80,
 				MaxWidth:    396,
 				MaxHeight:   480,
 				Frameless:   true,
@@ -218,7 +218,7 @@ func main() {
 						})
 					},
 				},
-				BackgroundColour: &options.RGBA{R: 19, G: 29, B: 27, A: 0},
+				BackgroundColour: &options.RGBA{R: 0, G: 0, B: 0, A: 0},
 				OnStartup:        bridge.startup,
 				Bind: []interface{}{
 					bridge,

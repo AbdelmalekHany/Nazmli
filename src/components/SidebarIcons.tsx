@@ -6,9 +6,10 @@ export type SidebarIconName =
   | ViewId
   | 'ask'
   | 'quick-access'
-  | 'expand';
+  | 'expand'
+  | 'tasbih';
 
-type BoardSidebarIconName = Exclude<SidebarIconName, 'quick-access' | 'expand'>;
+type BoardSidebarIconName = Exclude<SidebarIconName, 'quick-access' | 'expand' | 'tasbih'>;
 
 interface SidebarIconProps {
   name: SidebarIconName;
@@ -87,6 +88,41 @@ export function SidebarIcon({
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+
+  if (name === 'tasbih') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
+        className={className}
+      >
+        <circle
+          cx="12"
+          cy="10"
+          r="5.6"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          opacity="0.4"
+        />
+        <circle cx="12" cy="4.4" r="2" className="nz-tasbih-imam" />
+        <circle cx="16.4" cy="6.55" r="1.55" fill="currentColor" opacity="0.88" />
+        <circle cx="17.43" cy="11.35" r="1.55" fill="currentColor" opacity="0.82" />
+        <circle cx="14.63" cy="14.94" r="1.55" fill="currentColor" opacity="0.76" />
+        <circle cx="9.37" cy="14.94" r="1.55" fill="currentColor" opacity="0.76" />
+        <circle cx="6.57" cy="11.35" r="1.55" fill="currentColor" opacity="0.82" />
+        <circle cx="7.6" cy="6.55" r="1.55" fill="currentColor" opacity="0.88" />
+        <path
+          d="M12 15.6L10.3 20M12 15.6L13.7 20"
+          stroke="currentColor"
+          strokeWidth="1.65"
+          strokeLinecap="round"
         />
       </svg>
     );

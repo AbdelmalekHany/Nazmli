@@ -221,7 +221,7 @@ export function CommandPalette() {
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label={isAr ? 'مسح البحث' : 'Clear search'}
-              className="w-6 h-6 rounded-full flex items-center justify-center text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high"
+              className="nz-icon-btn-danger nz-icon-spin w-6 h-6 rounded-full border border-transparent flex items-center justify-center text-nz-on-surface-variant"
             >
               <Icon name="close" size={13} />
             </button>
@@ -229,7 +229,7 @@ export function CommandPalette() {
           <button
             type="button"
             onClick={close}
-            className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-high border border-nz-outline-variant font-mono text-[11px] text-nz-on-surface-variant"
+            className="nz-btn-secondary px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-high border border-nz-outline-variant font-mono text-[11px] text-nz-on-surface-variant"
           >
             Esc
           </button>
@@ -240,7 +240,7 @@ export function CommandPalette() {
             <button
               type="button"
               onClick={handleQuickAdd}
-              className="w-full px-4 py-2.5 flex items-center gap-3 hover:bg-nz-surface-high text-start border-b border-nz-outline-variant/60"
+              className="nz-row-glow w-full px-4 py-2.5 flex items-center gap-3 text-start border-b border-nz-outline-variant/60"
             >
               <Icon name="add_task" size={16} className="text-nz-primary shrink-0" />
               <span className="font-body text-[13px] text-nz-on-surface">
@@ -269,8 +269,8 @@ export function CommandPalette() {
                     item.action();
                     close();
                   }}
-                  className={`w-full px-4 py-2.5 flex items-center justify-between gap-3 text-start transition-colors ${
-                    isActive ? 'bg-nz-surface-high' : 'hover:bg-nz-surface-high/60'
+                  className={`nz-option-row group w-full px-4 py-2.5 flex items-center justify-between gap-3 text-start ${
+                    isActive ? 'bg-nz-surface-high' : ''
                   }`}
                 >
                   <span className="flex items-center gap-3 min-w-0">
@@ -293,7 +293,11 @@ export function CommandPalette() {
                     <Icon
                       name="arrow_forward"
                       size={14}
-                      className={isActive ? 'text-nz-primary shrink-0 rtl:rotate-180' : 'text-nz-on-surface-variant/60 shrink-0 rtl:rotate-180'}
+                      className={`shrink-0 transition-transform duration-150 rtl:rotate-180 ${
+                        isActive
+                          ? 'text-nz-primary translate-x-0.5 rtl:-translate-x-0.5'
+                          : 'text-nz-on-surface-variant/60 group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5'
+                      }`}
                     />
                   </span>
                 </button>

@@ -5,6 +5,7 @@ import { localizeCategory, localizePriority, localizeRepeat } from '../../utils/
 import { CustomSelect } from '../CustomSelect';
 import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
+import { PageContextBar } from '../PageContextBar';
 
 type SortOption = 'due' | 'priority' | 'duration' | 'title';
 
@@ -76,7 +77,7 @@ export function TasksView() {
   }, [data.tasks]);
 
   const overdueTasks = useMemo(
-    () => data.tasks.filter((t) => !t.completed && t.dueDate < todayISO),
+    () => data.tasks.filter((t) => !t.completed && !t.failed && t.dueDate < todayISO),
     [data.tasks, todayISO]
   );
 
@@ -85,8 +86,8 @@ export function TasksView() {
     const prioRank = (p: TaskPriority) => (p === 'high' ? 0 : p === 'medium' ? 1 : 2);
     return data.tasks
       .filter((t) => {
-        if (statusFilter === 'active' && t.completed) return false;
-        if (statusFilter === 'overdue' && (t.completed || t.dueDate >= todayISO)) return false;
+        if (statusFilter === 'active' && (t.completed || t.failed)) return false;
+        if (statusFilter === 'overdue' && (t.completed || t.failed || t.dueDate >= todayISO)) return false;
         if (statusFilter === 'completed' && !t.completed) return false;
         if (priorityFilter !== 'all' && t.priority !== priorityFilter) return false;
         if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
@@ -174,76 +175,97 @@ export function TasksView() {
   };
 
   return (
-    <div className="w-full min-h-full flex flex-col">
-      {/* Unboxed Header */}
-      <header className="pb-4 border-b border-nz-outline-variant/75 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <p className="font-body text-[13px] text-nz-on-surface-variant">
-            {isAr
-              ? `${activeCount} نشطة · ${completedCount} مكتملة · +25 نقطة لكل مهمة`
-              : `${activeCount} active · ${completedCount} completed · +25 XP per task`}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {overdueTasks.length > 0 && (
-            <button
-              type="button"
-              onClick={moveOverdueToToday}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-secondary/45 font-label text-[12.5px] text-nz-secondary hover:bg-nz-secondary-container/25 transition-colors whitespace-nowrap shrink-0"
-            >
-              <Icon name="today" size={14} />
-              <span>{isAr ? `نقل المتأخرة لليوم (${overdueTasks.length})` : `Move overdue (${overdueTasks.length})`}</span>
-            </button>
-          )}
-          {completedCount > 0 && (
-            confirmClearCompleted ? (
-              <div className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-[var(--nz-radius)] border border-nz-secondary/40 bg-nz-secondary-container/20 shrink-0">
-                <span className="font-label text-[11.5px] text-nz-on-surface-variant px-1">
-                  {isAr ? `مسح ${completedCount}؟` : `Clear ${completedCount}?`}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    clearCompletedTasks();
-                    setConfirmClearCompleted(false);
-                  }}
-                  className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-secondary text-nz-on-secondary font-label text-[11.5px] font-semibold"
-                >
-                  {isAr ? 'مسح' : 'Clear'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmClearCompleted(false)}
-                  className="px-2 py-1 rounded-[var(--nz-radius-sm)] text-nz-on-surface-variant hover:text-nz-on-surface font-label text-[11.5px]"
-                >
-                  {isAr ? 'إلغاء' : 'Cancel'}
-                </button>
-              </div>
-            ) : (
+    <div className="w-full flex-1 flex flex-col">
+      {/* Compact Context Bar */}
+      <PageContextBar
+        actions={
+          <>
+            {overdueTasks.length > 0 && (
               <button
                 type="button"
-                onClick={() => setConfirmClearCompleted(true)}
-                className="px-3 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12.5px] text-nz-on-surface-variant hover:text-nz-on-surface whitespace-nowrap shrink-0"
+                onClick={moveOverdueToToday}
+                className="nz-btn-danger inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-secondary/45 font-label text-[12.5px] text-nz-secondary whitespace-nowrap shrink-0"
               >
-                {isAr ? `مسح المكتملة (${completedCount})` : `Clear completed (${completedCount})`}
+                <Icon name="today" size={14} />
+                <span>{isAr ? `نقل المتأخرة لليوم (${overdueTasks.length})` : `Move overdue (${overdueTasks.length})`}</span>
               </button>
-            )
-          )}
-          <button
-            type="button"
-            onClick={() => openAddTaskModal(todayISO)}
-            className="nz-btn-glow inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold whitespace-nowrap shrink-0"
-          >
-            <Icon name="add" size={15} />
-            <span>{isAr ? 'إضافة مهمة' : 'Add Task'}</span>
-          </button>
-        </div>
-      </header>
+            )}
+            {completedCount > 0 && (
+              confirmClearCompleted ? (
+                <div className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-[var(--nz-radius)] border border-nz-secondary/40 bg-nz-secondary-container/20 shrink-0">
+                  <span className="font-label text-[11.5px] text-nz-on-surface-variant px-1">
+                    {isAr ? `مسح ${completedCount}؟` : `Clear ${completedCount}?`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearCompletedTasks();
+                      setConfirmClearCompleted(false);
+                    }}
+                    className="nz-btn-danger-solid px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-secondary text-nz-on-secondary font-label text-[11.5px] font-semibold"
+                  >
+                    {isAr ? 'مسح' : 'Clear'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearCompleted(false)}
+                    className="nz-btn-ghost px-2 py-0.5 rounded-[var(--nz-radius-sm)] text-nz-on-surface-variant font-label text-[11.5px]"
+                  >
+                    {isAr ? 'إلغاء' : 'Cancel'}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearCompleted(true)}
+                  className="nz-btn-danger px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12.5px] text-nz-on-surface-variant whitespace-nowrap shrink-0"
+                >
+                  {isAr ? `مسح المكتملة (${completedCount})` : `Clear completed (${completedCount})`}
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              onClick={() => openAddTaskModal(todayISO)}
+              className="nz-btn-glow inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold whitespace-nowrap shrink-0"
+            >
+              <Icon name="add" size={15} />
+              <span>{isAr ? 'إضافة مهمة' : 'Add Task'}</span>
+            </button>
+          </>
+        }
+      >
+        <span className="tabular-nums">
+          <span className="text-nz-on-surface font-medium">{activeCount}</span>{' '}
+          {isAr ? 'نشطة' : 'active'}
+        </span>
+        <span className="text-nz-outline/65" aria-hidden="true">·</span>
+        <span className="tabular-nums">
+          <span className="text-nz-on-surface font-medium">{completedCount}</span>{' '}
+          {isAr ? 'مكتملة' : 'completed'}
+        </span>
+        {overdueTasks.length > 0 && (
+          <>
+            <span className="text-nz-outline/65" aria-hidden="true">·</span>
+            <span className="tabular-nums text-nz-secondary font-medium">
+              {overdueTasks.length} {isAr ? 'متأخرة' : 'overdue'}
+            </span>
+          </>
+        )}
+        <span className="hidden md:inline text-nz-outline/65" aria-hidden="true">·</span>
+        <span className="hidden md:inline text-nz-on-surface-variant/85 tabular-nums">
+          {isAr ? '+25 نقطة لكل مهمة' : '+25 XP per task'}
+        </span>
+      </PageContextBar>
 
       {/* Unboxed Full-Height Split Layout */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
         {/* LEFT: Quick Add, Filters, Batch Bar, Hairline Task List */}
-        <section className="lg:col-span-8 lg:pe-6 py-4 flex flex-col gap-3.5 lg:border-e border-nz-outline-variant/75">
+        <section className="relative lg:col-span-8 lg:pe-6 py-4 flex flex-col gap-3.5 lg:border-e border-nz-outline-variant/75">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none hidden lg:block absolute inset-y-4 end-0 w-px nz-spine-flow-subtle nz-flow-d1"
+          />
           {/* Quick Add Bar */}
           <form onSubmit={handleQuickAdd} className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
@@ -261,15 +283,15 @@ export function TasksView() {
                     ? 'إضافة سريعة لليوم...'
                     : 'Quick add a task for today...'
                 }
-                className={`flex-1 min-w-0 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border font-body text-[13.5px] text-nz-on-surface placeholder:text-nz-on-surface-variant/80 focus:outline-none transition-colors ${
+                className={`nz-input-field flex-1 min-w-0 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border font-body text-[13.5px] text-nz-on-surface placeholder:text-nz-on-surface-variant/80 focus:outline-none ${
                   quickTitleError
-                    ? 'border-nz-secondary focus:border-nz-secondary'
-                    : 'border-nz-outline-variant focus:border-nz-primary'
+                    ? 'border-nz-secondary focus:border-nz-secondary focus-visible:ring-2 focus-visible:ring-nz-secondary/25'
+                    : 'border-nz-outline-variant'
                 }`}
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[13px] font-semibold text-nz-primary hover:border-nz-primary hover:bg-nz-primary/10 transition-colors whitespace-nowrap shrink-0"
+                className="nz-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[13px] font-semibold text-nz-primary hover:text-nz-primary whitespace-nowrap shrink-0"
               >
                 <Icon name="add" size={14} />
                 <span>{isAr ? 'إضافة' : 'Add'}</span>
@@ -283,20 +305,21 @@ export function TasksView() {
           </form>
 
           {/* Search, Filters & Select Mode Toggle */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-nz-outline-variant/55">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-col gap-2 pb-2.5 border-b border-nz-outline-variant/55">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="inline-flex items-center p-0.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant">
                 {(['all', 'active', 'overdue', 'completed'] as const).map((s) => (
                   <button
                     key={s}
                     type="button"
+                    aria-pressed={statusFilter === s}
                     onClick={() => setStatusFilter(s)}
-                    className={`px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[12px] capitalize transition-colors inline-flex items-center gap-1 ${
+                    className={`nz-choice-btn px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[12px] capitalize inline-flex items-center gap-1 ${
                       statusFilter === s
                         ? s === 'overdue'
                           ? 'bg-nz-surface-highest text-nz-secondary font-semibold'
                           : 'bg-nz-surface-highest text-nz-primary font-semibold'
-                        : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                        : 'text-nz-on-surface-variant'
                     }`}
                   >
                     <span>
@@ -319,29 +342,42 @@ export function TasksView() {
                 ))}
               </div>
 
-              {data.tasks.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectMode((prev) => {
-                      if (prev) setSelectedIds(new Set());
-                      return !prev;
-                    });
-                  }}
-                  aria-pressed={selectMode}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--nz-radius)] border font-label text-[12px] font-medium transition-colors whitespace-nowrap shrink-0 ${
-                    selectMode
-                      ? 'bg-nz-primary/14 border-nz-primary/45 text-nz-primary font-semibold'
-                      : 'bg-nz-surface border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface hover:border-nz-primary/40'
-                  }`}
-                >
-                  <Icon name="list_checks" size={13} />
-                  <span>{selectMode ? (isAr ? 'إنهاء التحديد' : 'Done') : (isAr ? 'تحديد' : 'Select')}</span>
-                </button>
-              )}
+              <div className="flex items-center gap-2 shrink-0">
+                {(filterText.trim() !== '' || statusFilter !== 'all' || priorityFilter !== 'all' || categoryFilter !== 'all') && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    className="nz-btn-danger inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[var(--nz-radius-sm)] border border-transparent font-label text-[12px] text-nz-on-surface-variant whitespace-nowrap shrink-0"
+                  >
+                    <Icon name="close" size={13} />
+                    <span>{isAr ? 'مسح' : 'Clear'}</span>
+                  </button>
+                )}
+
+                {data.tasks.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectMode((prev) => {
+                        if (prev) setSelectedIds(new Set());
+                        return !prev;
+                      });
+                    }}
+                    aria-pressed={selectMode}
+                    className={`nz-glow-chip inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[var(--nz-radius)] border font-label text-[12px] font-medium whitespace-nowrap shrink-0 ${
+                      selectMode
+                        ? 'bg-nz-primary/14 border-nz-primary/45 text-nz-primary font-semibold nz-active-glow'
+                        : 'bg-nz-surface border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface'
+                    }`}
+                  >
+                    <Icon name="list_checks" size={13} />
+                    <span>{selectMode ? (isAr ? 'إنهاء التحديد' : 'Done') : (isAr ? 'تحديد' : 'Select')}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <div className="flex flex-wrap items-center justify-start gap-2 w-full">
               <CustomSelect<'all' | TaskCategory>
                 value={categoryFilter}
                 onChange={setCategoryFilter}
@@ -385,14 +421,14 @@ export function TasksView() {
                 ]}
               />
 
-              <label className="relative flex items-center">
+              <label className="relative flex items-center flex-1 min-w-[160px]">
                 <Icon name="search" size={14} className="text-nz-on-surface-variant absolute start-2.5 pointer-events-none" />
                 <input
                   type="search"
                   value={filterText}
                   onChange={(e) => setFilterText(e.target.value)}
                   placeholder={isAr ? 'تصفية المهام...' : 'Filter tasks...'}
-                  className="ps-8 pe-3 py-1.5 w-44 sm:w-48 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-body text-[12.5px] text-nz-on-surface placeholder:text-nz-on-surface-variant focus:outline-none focus:border-nz-primary"
+                  className="nz-input-field ps-8 pe-3 py-1.5 w-full rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-body text-[12.5px] text-nz-on-surface placeholder:text-nz-on-surface-variant focus:outline-none"
                 />
               </label>
             </div>
@@ -409,7 +445,7 @@ export function TasksView() {
                   type="button"
                   onClick={() => setSelectedIds(new Set(filteredTasks.map((t) => t.id)))}
                   disabled={filteredTasks.length === 0}
-                  className="font-label text-[12px] text-nz-on-surface-variant hover:text-nz-primary disabled:opacity-45"
+                  className="nz-link-pill px-2 py-0.5 font-label text-[12px] text-nz-on-surface-variant hover:text-nz-primary disabled:opacity-45 disabled:pointer-events-none"
                 >
                   {isAr ? 'تحديد الكل' : 'Select all'}
                 </button>
@@ -417,7 +453,7 @@ export function TasksView() {
                   <button
                     type="button"
                     onClick={() => setSelectedIds(new Set())}
-                    className="font-label text-[12px] text-nz-on-surface-variant hover:text-nz-on-surface"
+                    className="nz-btn-danger px-2 py-0.5 rounded-[var(--nz-radius-sm)] border border-transparent font-label text-[12px] text-nz-on-surface-variant"
                   >
                     {isAr ? 'مسح التحديد' : 'Clear'}
                   </button>
@@ -432,7 +468,7 @@ export function TasksView() {
                     batchCompleteTasks(selectedArray);
                     setSelectedIds(new Set());
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-primary/15 border border-nz-primary/35 font-label text-[11.5px] font-semibold text-nz-primary hover:bg-nz-primary hover:text-nz-on-primary disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap"
+                  className="nz-glow-chip inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-primary/15 border border-nz-primary/35 font-label text-[11.5px] font-semibold text-nz-primary hover:bg-nz-primary hover:text-nz-on-primary disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap"
                 >
                   <Icon name="check" size={12} />
                   <span>{isAr ? 'إكمال المحدد' : 'Complete selected'}</span>
@@ -445,7 +481,7 @@ export function TasksView() {
                     batchMoveTasksToToday(selectedArray);
                     setSelectedIds(new Set());
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant font-label text-[11.5px] font-medium text-nz-on-surface hover:border-nz-primary hover:text-nz-primary disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap"
+                  className="nz-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant font-label text-[11.5px] font-medium text-nz-on-surface hover:text-nz-primary disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap"
                 >
                   <Icon name="today" size={12} />
                   <span>{isAr ? 'نقل لليوم' : 'Move to today'}</span>
@@ -458,7 +494,7 @@ export function TasksView() {
                     batchClearFailedTasks(selectedArray);
                     setSelectedIds(new Set());
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant font-label text-[11.5px] font-medium text-nz-on-surface-variant hover:border-nz-primary hover:text-nz-on-surface disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap"
+                  className="nz-btn-danger inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant font-label text-[11.5px] font-medium text-nz-on-surface-variant disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap"
                 >
                   <Icon name="restart_alt" size={12} />
                   <span>{isAr ? 'إزالة علامة الفوات' : 'Clear failed'}</span>
@@ -471,7 +507,7 @@ export function TasksView() {
                     batchDeleteTasks(selectedArray);
                     setSelectedIds(new Set());
                   }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant font-label text-[11.5px] font-medium text-nz-secondary hover:bg-nz-secondary-container/30 hover:border-nz-secondary disabled:opacity-40 disabled:pointer-events-none transition-colors whitespace-nowrap"
+                  className="nz-btn-danger inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface-lowest border border-nz-outline-variant font-label text-[11.5px] font-medium text-nz-secondary disabled:opacity-40 disabled:pointer-events-none whitespace-nowrap"
                 >
                   <Icon name="delete" size={12} />
                   <span>{isAr ? 'حذف المحدد' : 'Delete selected'}</span>
@@ -506,6 +542,7 @@ export function TasksView() {
                     : 'Reset your active filters or search query to view all tasks.'
                 }
                 actionLabel={isAr ? 'إعادة ضبط التصفية' : 'Reset filters'}
+                actionTone="danger"
                 onAction={resetAllFilters}
                 secondaryActionLabel={isAr ? 'إضافة مهمة' : 'Add task'}
                 onSecondaryAction={() => openAddTaskModal(todayISO)}
@@ -513,7 +550,7 @@ export function TasksView() {
             )
           ) : (
             <div className="divide-y divide-nz-outline-variant/60">
-              {filteredTasks.map((task) => {
+              {filteredTasks.map((task, idx) => {
                 const subTotal = task.subtasks?.length ?? 0;
                 const subDone = task.subtasks?.filter((s) => s.done).length ?? 0;
                 const isExpanded = expandedTaskIds.has(task.id);
@@ -523,7 +560,8 @@ export function TasksView() {
                 return (
                   <div
                     key={task.id}
-                    className={`nz-row-glow py-3 px-2 -mx-2 rounded-[var(--nz-radius)] flex flex-col gap-2 ${
+                    style={{ '--stagger-i': Math.min(idx, 10) } as React.CSSProperties}
+                    className={`nz-row-glow nz-stagger-in py-3 px-2 -mx-2 rounded-[var(--nz-radius)] flex flex-col gap-2 ${
                       isSelected ? 'bg-nz-primary/[0.06]' : ''
                     }`}
                   >
@@ -535,7 +573,7 @@ export function TasksView() {
                             onClick={() => toggleSelectId(task.id)}
                             aria-label={isSelected ? (isAr ? 'إلغاء التحديد' : 'Deselect task') : (isAr ? 'تحديد المهمة' : 'Select task')}
                             aria-pressed={isSelected}
-                            className={`mt-0.5 w-4 h-4 rounded-[4px] border shrink-0 flex items-center justify-center transition-colors ${
+                            className={`nz-choice-btn mt-0.5 w-4 h-4 rounded-[var(--nz-radius-sm)] border shrink-0 flex items-center justify-center ${
                               isSelected
                                 ? 'bg-nz-primary border-nz-primary text-nz-on-primary'
                                 : 'bg-nz-surface border-nz-outline hover:border-nz-primary'
@@ -555,7 +593,7 @@ export function TasksView() {
                           }
                           className={`nz-dot-glow mt-0.5 w-4.5 h-4.5 rounded-full border shrink-0 flex items-center justify-center ${
                             task.completed
-                              ? 'bg-nz-primary border-nz-primary text-nz-on-primary nz-dot-checked-glow'
+                              ? 'bg-nz-primary border-nz-primary text-nz-on-primary nz-dot-checked-glow nz-check-pop'
                               : task.failed
                                 ? 'border-nz-secondary bg-nz-secondary-container text-nz-on-secondary-container'
                                 : 'border-nz-outline hover:border-nz-primary'
@@ -569,7 +607,7 @@ export function TasksView() {
                             <button
                               type="button"
                               onClick={() => setTaskDetailsId(task.id)}
-                              className={`font-body text-[14px] font-medium text-start hover:underline truncate ${
+                              className={`nz-link-pill px-1.5 py-0.5 -mx-1.5 font-body text-[14px] font-medium text-start hover:text-nz-primary truncate ${
                                 task.completed ? 'line-through text-nz-on-surface-variant' : 'text-nz-on-surface'
                               }`}
                             >
@@ -599,7 +637,7 @@ export function TasksView() {
                               <button
                                 type="button"
                                 onClick={() => toggleExpandedTask(task.id)}
-                                className="inline-flex items-center gap-1 text-nz-primary hover:underline font-medium"
+                                className="nz-link-pill px-1.5 py-0.5 inline-flex items-center gap-1 text-nz-primary font-medium"
                               >
                                 <span>· {subDone}/{subTotal} {isAr ? 'خطوات' : 'steps'}</span>
                                 <Icon name={isExpanded ? 'chevron_up' : 'chevron_down'} size={12} />
@@ -615,7 +653,7 @@ export function TasksView() {
                           <button
                             type="button"
                             onClick={() => batchMoveTasksToToday([task.id])}
-                            className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-secondary/40 font-label text-[11.5px] font-medium text-nz-secondary hover:bg-nz-secondary-container/25 transition-colors whitespace-nowrap shrink-0"
+                            className="nz-btn-danger px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-secondary/40 font-label text-[11.5px] font-medium text-nz-secondary whitespace-nowrap shrink-0"
                           >
                             {isAr ? 'نقل لليوم' : 'Move to today'}
                           </button>
@@ -629,7 +667,7 @@ export function TasksView() {
                         <button
                           type="button"
                           onClick={() => setTaskDetailsId(task.id)}
-                          className="px-2 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-on-surface"
+                          className="nz-link-pill px-2 py-1 font-label text-[11.5px] text-nz-on-surface-variant hover:text-nz-primary"
                         >
                           {isAr ? 'التفاصيل' : 'Details'}
                         </button>
@@ -641,7 +679,7 @@ export function TasksView() {
                               setActiveView('pomodoro');
                             }}
                             title={isAr ? 'بدء جلسة تركيز' : 'Start focus session'}
-                            className="w-7 h-7 rounded-[var(--nz-radius-sm)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-primary"
+                            className="nz-icon-btn w-7 h-7 rounded-[var(--nz-radius-sm)] border border-transparent flex items-center justify-center text-nz-on-surface-variant"
                           >
                             <Icon name="play_arrow" size={14} />
                           </button>
@@ -651,7 +689,7 @@ export function TasksView() {
                           onClick={() => duplicateTask(task.id)}
                           title={isAr ? 'نسخ المهمة' : 'Duplicate task'}
                           aria-label={isAr ? 'نسخ المهمة' : 'Duplicate task'}
-                          className="w-7 h-7 rounded-[var(--nz-radius-sm)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-on-surface"
+                          className="nz-icon-btn w-7 h-7 rounded-[var(--nz-radius-sm)] border border-transparent flex items-center justify-center text-nz-on-surface-variant"
                         >
                           <Icon name="copy" size={13} />
                         </button>
@@ -659,7 +697,7 @@ export function TasksView() {
                           type="button"
                           onClick={() => deleteTask(task.id)}
                           aria-label={isAr ? 'حذف المهمة' : 'Delete task'}
-                          className="w-7 h-7 rounded-[var(--nz-radius-sm)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-secondary-container/40 hover:text-nz-secondary"
+                          className="nz-icon-btn-danger w-7 h-7 rounded-[var(--nz-radius-sm)] border border-transparent flex items-center justify-center text-nz-on-surface-variant"
                         >
                           <Icon name="delete" size={14} />
                         </button>
@@ -681,10 +719,10 @@ export function TasksView() {
                               key={st.id}
                               type="button"
                               onClick={() => toggleTaskSubtask(task.id, st.id)}
-                              className="flex items-center gap-2 py-0.5 text-start group"
+                              className="flex items-center gap-2 py-1 px-1.5 -mx-1.5 rounded-[var(--nz-radius-sm)] hover:bg-nz-surface/65 text-start group transition-colors"
                             >
                               <span
-                                className={`w-3.5 h-3.5 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${
+                                className={`w-3.5 h-3.5 rounded-[var(--nz-radius-sm)] border flex items-center justify-center shrink-0 transition-colors ${
                                   st.done
                                     ? 'bg-nz-primary border-nz-primary text-nz-on-primary'
                                     : 'border-nz-outline-variant group-hover:border-nz-primary'
@@ -714,33 +752,53 @@ export function TasksView() {
         {/* RIGHT: Repeating Tasks Manager & Workload Summary */}
         <aside className="lg:col-span-4 lg:ps-6 py-4 flex flex-col divide-y divide-nz-outline-variant/75">
           {/* Workload Summary */}
-          <section className="pb-5 flex flex-col gap-3">
-            <h2 className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-on-surface-variant">
-              {isAr ? 'ملخص المهام' : 'Workload Summary'}
+          <section className="relative overflow-hidden pb-5 flex flex-col gap-3.5">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-8 -inset-x-4 h-28 bg-[radial-gradient(ellipse_70%_80%_at_50%_0%,rgba(var(--nz-accent-rgb),0.1),transparent_72%)]"
+            />
+            <h2 className="relative font-label text-[12.5px] font-semibold text-nz-on-surface-variant">
+              {isAr ? 'نظرة عامة' : 'Overview'}
             </h2>
-            <div className="grid grid-cols-3 gap-2">
-              <div className="p-3 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/65">
-                <div className="font-display text-[22px] text-nz-on-surface tabular-nums leading-none">{activeCount}</div>
-                <div className="font-label text-[11px] text-nz-on-surface-variant mt-1">{isAr ? 'مفتوحة' : 'Open'}</div>
+            <div className="relative grid grid-cols-3 divide-x rtl:divide-x-reverse divide-nz-outline-variant/65 py-1">
+              <div className="pe-3">
+                <div className="font-display text-[26px] font-bold text-nz-on-surface tabular-nums leading-none">{activeCount}</div>
+                <div className="font-label text-[11.5px] text-nz-on-surface-variant mt-1.5">{isAr ? 'مفتوحة' : 'Open'}</div>
               </div>
-              <div className="p-3 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/65">
-                <div className="font-display text-[22px] text-nz-secondary tabular-nums leading-none">{highCount}</div>
-                <div className="font-label text-[11px] text-nz-on-surface-variant mt-1">{isAr ? 'عالية' : 'High'}</div>
+              <div className="px-3">
+                <div className="font-display text-[26px] font-bold text-nz-secondary tabular-nums leading-none">{highCount}</div>
+                <div className="font-label text-[11.5px] text-nz-on-surface-variant mt-1.5">{isAr ? 'عالية' : 'High'}</div>
               </div>
-              <div className="p-3 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant/65">
-                <div className="font-display text-[22px] text-nz-primary tabular-nums leading-none">
+              <div className="ps-3">
+                <div className="font-display text-[26px] font-bold text-nz-primary tabular-nums leading-none">
                   {(totalEstMin / 60).toFixed(1)}{isAr ? 'س' : 'h'}
                 </div>
-                <div className="font-label text-[11px] text-nz-on-surface-variant mt-1">{isAr ? 'مخطط' : 'Planned'}</div>
+                <div className="font-label text-[11.5px] text-nz-on-surface-variant mt-1.5">{isAr ? 'مخطط' : 'Planned'}</div>
               </div>
             </div>
+            {data.tasks.length > 0 && (
+              <div className="relative flex flex-col gap-1.5 pt-1">
+                <div className="flex items-center justify-between text-[11.5px] font-body text-nz-on-surface-variant">
+                  <span>{isAr ? 'نسبة الإنجاز الكلية' : 'Overall completion'}</span>
+                  <span className="font-mono text-nz-on-surface font-medium tabular-nums">
+                    {completedCount}/{data.tasks.length} · {Math.round((completedCount / data.tasks.length) * 100)}%
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-nz-surface-highest overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-nz-primary transition-all duration-300"
+                    style={{ width: `${Math.round((completedCount / data.tasks.length) * 100)}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </section>
 
           {/* Repeating Tasks */}
           <section className="pt-5 flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <h2 className="font-label text-[11.5px] font-semibold uppercase tracking-wider text-nz-on-surface-variant">
-                {isAr ? 'المهام المتكررة' : 'Repeating Tasks'}
+              <h2 className="font-label text-[12.5px] font-semibold text-nz-on-surface-variant">
+                {isAr ? 'الروتين' : 'Routines'}
               </h2>
               <span className="font-mono text-[11.5px] text-nz-primary tabular-nums">{repeatingTasks.length}</span>
             </div>
@@ -765,7 +823,7 @@ export function TasksView() {
                       <button
                         type="button"
                         onClick={() => setTaskDetailsId(t.id)}
-                        className="font-body text-[13px] font-medium text-nz-on-surface truncate hover:underline block text-start"
+                        className="nz-link-pill px-1.5 py-0.5 -mx-1.5 font-body text-[13px] font-medium text-nz-on-surface hover:text-nz-primary truncate block text-start"
                       >
                         {t.title}
                       </button>

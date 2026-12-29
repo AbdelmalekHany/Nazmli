@@ -499,7 +499,7 @@ export function DaylightPrayersCard({
             }
           : undefined
       }
-      className={`group nz-card-glow @container relative overflow-hidden rounded-[18px] border border-nz-outline-variant/80 bg-nz-surface-low p-4 sm:p-5 shadow-[0_12px_36px_-18px_rgba(0,0,0,0.45)] ${
+      className={`group nz-card-glow @container relative overflow-hidden rounded-[var(--nz-radius-lg)] border border-nz-outline-variant/80 bg-nz-surface-low p-4 sm:p-5 shadow-[0_10px_28px_-16px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_36px_-18px_rgba(0,0,0,0.45)] ${
         onOpenToday ? 'cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary' : ''
       }`}
       aria-label={isAr ? 'ضوء النهار والصلوات' : 'Daylight and Prayers'}
@@ -529,7 +529,7 @@ export function DaylightPrayersCard({
           </div>
         </div>
 
-        <div className="flex flex-nowrap items-center gap-1 @[680px]:gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 @[680px]:gap-2.5 shrink-0">
           <button
             type="button"
             onClick={(e) => {
@@ -537,14 +537,14 @@ export function DaylightPrayersCard({
               onOpenPreferences();
             }}
             title={isAr ? 'تغيير المدينة' : 'Change city'}
-            className="inline-flex items-center gap-1 @[680px]:gap-1.5 px-2 @[680px]:px-2.5 py-0.5 @[680px]:py-1 rounded-full bg-nz-surface/90 border border-nz-outline-variant/80 text-nz-on-surface hover:border-nz-primary/50 hover:text-nz-primary font-label text-[10px] @[680px]:text-[11px] font-medium transition-colors whitespace-nowrap shrink-0"
+            className="group/city nz-btn-gold inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface/90 border border-nz-outline-variant/80 text-nz-on-surface font-label text-[11px] font-medium whitespace-nowrap shrink-0"
           >
-            <Icon name="location" size={11.5} className="text-nz-on-surface-variant shrink-0" />
+            <Icon name="location" size={12} className="text-nz-on-surface-variant group-hover/city:text-gold transition-colors shrink-0" />
             <span>{cityLabel}</span>
           </button>
 
-          <div className="inline-flex items-center gap-1 @[680px]:gap-1.5 px-2 @[680px]:px-2.5 py-0.5 @[680px]:py-1 rounded-full bg-gold/12 border border-gold/45 text-gold font-label text-[10px] @[680px]:text-[11px] font-medium whitespace-nowrap shrink-0">
-            <Icon name={windowInfo.isNight ? 'dark_mode' : 'light_mode'} size={11.5} className="shrink-0" />
+          <div className="inline-flex items-center gap-1.5 text-gold font-label text-[11px] @[680px]:text-[11.5px] font-medium whitespace-nowrap shrink-0">
+            <Icon name={windowInfo.isNight ? 'dark_mode' : 'light_mode'} size={12} className="shrink-0" />
             <span className="hidden @[760px]:inline">
               {isAr
                 ? `التالي: ${nextPrayerLabel} بعد ${nextCountdown} · ${windowInfo.short}`
@@ -555,7 +555,9 @@ export function DaylightPrayersCard({
             </span>
           </div>
 
-          <span className="inline-flex items-center px-2 @[680px]:px-2.5 py-0.5 @[680px]:py-1 rounded-full bg-nz-surface/85 border border-nz-outline-variant/75 text-nz-on-surface-variant font-mono text-[10px] @[680px]:text-[11px] font-medium tabular-nums whitespace-nowrap shrink-0">
+          <span className="text-nz-outline/60 text-[11px]" aria-hidden="true">·</span>
+
+          <span className="text-nz-on-surface-variant font-mono text-[11px] font-medium tabular-nums whitespace-nowrap shrink-0">
             {loggedCount} / 5 {isAr ? 'مؤداة' : 'logged'}
           </span>
         </div>
@@ -563,7 +565,7 @@ export function DaylightPrayersCard({
 
       {/* Bell-Curve Sky Arc */}
       <div
-        className="relative mt-3 overflow-hidden rounded-[14px] border border-nz-outline-variant/70 transition-colors duration-700"
+        className="relative mt-3 overflow-hidden rounded-[var(--nz-radius-md)] border border-nz-outline-variant/70 transition-colors duration-700"
         style={{ backgroundColor: skyTheme.cardBg }}
       >
         <svg
@@ -632,14 +634,6 @@ export function DaylightPrayersCard({
               <path d={areaPath} />
             </clipPath>
 
-            <filter id={idArcBloom} x="-10%" y="-40%" width="120%" height="180%">
-              <feGaussianBlur stdDeviation="4.5" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-
             <radialGradient id={idDawnPool} cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="#f5be58" stopOpacity="0.46" />
               <stop offset="65%" stopColor="#d9913b" stopOpacity="0.16" />
@@ -657,10 +651,6 @@ export function DaylightPrayersCard({
               <stop offset="65%" stopColor="#c95d3d" stopOpacity="0.16" />
               <stop offset="100%" stopColor="#c95d3d" stopOpacity="0" />
             </radialGradient>
-
-            <filter id={idTooltipShadow} x="-25%" y="-35%" width="150%" height="190%">
-              <feDropShadow dx="0" dy="4" stdDeviation="5" floodColor="#000000" floodOpacity="0.55" />
-            </filter>
           </defs>
 
           {/* 1. Time-of-day dynamic sky canvas */}
@@ -668,7 +658,7 @@ export function DaylightPrayersCard({
           <rect x="0" y="0" width={SVG_W} height={SVG_H} fill={`url(#${idMidGlow})`} />
           <rect x="0" y="0" width={SVG_W} height={SVG_H} fill={`url(#${idCurGlow})`} />
 
-          {/* 2. Twinkling stars & softly glowing crescent moon (visible at night, dawn, dusk) */}
+          {/* 2. Stars & soft crescent moon (visible at night, dawn, dusk) */}
           {skyTheme.starAlpha > 0 && (
             <g opacity={skyTheme.starAlpha} aria-hidden="true">
               {AMBIENT_STARS.map((st, idx) => (
@@ -677,13 +667,7 @@ export function DaylightPrayersCard({
                     <path
                       d={`M 0 ${-st.r * 1.4} L ${st.r * 0.35} ${-st.r * 0.35} L ${st.r * 1.4} 0 L ${st.r * 0.35} ${st.r * 0.35} L 0 ${st.r * 1.4} L ${-st.r * 0.35} ${st.r * 0.35} L ${-st.r * 1.4} 0 L ${-st.r * 0.35} ${-st.r * 0.35} Z`}
                       fill="#e0eeff"
-                      className="nz-sky-star"
-                      style={{
-                        ['--star-min' as string]: (st.o * 0.35).toFixed(2),
-                        ['--star-max' as string]: st.o.toFixed(2),
-                        ['--star-dur' as string]: `${st.dur}s`,
-                        ['--star-delay' as string]: `${st.delay}s`,
-                      }}
+                      opacity={st.o}
                     />
                   ) : (
                     <circle
@@ -691,13 +675,7 @@ export function DaylightPrayersCard({
                       cy={0}
                       r={st.r}
                       fill="#e0eeff"
-                      className="nz-sky-star"
-                      style={{
-                        ['--star-min' as string]: (st.o * 0.3).toFixed(2),
-                        ['--star-max' as string]: st.o.toFixed(2),
-                        ['--star-dur' as string]: `${st.dur}s`,
-                        ['--star-delay' as string]: `${st.delay}s`,
-                      }}
+                      opacity={st.o}
                     />
                   )}
                 </g>
@@ -705,7 +683,7 @@ export function DaylightPrayersCard({
             </g>
           )}
           {skyTheme.moonAlpha > 0 && (
-            <g opacity={skyTheme.moonAlpha} className="nz-moon-glow" aria-hidden="true">
+            <g opacity={skyTheme.moonAlpha} aria-hidden="true">
               <path
                 d="M 118 42 A 12 12 0 1 0 132 58 A 9.5 9.5 0 1 1 118 42 Z"
                 fill="#dbeafe"
@@ -723,18 +701,15 @@ export function DaylightPrayersCard({
             <ellipse cx="595" cy="150" rx="135" ry="88" fill={`url(#${idDuskPool})`} />
           </g>
 
-          {/* 4. Soft drifting clouds layered inside the daytime blue zone under the curve */}
+          {/* 4. Calm clouds layered inside the daytime blue zone under the curve */}
           <g clipPath={`url(#${idAreaClip})`} opacity={skyTheme.cloudAlpha} fill="#edf6ff" aria-hidden="true">
             <path
-              className="nz-sky-cloud"
               d="M 294 126 C 294 118 304 112 315 113 C 321 102 338 98 352 106 C 362 104 373 111 374 120 C 382 121 388 126 388 131 L 288 131 C 288 128 291 126 294 126 Z"
             />
             <path
-              className="nz-sky-cloud-slow"
               d="M 412 104 C 412 96 422 90 433 92 C 440 81 459 79 472 88 C 483 86 495 94 495 104 C 503 105 509 110 509 115 L 404 115 C 404 110 407 105 412 104 Z"
             />
             <path
-              className="nz-sky-cloud"
               d="M 340 154 C 340 148 349 144 358 145 C 364 137 377 136 386 142 C 394 141 402 146 403 153 L 336 154 Z"
               opacity="0.6"
             />
@@ -772,15 +747,14 @@ export function DaylightPrayersCard({
             />
           </g>
 
-          {/* 6. Soft outer bloom + crisp core glowing curve stroke */}
+          {/* 6. Soft outer halo + crisp core glowing curve stroke (zero SVG blur filters) */}
           <path
             d={curvePath}
             fill="none"
             stroke={`url(#${idStrokeGrad})`}
-            strokeWidth="6.5"
-            strokeOpacity="0.46"
+            strokeWidth="8.5"
+            strokeOpacity="0.16"
             strokeLinecap="round"
-            filter={`url(#${idArcBloom})`}
           />
           <path
             d={curvePath}
@@ -803,12 +777,11 @@ export function DaylightPrayersCard({
               <g key={`node-${node.key}`} transform={`translate(${node.x.toFixed(1)}, ${node.y.toFixed(1)})`}>
                 {isNext && (
                   <circle
-                    r="20.5"
+                    r="20"
                     fill="none"
                     stroke="var(--nz-gold)"
-                    strokeOpacity="0.42"
+                    strokeOpacity="0.38"
                     strokeWidth="1.2"
-                    className="nz-dome-glint"
                   />
                 )}
                 <circle r="15.5" fill={theme.fill} fillOpacity="0.94" stroke={ringColor} strokeWidth="1.7" />
@@ -825,16 +798,16 @@ export function DaylightPrayersCard({
             );
           })}
 
-          {/* 8. Clean animated current-time medallion styled harmoniously with prayer badges */}
+          {/* 8. Clean current-time medallion styled harmoniously with prayer badges */}
           <g transform={`translate(${curX.toFixed(1)}, ${curY.toFixed(1)})`}>
             <circle
               cx={0}
               cy={0}
-              r="11"
+              r="14"
               fill="none"
               stroke="var(--nz-primary-container)"
-              strokeWidth="1.35"
-              className="nz-now-ring"
+              strokeOpacity="0.28"
+              strokeWidth="1.2"
             />
             <circle
               cx={0}
@@ -850,13 +823,12 @@ export function DaylightPrayersCard({
               cy={0}
               r="4.2"
               fill="var(--nz-primary-container)"
-              className="nz-now-dot"
             />
             <circle cx={0} cy={0} r="1.5" fill="#ffffff" fillOpacity="0.9" />
           </g>
 
           {/* 9. Floating clamped current-time pill tooltip */}
-          <g filter={`url(#${idTooltipShadow})`}>
+          <g>
             {/* Pointer triangle */}
             {flipBelow ? (
               <path
@@ -906,6 +878,10 @@ export function DaylightPrayersCard({
             </text>
           </g>
         </svg>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px nz-line-flow-gold nz-flow-d2"
+        />
       </div>
 
       {/* Bottom 6-Card Prayer Strip */}
@@ -952,16 +928,18 @@ export function DaylightPrayersCard({
                         : `${slot.label} has not started yet (${slot.time})`
                       : isAr ? `تسجيل ${slot.label}` : `Log ${slot.label}`
               }
-              className={`min-w-0 rounded-[11px] border px-2.5 py-2.5 text-start flex flex-col gap-1 transition-[border-color,background-color,box-shadow] duration-150 ${
+              className={`min-w-0 rounded-[var(--nz-radius)] border px-2.5 py-2.5 text-start flex flex-col gap-1 ${
                 isLogged
                   ? 'nz-prayer-pop bg-nz-primary/12 border-nz-primary/60 shadow-[0_0_16px_-6px_rgba(var(--nz-accent-rgb),0.45)]'
                   : isNext
-                    ? 'nz-next-slot-glow bg-gold/12 border-gold/70 shadow-[0_0_20px_-6px_rgba(var(--nz-gold-rgb),0.38),inset_0_0_16px_-8px_rgba(var(--nz-gold-rgb),0.22)]'
+                    ? 'bg-gold/12 border-gold/70 shadow-[0_0_20px_-6px_rgba(var(--nz-gold-rgb),0.38),inset_0_0_16px_-8px_rgba(var(--nz-gold-rgb),0.22)] hover:border-gold hover:shadow-[0_6px_22px_-6px_rgba(var(--nz-gold-rgb),0.48)]'
                     : 'bg-nz-surface/85 border-nz-outline-variant/80'
               } ${
                 isSunrise
                   ? 'cursor-default opacity-90'
-                  : 'cursor-pointer hover:border-nz-primary/65'
+                  : isNext
+                    ? 'cursor-pointer transition-[transform,border-color,background-color,box-shadow] duration-180 hover:-translate-y-0.5 active:scale-[0.97]'
+                    : 'nz-glow-chip cursor-pointer hover:bg-nz-surface-high/90'
               }`}
             >
               <div className="flex items-center justify-between gap-1 min-w-0">

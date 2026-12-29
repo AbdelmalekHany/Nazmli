@@ -14,6 +14,8 @@ import { CustomSelect } from '../CustomSelect';
 import { TimePickerField } from '../DateTimePickers';
 import { Icon } from '../Icon';
 import { NumberStepper } from '../NumberStepper';
+import { PageContextBar } from '../PageContextBar';
+import { RosetteWatermark } from '../RosetteWatermark';
 import type {
   AlarmLength,
   AlarmTone,
@@ -437,7 +439,9 @@ export function PreferencesView() {
     {
       id: 'plain',
       label: t.styles.plain,
-      previewStyle: {},
+      previewStyle: {
+        backgroundImage: `linear-gradient(180deg, rgba(255,255,255,0.02), transparent 55%)`,
+      },
     },
   ];
 
@@ -451,59 +455,61 @@ export function PreferencesView() {
   ];
 
   const selectCls =
-    'w-full px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-body text-body-md text-nz-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary focus:border-nz-primary';
+    'nz-input-field w-full px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-body text-body-md text-nz-on-surface focus:outline-none';
 
   return (
-    <div className="w-full flex flex-col gap-gutter-xl pb-12">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-gutter-md">
-        <div className="flex flex-col">
-          <p className="font-body text-body-md text-nz-on-surface-variant">{t.subtitle}</p>
-        </div>
-        {confirmResetDefaults ? (
-          <div className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-[var(--nz-radius)] border border-nz-secondary/40 bg-nz-secondary-container/20 shrink-0">
-            <span className="font-label text-[11.5px] text-nz-on-surface-variant px-1">
-              {isAr ? 'إعادة الإعدادات؟' : 'Reset preferences?'}
-            </span>
+    <div className="w-full flex flex-col gap-gutter-lg pb-12">
+      {/* Compact Context Bar */}
+      <PageContextBar
+        className="border-b-0 pb-0"
+        actions={
+          confirmResetDefaults ? (
+            <div className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-[var(--nz-radius)] border border-nz-secondary/40 bg-nz-secondary-container/20 shrink-0">
+              <span className="font-label text-[11.5px] text-nz-on-surface-variant px-1">
+                {isAr ? 'إعادة الإعدادات؟' : 'Reset preferences?'}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  resetPreferences();
+                  setConfirmResetDefaults(false);
+                }}
+                className="nz-btn-danger-solid px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-secondary text-nz-on-secondary font-label text-[11.5px] font-semibold"
+              >
+                {isAr ? 'إعادة' : 'Reset'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmResetDefaults(false)}
+                className="nz-btn-ghost px-2 py-0.5 rounded-[var(--nz-radius-sm)] text-nz-on-surface-variant font-label text-[11.5px]"
+              >
+                {isAr ? 'إلغاء' : 'Cancel'}
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
-              onClick={() => {
-                resetPreferences();
-                setConfirmResetDefaults(false);
-              }}
-              className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-secondary text-nz-on-secondary font-label text-[11.5px] font-semibold"
+              onClick={() => setConfirmResetDefaults(true)}
+              className="nz-btn-danger inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant font-label text-[12.5px] whitespace-nowrap shrink-0"
             >
-              {isAr ? 'إعادة' : 'Reset'}
+              <Icon name="restart_alt" size={15} />
+              <span>{t.resetDefaults}</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setConfirmResetDefaults(false)}
-              className="px-2 py-1 rounded-[var(--nz-radius-sm)] text-nz-on-surface-variant hover:text-nz-on-surface font-label text-[11.5px]"
-            >
-              {isAr ? 'إلغاء' : 'Cancel'}
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirmResetDefaults(true)}
-            className="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high font-label text-label-sm transition-colors whitespace-nowrap"
-          >
-            <Icon name="restart_alt" size={15} />
-            <span>{t.resetDefaults}</span>
-          </button>
-        )}
-      </div>
+          )
+        }
+      >
+        <span>{t.subtitle}</span>
+      </PageContextBar>
 
       {/* Sticky / Floating Category Navigation */}
-      <div className="sticky top-0 z-20 -mt-2 pt-1">
+      <div className="sticky top-0 z-20 pt-0.5">
         <nav
           ref={navRef}
           aria-label={isAr ? 'أقسام التفضيلات' : 'Preferences sections'}
-          className={`w-full flex items-center gap-1.5 overflow-x-auto p-1.5 rounded-full border transition-all duration-150 ${
+          className={`w-full flex items-center gap-1 overflow-x-auto p-1 rounded-[var(--nz-radius-md)] border backdrop-blur-md transition-all duration-150 ${
             navFloating
-              ? 'bg-nz-surface-low border-nz-outline-variant shadow-[0_10px_24px_rgba(0,0,0,0.34)]'
-              : 'bg-nz-surface-low/95 border-nz-outline-variant/75'
+              ? 'bg-nz-surface-low/95 border-nz-outline-variant shadow-[0_10px_28px_-8px_rgba(var(--nz-accent-rgb),0.16)] dark:shadow-[0_12px_28px_rgba(0,0,0,0.42)]'
+              : 'bg-nz-surface-low/85 border-nz-outline-variant/75'
           }`}
         >
           {tabs.map((tab) => (
@@ -513,11 +519,12 @@ export function PreferencesView() {
                 tabRefs.current[tab.id] = el;
               }}
               type="button"
+              aria-pressed={activeTab === tab.id}
               onClick={() => jumpTo(tab.id)}
-              className={`nz-choice-btn flex-1 min-w-fit text-center px-3.5 py-1.5 rounded-full font-label text-label-sm whitespace-nowrap ${
+              className={`nz-choice-btn flex-1 min-w-fit text-center px-3.5 py-1.5 rounded-[var(--nz-radius)] font-label text-label-sm whitespace-nowrap ${
                 activeTab === tab.id
                   ? 'bg-nz-primary text-nz-on-primary font-semibold shadow-[0_0_14px_-4px_rgba(var(--nz-accent-rgb),0.45)]'
-                  : 'text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high'
+                  : 'text-nz-on-surface-variant'
               }`}
             >
               {tab.label}
@@ -527,8 +534,9 @@ export function PreferencesView() {
       </div>
 
       {/* 1. Appearance */}
-      <section id="pref-appearance" className="flex flex-col gap-gutter-lg pb-gutter-xl border-b border-nz-outline-variant scroll-mt-[72px]">
-        <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+      <section id="pref-appearance" className="relative flex flex-col gap-gutter-lg pb-gutter-xl border-b border-nz-outline-variant/70 scroll-mt-[72px]">
+        <RosetteWatermark className="pointer-events-none select-none z-0 absolute bottom-2 end-2 w-36 h-36 text-nz-primary opacity-[0.04]" />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-gutter-sm">
           <div className="flex flex-col gap-0.5">
             <h2 className="font-display text-title-lg text-nz-on-surface">{t.appearanceTitle}</h2>
             <p className="font-body text-body-md text-nz-on-surface-variant">{t.appearanceDesc}</p>
@@ -541,12 +549,12 @@ export function PreferencesView() {
         </div>
 
         {/* Background & Accent Swatches */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg">
+        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg">
           <div className="flex flex-col gap-2.5">
             <span className="font-label text-label-sm text-nz-on-surface-variant">{t.bgColor}</span>
             <div className="flex flex-wrap items-center gap-2.5">
               {BG_PRESETS.map((preset) => {
-                const selected = p.bgColor.toLowerCase() === preset.hex.toLowerCase();
+                const selected = tokens.bg.toLowerCase() === preset.hex.toLowerCase();
                 return (
                   <button
                     key={preset.name}
@@ -561,7 +569,7 @@ export function PreferencesView() {
                         theme: preset.mode,
                       })
                     }
-                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 ${
+                    className={`nz-swatch-btn w-8 h-8 rounded-full flex items-center justify-center ${
                       selected ? 'border-2 border-nz-primary ring-2 ring-nz-primary/30' : 'border border-nz-outline-variant'
                     }`}
                     style={{ backgroundColor: preset.hex, color: pickReadableInkOnColor(preset.hex) }}
@@ -592,7 +600,7 @@ export function PreferencesView() {
               <button
                 type="button"
                 onClick={() => bgColorInputRef.current?.click()}
-                className="px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface-variant hover:text-nz-on-surface"
+                className="nz-btn-secondary px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface-variant"
               >
                 {t.custom}
               </button>
@@ -607,10 +615,10 @@ export function PreferencesView() {
                 aria-expanded={advancedColorsOpen}
                 title={`${t.secondaryColor}: ${secondaryStatusLabel}`}
                 onClick={() => setAdvancedColorsOpen((prev) => !prev)}
-                className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--nz-radius-sm)] border font-mono text-[11px] transition-colors ${
+                className={`nz-glow-chip inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--nz-radius-sm)] border font-mono text-[11px] ${
                   advancedColorsOpen || !isSecondaryAuto
                     ? 'bg-nz-surface-high border-nz-outline text-nz-on-surface'
-                    : 'bg-nz-surface/70 border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface hover:border-nz-outline'
+                    : 'bg-nz-surface/70 border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface'
                 }`}
               >
                 <span
@@ -625,7 +633,7 @@ export function PreferencesView() {
 
             <div className="flex flex-wrap items-center gap-2.5">
               {ACCENT_PRESETS.map((preset) => {
-                const selected = p.accentColor.toLowerCase() === preset.hex.toLowerCase();
+                const selected = tokens.primaryContainer.toLowerCase() === preset.hex.toLowerCase();
                 return (
                   <button
                     key={preset.name}
@@ -639,7 +647,7 @@ export function PreferencesView() {
                         accentPresetName: preset.name,
                       })
                     }
-                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 ${
+                    className={`nz-swatch-btn w-8 h-8 rounded-full flex items-center justify-center ${
                       selected ? 'border-2 border-nz-on-surface ring-2 ring-nz-primary/30' : 'border border-nz-outline-variant'
                     }`}
                     style={{ backgroundColor: preset.hex, color: pickReadableInkOnColor(preset.hex) }}
@@ -664,7 +672,7 @@ export function PreferencesView() {
               <button
                 type="button"
                 onClick={() => accentColorInputRef.current?.click()}
-                className="px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface-variant hover:text-nz-on-surface"
+                className="nz-btn-secondary px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface-variant"
               >
                 {t.custom}
               </button>
@@ -705,7 +713,7 @@ export function PreferencesView() {
                             secondaryPresetName: preset.name,
                           })
                         }
-                        className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 ${
+                        className={`nz-swatch-btn w-7 h-7 rounded-full flex items-center justify-center ${
                           selected
                             ? 'border-2 border-nz-on-surface ring-2 ring-nz-primary/30'
                             : 'border border-nz-outline-variant'
@@ -733,7 +741,7 @@ export function PreferencesView() {
                   <button
                     type="button"
                     onClick={() => secondaryColorInputRef.current?.click()}
-                    className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant font-mono text-[11px] text-nz-on-surface-variant hover:text-nz-on-surface"
+                    className="nz-btn-secondary px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant font-mono text-[11px] text-nz-on-surface-variant"
                   >
                     {t.custom}
                   </button>
@@ -744,7 +752,7 @@ export function PreferencesView() {
         </div>
 
         {/* Visual Background Style Picker */}
-        <div className="flex flex-col gap-2.5">
+        <div id="pref-bg-style" className="relative z-10 flex flex-col gap-2.5 scroll-mt-[84px] rounded-[var(--nz-radius)]">
           <div className="flex items-center justify-between">
             <span className="font-label text-label-sm text-nz-on-surface-variant">{t.bgStyle}</span>
             <span className="font-mono text-mono-sm text-nz-on-surface-variant">{t.stylesCount}</span>
@@ -765,7 +773,7 @@ export function PreferencesView() {
                   }`}
                 >
                   <div
-                    className="w-full h-14 rounded-[var(--nz-radius)] bg-nz-bg border border-nz-outline-variant overflow-hidden relative"
+                    className="w-full h-14 rounded-[var(--nz-radius)] bg-nz-bg border border-nz-outline-variant/70 overflow-hidden relative"
                     style={opt.previewStyle}
                   />
                   <span
@@ -782,7 +790,7 @@ export function PreferencesView() {
         </div>
 
         {/* Pattern Intensity, Text Size, Corner Style, Sidebar */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+        <div id="pref-layout-options" className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-gutter-md scroll-mt-[84px] rounded-[var(--nz-radius)]">
           <label className="flex flex-col gap-1.5">
             <span className="font-label text-label-sm text-nz-on-surface-variant">{t.patternIntensity}</span>
             <CustomSelect<PatternIntensity>
@@ -926,7 +934,7 @@ export function PreferencesView() {
                 true
               );
             }}
-            className="inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-outline-variant text-nz-primary hover:bg-nz-surface-highest font-label text-label-sm whitespace-nowrap"
+            className="nz-btn-secondary inline-flex items-center gap-1.5 px-gutter-md py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-outline-variant text-nz-primary hover:text-nz-primary font-label text-label-sm whitespace-nowrap"
           >
             <Icon name="notifications_active" size={14} />
             <span>{isAr ? 'اختبار الإشعار' : 'Test Alert'}</span>
@@ -934,7 +942,7 @@ export function PreferencesView() {
         </div>
 
         <div className="flex flex-col divide-y divide-nz-outline-variant border-y border-nz-outline-variant">
-          <div className="py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div id="pref-task-reminder" className="nz-switch-row py-3 px-2 -mx-2 rounded-[var(--nz-radius)] flex flex-wrap items-center justify-between gap-gutter-sm scroll-mt-[84px]">
             <span className="font-body text-body-md text-nz-on-surface">{t.remindTaskStart}</span>
             <div className="flex items-center gap-gutter-sm">
               <CustomSelect<TaskLeadTime>
@@ -958,7 +966,7 @@ export function PreferencesView() {
             </div>
           </div>
 
-          <div className="py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div id="pref-evening-review" className="nz-switch-row py-3 px-2 -mx-2 rounded-[var(--nz-radius)] flex flex-wrap items-center justify-between gap-gutter-sm scroll-mt-[84px]">
             <span className="font-body text-body-md text-nz-on-surface">{t.eveningReview}</span>
             <div className="flex items-center gap-gutter-md">
               <TimePickerField
@@ -976,7 +984,7 @@ export function PreferencesView() {
             </div>
           </div>
 
-          <div className="py-3 flex items-center justify-between gap-gutter-md">
+          <div id="pref-auto-breaks" className="nz-switch-row py-3 px-2 -mx-2 rounded-[var(--nz-radius)] flex items-center justify-between gap-gutter-md scroll-mt-[84px]">
             <span className="font-body text-body-md text-nz-on-surface">{t.autoStartBreaks}</span>
             <ToggleSwitch
               checked={p.autoStartBreaks}
@@ -986,7 +994,7 @@ export function PreferencesView() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_130px_auto] items-end gap-gutter-md">
+        <div id="pref-alarm-tone" className="grid grid-cols-1 sm:grid-cols-[1fr_130px_auto] items-end gap-gutter-md scroll-mt-[84px] rounded-[var(--nz-radius)]">
           <label className="flex flex-col gap-1.5">
             <span className="font-label text-label-sm text-nz-on-surface-variant">{t.alarmTone}</span>
             <CustomSelect<AlarmTone>
@@ -1025,7 +1033,7 @@ export function PreferencesView() {
                 'info'
               );
             }}
-            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-outline-variant text-nz-primary hover:bg-nz-surface-highest font-label text-label-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+            className="nz-btn-secondary px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-outline-variant text-nz-primary hover:text-nz-primary font-label text-label-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
             <Icon name="play_arrow" size={15} />
             <span>{t.preview}</span>
@@ -1033,7 +1041,7 @@ export function PreferencesView() {
         </div>
 
         {/* Signature Sound Cues (pure harmonic tones — NO spoken lines, NO ambient loops) */}
-        <div className="mt-2 rounded-[var(--nz-radius-md)] border border-nz-primary/25 bg-nz-surface-low p-4 flex flex-col gap-3.5">
+        <div id="pref-sound-cues" className="mt-2 rounded-[var(--nz-radius-md)] border border-nz-primary/25 bg-nz-surface-low p-4 flex flex-col gap-3.5 scroll-mt-[84px]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-2.5 min-w-0">
               <span className="w-8 h-8 rounded-[var(--nz-radius)] bg-nz-primary/12 border border-nz-primary/30 flex items-center justify-center shrink-0 mt-0.5">
@@ -1116,13 +1124,13 @@ export function PreferencesView() {
                 },
               ]
             ).map((row) => (
-              <div key={row.key} className="py-2.5 flex items-center justify-between gap-2">
+              <div key={row.key} className="nz-switch-row py-2.5 px-2 -mx-2 rounded-[var(--nz-radius)] flex items-center justify-between gap-2">
                 <span className="font-body text-[13px] text-nz-on-surface">{row.label}</span>
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => playVoiceCue(row.cue, p, true)}
-                    className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:border-nz-primary hover:text-nz-primary font-label text-[11px] inline-flex items-center gap-1 transition-colors"
+                    className="nz-glow-chip px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-primary font-label text-[11px] inline-flex items-center gap-1"
                   >
                     <Icon name="play_arrow" size={11} />
                     <span>{t.testReminder}</span>
@@ -1152,7 +1160,7 @@ export function PreferencesView() {
                 key={btn.id}
                 type="button"
                 onClick={() => playVoiceCue(btn.id, p, true)}
-                className="px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:border-nz-primary hover:text-nz-primary font-label text-[11.5px] inline-flex items-center gap-1 transition-colors"
+                className="nz-glow-chip px-2.5 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:text-nz-primary font-label text-[11.5px] inline-flex items-center gap-1"
               >
                 <Icon name="volume_up" size={11} />
                 <span>{btn.label}</span>
@@ -1178,7 +1186,7 @@ export function PreferencesView() {
 
         <div className="grid grid-cols-1 xl:grid-cols-3 gap-gutter-md">
           {/* Ayah Customization Card */}
-          <div className="rounded-[var(--nz-radius-md)] border border-nz-primary/25 bg-nz-surface-low p-4 flex flex-col gap-3">
+          <div id="pref-ayah-reminders" className="rounded-[var(--nz-radius-md)] border border-nz-primary/25 bg-nz-surface-low p-4 flex flex-col gap-3 scroll-mt-[84px]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Icon name="menu_book" size={15} className="text-nz-primary shrink-0" />
@@ -1193,7 +1201,7 @@ export function PreferencesView() {
                 <button
                   type="button"
                   onClick={() => void triggerAyahNow()}
-                  className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:border-nz-primary hover:text-nz-primary font-label text-[11px] transition-colors"
+                  className="nz-btn-secondary px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:text-nz-primary font-label text-[11px]"
                 >
                   {t.testReminder}
                 </button>
@@ -1279,7 +1287,7 @@ export function PreferencesView() {
           </div>
 
           {/* Azkar Customization Card */}
-          <div className="rounded-[var(--nz-radius-md)] border border-gold/25 bg-nz-surface-low p-4 flex flex-col gap-3">
+          <div id="pref-azkar-reminders" className="rounded-[var(--nz-radius-md)] border border-gold/25 bg-nz-surface-low p-4 flex flex-col gap-3 scroll-mt-[84px]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Icon name="spa" size={15} className="text-gold shrink-0" />
@@ -1294,7 +1302,7 @@ export function PreferencesView() {
                 <button
                   type="button"
                   onClick={() => void triggerAzkarNow()}
-                  className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:border-gold hover:text-gold font-label text-[11px] transition-colors"
+                  className="nz-btn-gold px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface font-label text-[11px]"
                 >
                   {t.testReminder}
                 </button>
@@ -1397,7 +1405,7 @@ export function PreferencesView() {
               </label>
             </div>
 
-            <div className="pt-2 border-t border-nz-outline-variant/60 flex items-center justify-between gap-3">
+            <div className="nz-switch-row pt-2 px-2 -mx-2 pb-1 rounded-[var(--nz-radius)] border-t border-nz-outline-variant/60 flex items-center justify-between gap-3">
               <span className="font-body text-[12.5px] text-nz-on-surface-variant leading-snug">
                 {t.azkarAfterPrayers}
               </span>
@@ -1410,7 +1418,7 @@ export function PreferencesView() {
           </div>
 
           {/* Duaa Customization Card */}
-          <div className="rounded-[var(--nz-radius-md)] border border-nz-primary/25 bg-nz-surface-low p-4 flex flex-col gap-3">
+          <div id="pref-duaa-reminders" className="rounded-[var(--nz-radius-md)] border border-nz-primary/25 bg-nz-surface-low p-4 flex flex-col gap-3 scroll-mt-[84px]">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Icon name="auto_awesome" size={15} className="text-nz-primary shrink-0" />
@@ -1425,7 +1433,7 @@ export function PreferencesView() {
                 <button
                   type="button"
                   onClick={() => void triggerDuaaNow()}
-                  className="px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:border-nz-primary hover:text-nz-primary font-label text-[11px] transition-colors"
+                  className="nz-btn-secondary px-2 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:text-nz-primary font-label text-[11px]"
                 >
                   {t.testReminder}
                 </button>
@@ -1528,7 +1536,7 @@ export function PreferencesView() {
         </div>
 
         <div className="flex flex-col divide-y divide-nz-outline-variant border-y border-nz-outline-variant">
-          <div className="py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
+          <div id="pref-quiet-hours" className="nz-switch-row py-3 px-2 -mx-2 rounded-[var(--nz-radius)] flex flex-wrap items-center justify-between gap-gutter-sm scroll-mt-[84px]">
             <span className="font-body text-body-md text-nz-on-surface">{t.quietHours}</span>
             <div className="flex items-center gap-gutter-sm">
               <TimePickerField
@@ -1554,7 +1562,7 @@ export function PreferencesView() {
             </div>
           </div>
 
-          <div className="py-3 flex items-center justify-between gap-gutter-md">
+          <div className="nz-switch-row py-3 px-2 -mx-2 rounded-[var(--nz-radius)] flex items-center justify-between gap-gutter-md">
             <span className="font-body text-body-md text-nz-on-surface">{t.pauseDuringFocus}</span>
             <ToggleSwitch
               checked={p.pauseDuringFocus}
@@ -1565,7 +1573,7 @@ export function PreferencesView() {
         </div>
 
         {/* Ayah, Azkar, Duaa & Dhikr Library */}
-        <div className="rounded-[var(--nz-radius-md)] border border-nz-outline-variant bg-nz-surface-low p-4 flex flex-col gap-3">
+        <div id="pref-islamic-library" className="rounded-[var(--nz-radius-md)] border border-nz-outline-variant bg-nz-surface-low p-4 flex flex-col gap-3 scroll-mt-[84px]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-[16px] text-nz-on-surface">{t.customLibraryTitle}</h3>
@@ -1583,11 +1591,12 @@ export function PreferencesView() {
                 <button
                   key={tab.id}
                   type="button"
+                  aria-pressed={libTab === tab.id}
                   onClick={() => setLibTab(tab.id)}
                   className={`nz-choice-btn px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11.5px] whitespace-nowrap ${
                     libTab === tab.id
                       ? 'bg-nz-surface-highest text-nz-primary font-semibold'
-                      : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                      : 'text-nz-on-surface-variant'
                   }`}
                 >
                   {tab.label} ({tab.count})
@@ -1638,7 +1647,7 @@ export function PreferencesView() {
                 />
                 <button
                   type="submit"
-                  className="px-3 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5"
+                  className="nz-btn-glow px-3 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5"
                 >
                   <Icon name="add" size={14} />
                   <span>{isAr ? 'إضافة آية' : 'Add Ayah'}</span>
@@ -1659,7 +1668,7 @@ export function PreferencesView() {
                         type="button"
                         onClick={() => void sendAyahItemNow(item)}
                         title={isAr ? 'إرسال كتذكير الآن' : 'Send as alert now'}
-                        className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant/80 text-nz-on-surface-variant hover:text-nz-primary hover:border-nz-primary font-label text-[10.5px] transition-colors"
+                        className="nz-btn-secondary px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant/80 text-nz-on-surface-variant hover:text-nz-primary font-label text-[10.5px]"
                       >
                         {isAr ? 'إرسال' : 'Send'}
                       </button>
@@ -1668,7 +1677,7 @@ export function PreferencesView() {
                           type="button"
                           onClick={() => deleteCustomAyah(item.id)}
                           aria-label={isAr ? 'حذف الآية المخصصة' : 'Delete custom ayah'}
-                          className="p-1 text-nz-on-surface-variant hover:text-nz-secondary shrink-0"
+                          className="nz-icon-btn-danger w-7 h-7 rounded-[var(--nz-radius-sm)] border border-transparent text-nz-on-surface-variant flex items-center justify-center shrink-0"
                         >
                           <Icon name="delete" size={14} />
                         </button>
@@ -1733,7 +1742,7 @@ export function PreferencesView() {
                 />
                 <button
                   type="submit"
-                  className="px-3 py-2 rounded-[var(--nz-radius)] bg-gold text-black font-label text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5"
+                  className="nz-btn-glow-gold px-3 py-2 rounded-[var(--nz-radius)] bg-gold text-nz-on-gold font-label text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5"
                 >
                   <Icon name="add" size={14} />
                   <span>{isAr ? 'إضافة ذكر' : 'Add Zikr'}</span>
@@ -1744,11 +1753,12 @@ export function PreferencesView() {
                   <button
                     key={cat}
                     type="button"
+                    aria-pressed={azkarLibFilter === cat}
                     onClick={() => setAzkarLibFilter(cat)}
                     className={`nz-choice-btn px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11px] border ${
                       azkarLibFilter === cat
                         ? 'bg-gold/15 text-gold border-gold/45 font-semibold'
-                        : 'bg-nz-surface text-nz-on-surface-variant border-nz-outline-variant/60 hover:text-nz-on-surface'
+                        : 'bg-nz-surface text-nz-on-surface-variant border-nz-outline-variant/60'
                     }`}
                   >
                     {cat === 'all' ? t.filterAll : cat === 'morning' ? t.filterMorning : cat === 'evening' ? t.filterEvening : t.filterDaily}
@@ -1774,7 +1784,7 @@ export function PreferencesView() {
                           type="button"
                           onClick={() => void sendAzkarItemNow(item)}
                           title={isAr ? 'إرسال كتذكير الآن' : 'Send as alert now'}
-                          className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant/80 text-nz-on-surface-variant hover:text-gold hover:border-gold font-label text-[10.5px] transition-colors"
+                          className="nz-btn-gold px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant/80 text-nz-on-surface-variant font-label text-[10.5px]"
                         >
                           {isAr ? 'إرسال' : 'Send'}
                         </button>
@@ -1783,7 +1793,7 @@ export function PreferencesView() {
                             type="button"
                             onClick={() => deleteCustomAzkar(item.id)}
                             aria-label={isAr ? 'حذف الذكر المخصص' : 'Delete custom azkar'}
-                            className="p-1 text-nz-on-surface-variant hover:text-nz-secondary shrink-0"
+                            className="nz-icon-btn-danger w-7 h-7 rounded-[var(--nz-radius-sm)] border border-transparent text-nz-on-surface-variant flex items-center justify-center shrink-0"
                           >
                             <Icon name="delete" size={14} />
                           </button>
@@ -1857,7 +1867,7 @@ export function PreferencesView() {
                   />
                   <button
                     type="submit"
-                    className="px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 shrink-0"
+                    className="nz-btn-glow px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5 shrink-0"
                   >
                     <Icon name="add" size={14} />
                     <span>{isAr ? 'إضافة دعاء' : 'Add Duaa'}</span>
@@ -1869,11 +1879,12 @@ export function PreferencesView() {
                   <button
                     key={cat}
                     type="button"
+                    aria-pressed={duaaLibFilter === cat}
                     onClick={() => setDuaaLibFilter(cat)}
                     className={`nz-choice-btn px-2.5 py-1 rounded-[var(--nz-radius-sm)] font-label text-[11px] border ${
                       duaaLibFilter === cat
                         ? 'bg-nz-primary/15 text-nz-primary border-nz-primary/45 font-semibold'
-                        : 'bg-nz-surface text-nz-on-surface-variant border-nz-outline-variant/60 hover:text-nz-on-surface'
+                        : 'bg-nz-surface text-nz-on-surface-variant border-nz-outline-variant/60'
                     }`}
                   >
                     {cat === 'all' ? t.filterAll : cat === 'quranic' ? t.filterQuranic : cat === 'prophetic' ? t.filterProphetic : t.filterDaily}
@@ -1899,7 +1910,7 @@ export function PreferencesView() {
                           type="button"
                           onClick={() => void sendDuaaItemNow(item)}
                           title={isAr ? 'إرسال كتذكير الآن' : 'Send as alert now'}
-                          className="px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant/80 text-nz-on-surface-variant hover:text-nz-primary hover:border-nz-primary font-label text-[10.5px] transition-colors"
+                          className="nz-btn-secondary px-2 py-1 rounded-[var(--nz-radius-sm)] bg-nz-surface border border-nz-outline-variant/80 text-nz-on-surface-variant hover:text-nz-primary font-label text-[10.5px]"
                         >
                           {isAr ? 'إرسال' : 'Send'}
                         </button>
@@ -1908,7 +1919,7 @@ export function PreferencesView() {
                             type="button"
                             onClick={() => deleteCustomDuaa(item.id)}
                             aria-label={isAr ? 'حذف الدعاء المخصص' : 'Delete custom duaa'}
-                            className="p-1 text-nz-on-surface-variant hover:text-nz-secondary shrink-0"
+                            className="nz-icon-btn-danger w-7 h-7 rounded-[var(--nz-radius-sm)] border border-transparent text-nz-on-surface-variant flex items-center justify-center shrink-0"
                           >
                             <Icon name="delete" size={14} />
                           </button>
@@ -1955,7 +1966,7 @@ export function PreferencesView() {
                 />
                 <button
                   type="submit"
-                  className="px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5"
+                  className="nz-btn-glow px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold inline-flex items-center justify-center gap-1.5"
                 >
                   <Icon name="add" size={14} />
                   <span>{isAr ? 'إضافة' : 'Add'}</span>
@@ -1976,7 +1987,7 @@ export function PreferencesView() {
                         type="button"
                         onClick={() => deleteCustomDhikr(item.id)}
                         aria-label={isAr ? 'حذف التسبيح المخصص' : 'Delete custom dhikr'}
-                        className="p-1 text-nz-on-surface-variant hover:text-nz-secondary shrink-0"
+                        className="nz-icon-btn-danger w-7 h-7 rounded-[var(--nz-radius-sm)] border border-transparent text-nz-on-surface-variant flex items-center justify-center shrink-0"
                       >
                         <Icon name="delete" size={14} />
                       </button>
@@ -1988,7 +1999,7 @@ export function PreferencesView() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] items-end gap-gutter-sm">
+        <div id="pref-prayer-sound" className="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] items-end gap-gutter-sm scroll-mt-[84px] rounded-[var(--nz-radius)]">
           <label className="flex flex-col gap-1.5">
             <span className="font-label text-label-sm text-nz-on-surface-variant flex items-center justify-between gap-2">
               <span>
@@ -2003,7 +2014,7 @@ export function PreferencesView() {
                     updatePreferences({ customPrayerSoundName: null });
                     showToast(isAr ? 'تمت استعادة صوت الأذان الافتراضي' : 'Reverted to built-in prayer sound', 'info');
                   }}
-                  className="text-gold hover:underline font-label text-[11px]"
+                  className="nz-btn-danger px-2 py-0.5 rounded-[var(--nz-radius-sm)] border border-transparent text-nz-on-surface-variant font-label text-[11px]"
                 >
                   {isAr ? 'مسح' : 'Clear'}
                 </button>
@@ -2033,7 +2044,7 @@ export function PreferencesView() {
                 'info'
               );
             }}
-            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-outline-variant text-nz-primary hover:bg-nz-surface-highest font-label text-label-sm whitespace-nowrap"
+            className="nz-btn-secondary px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-outline-variant text-nz-primary hover:text-nz-primary font-label text-label-sm whitespace-nowrap"
           >
             {t.preview}
           </button>
@@ -2047,13 +2058,13 @@ export function PreferencesView() {
           <button
             type="button"
             onClick={() => audioFileRef.current?.click()}
-            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:bg-nz-surface-high font-label text-label-sm whitespace-nowrap"
+            className="nz-btn-secondary px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface font-label text-label-sm whitespace-nowrap"
           >
             {t.chooseFile}
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+        <div id="pref-prayer-times" className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md scroll-mt-[84px] rounded-[var(--nz-radius)]">
           <label className="flex flex-col gap-1.5">
             <span className="font-label text-label-sm text-nz-on-surface-variant">{t.prePrayerReminder}</span>
             <CustomSelect<PrePrayerReminder>
@@ -2231,7 +2242,7 @@ export function PreferencesView() {
           </label>
         </div>
 
-        <div className="rounded-[var(--nz-radius-md)] border border-nz-primary/35 bg-nz-primary/5 p-4 sm:p-5">
+        <div id="pref-desktop-island" className="rounded-[var(--nz-radius-md)] border border-nz-primary/35 bg-nz-primary/5 p-4 sm:p-5 scroll-mt-[84px]">
           <div className="flex items-start justify-between gap-gutter-md">
             <div className="flex items-start gap-3 min-w-0">
               <span className="w-10 h-10 rounded-[var(--nz-radius)] bg-nz-primary/12 border border-nz-primary/25 flex items-center justify-center text-nz-primary shrink-0">
@@ -2254,48 +2265,150 @@ export function PreferencesView() {
               label={isAr ? 'الجزيرة العائمة' : 'Desktop Island'}
             />
           </div>
-          <label className="mt-4 flex flex-col gap-1.5 border-t border-nz-outline-variant/70 pt-3">
-            <span className="font-label text-label-sm text-nz-on-surface">
-              {isAr ? 'محتوى الجزيرة عند تصغيرها' : 'Minimized pill shows'}
-            </span>
-            <span className="font-body text-body-md text-nz-on-surface-variant">
-              {isAr
-                ? 'اختر المعلومة التي تظهر في الجزيرة الصغيرة.'
-                : 'Choose what appears in the compact island before you hover.'}
-            </span>
-            <CustomSelect<DesktopIslandCollapsedContent>
-              value={p.desktopIslandCollapsedContent}
-              onChange={(value) => updatePreferences({ desktopIslandCollapsedContent: value })}
-              ariaLabel={isAr ? 'محتوى الجزيرة عند تصغيرها' : 'Minimized pill content'}
-              className="mt-1 w-full sm:max-w-xs"
-              options={[
-                {
-                  value: 'next-prayer',
-                  label: isAr ? 'الصلاة التالية' : 'Next prayer',
-                  icon: 'dark_mode',
-                },
-                {
-                  value: 'clock',
-                  label: isAr ? 'الوقت المحلي' : 'Local time',
-                  icon: 'schedule',
-                },
-                {
-                  value: 'focus',
-                  label: isAr ? 'مؤقت التركيز' : 'Focus timer',
-                  icon: 'timer',
-                },
-                {
-                  value: 'task',
-                  label: isAr ? 'المهمة التالية' : 'Next task',
-                  icon: 'task_alt',
-                },
-              ]}
-            />
-          </label>
+          <div className="mt-4 flex flex-col gap-2.5 border-t border-nz-outline-variant/70 pt-3">
+            <div className="flex flex-col gap-0.5">
+              <span className="font-label text-label-sm text-nz-on-surface">
+                {isAr ? 'محتوى الجزيرة عند تصغيرها' : 'Minimized pill shows'}
+              </span>
+              <span className="font-body text-body-md text-nz-on-surface-variant">
+                {isAr
+                  ? 'كل اختيار يعرض تخطيطًا مختلفًا ويمكن تبديله مباشرة من داخل الجزيرة.'
+                  : 'Each choice has its own compact layout and quick actions, and can also be switched inside the island.'}
+              </span>
+            </div>
+            <div
+              className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
+              role="radiogroup"
+              aria-label={isAr ? 'محتوى الجزيرة عند تصغيرها' : 'Minimized pill content'}
+            >
+              {(
+                [
+                  {
+                    value: 'next-prayer' as DesktopIslandCollapsedContent,
+                    label: isAr ? 'الصلاة التالية' : 'Next prayer',
+                    accent: 'gold',
+                    preview: (
+                      <div className="flex h-10 w-full items-center gap-2 rounded-full border border-gold/40 bg-nz-surface-low px-2">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-gold/70 bg-gold/10 text-gold">
+                          <Icon name="dark_mode" size={12} />
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                          <span className="flex items-center justify-between gap-1 text-[9px] text-nz-on-surface-variant">
+                            <span className="truncate">{isAr ? 'المغرب' : 'Maghrib'}</span>
+                            <span className="rounded-full bg-gold/15 px-1 text-[8px] font-bold text-gold">2/5</span>
+                          </span>
+                          <span className="font-mono text-[10.5px] font-bold text-nz-on-surface tabular-nums">
+                            {isAr ? '1س 4د' : '1h 4m'}
+                          </span>
+                        </span>
+                      </div>
+                    ),
+                  },
+                  {
+                    value: 'clock' as DesktopIslandCollapsedContent,
+                    label: isAr ? 'الوقت المحلي' : 'Local time',
+                    accent: 'primary',
+                    preview: (
+                      <div className="flex h-10 w-full items-center gap-2 rounded-full border border-nz-outline-variant/80 bg-nz-surface-low px-2">
+                        <span className="flex h-6.5 w-6.5 shrink-0 flex-col items-center justify-center rounded-[7px] border border-nz-outline-variant/70 bg-nz-surface leading-none">
+                          <span className="text-[6.5px] font-bold uppercase text-nz-primary">{isAr ? 'ثلا' : 'TUE'}</span>
+                          <span className="font-mono text-[9.5px] font-bold text-nz-on-surface tabular-nums">29</span>
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col leading-none">
+                          <span className="font-mono text-[12px] font-bold text-nz-on-surface tabular-nums">
+                            4:00 <span className="text-[8px] text-nz-on-surface-variant">PM</span>
+                          </span>
+                          <span className="mt-0.5 truncate text-[8.5px] text-nz-on-surface-variant">
+                            {isAr ? 'الوقت المحلي' : 'Local time'}
+                          </span>
+                        </span>
+                      </div>
+                    ),
+                  },
+                  {
+                    value: 'focus' as DesktopIslandCollapsedContent,
+                    label: isAr ? 'مؤقت التركيز' : 'Focus timer',
+                    accent: 'primary',
+                    preview: (
+                      <div className="flex h-10 w-full items-center gap-1.5 rounded-full border border-nz-primary/35 bg-nz-surface-low px-2">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-nz-primary/70 bg-nz-primary/10 text-nz-primary">
+                          <Icon name="timer" size={12} />
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                          <span className="text-[8.5px] text-nz-on-surface-variant">{isAr ? 'تركيز' : 'Focus'}</span>
+                          <span className="font-mono text-[11px] font-bold text-nz-on-surface tabular-nums">25:00</span>
+                        </span>
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-nz-primary/40 bg-nz-primary/15 text-nz-primary">
+                          <Icon name="play_arrow" size={11} />
+                        </span>
+                      </div>
+                    ),
+                  },
+                  {
+                    value: 'task' as DesktopIslandCollapsedContent,
+                    label: isAr ? 'المهمة التالية' : 'Next task',
+                    accent: 'primary',
+                    preview: (
+                      <div className="flex h-10 w-full items-center gap-1.5 rounded-full border border-nz-outline-variant/80 bg-nz-surface-low px-2">
+                        <span className="h-5 w-1 shrink-0 rounded-full bg-nz-secondary" />
+                        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                          <span className="text-[8.5px] text-nz-on-surface-variant">{isAr ? 'التالية' : 'Next'}</span>
+                          <span className="truncate text-[10px] font-semibold text-nz-on-surface">
+                            {isAr ? 'مراجعة الخطة' : 'Review plan'}
+                          </span>
+                        </span>
+                        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-nz-primary/40 bg-nz-primary/15 text-nz-primary">
+                          <Icon name="check" size={10} />
+                        </span>
+                      </div>
+                    ),
+                  },
+                ]
+              ).map((option) => {
+                const selected = p.desktopIslandCollapsedContent === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => updatePreferences({ desktopIslandCollapsedContent: option.value })}
+                    className={`flex flex-col items-start gap-2 rounded-[var(--nz-radius-md)] border p-2.5 text-start transition-all duration-150 ${
+                      selected
+                        ? option.accent === 'gold'
+                          ? 'border-gold/60 bg-gold/10 ring-1 ring-gold/30'
+                          : 'border-nz-primary/60 bg-nz-primary/10 ring-1 ring-nz-primary/30'
+                        : 'border-nz-outline-variant/70 bg-nz-surface/60 hover:border-nz-outline hover:bg-nz-surface'
+                    }`}
+                  >
+                    {option.preview}
+                    <span className="flex w-full items-center justify-between gap-1 px-0.5">
+                      <span className={`font-label text-[11.5px] font-semibold ${
+                        selected
+                          ? option.accent === 'gold'
+                            ? 'text-gold'
+                            : 'text-nz-primary'
+                          : 'text-nz-on-surface'
+                      }`}>
+                        {option.label}
+                      </span>
+                      {selected && (
+                        <Icon
+                          name="check_circle"
+                          size={14}
+                          className={option.accent === 'gold' ? 'text-gold' : 'text-nz-primary'}
+                        />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
 
         <div className="flex flex-col divide-y divide-nz-outline-variant border-y border-nz-outline-variant">
-          <div className="py-3 flex items-center justify-between gap-gutter-md">
+          <div className="nz-switch-row py-3 px-2 -mx-2 rounded-[var(--nz-radius)] flex items-center justify-between gap-gutter-md">
             <div className="flex flex-col gap-0.5">
               <span className="font-body text-body-md text-nz-on-surface">{t.launchStartup}</span>
               <span className="font-body text-body-md text-nz-on-surface-variant">{t.launchStartupSub}</span>
@@ -2306,7 +2419,7 @@ export function PreferencesView() {
               label={t.launchStartup}
             />
           </div>
-          <div className="py-3 flex items-center justify-between gap-gutter-md">
+          <div className="nz-switch-row py-3 px-2 -mx-2 rounded-[var(--nz-radius)] flex items-center justify-between gap-gutter-md">
             <span className="font-body text-body-md text-nz-on-surface">{t.showTaskCount}</span>
             <ToggleSwitch
               checked={p.showTaskCountOnTaskbar}
@@ -2322,18 +2435,18 @@ export function PreferencesView() {
             <span className="font-label text-label-sm text-nz-on-surface-variant">
               {isAr ? 'معاينة البطاقات العائمة للإشعارات' : 'Preview floating notification popups'}
             </span>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setShortcutsOpen(true)}
-                className="font-label text-[12px] font-medium text-nz-on-surface-variant hover:text-nz-primary hover:underline"
+                className="nz-link-pill px-2 py-1 font-label text-[12px] font-medium text-nz-on-surface-variant hover:text-nz-primary"
               >
                 {isAr ? 'اختصارات لوحة المفاتيح (?)' : 'Keyboard Shortcuts (?)'}
               </button>
               <button
                 type="button"
                 onClick={() => setSetupModalOpen(true)}
-                className="font-label text-[12px] font-medium text-nz-primary hover:underline"
+                className="nz-link-pill px-2 py-1 font-label text-[12px] font-medium text-nz-primary"
               >
                 {isAr ? 'فتح معالج الإعداد الأولي' : 'Open First-Run Setup'}
               </button>
@@ -2355,7 +2468,7 @@ export function PreferencesView() {
                 key={v.id}
                 type="button"
                 onClick={() => setPopupPreviewKind(v.id)}
-                className="px-2.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12px] text-nz-on-surface hover:border-nz-primary hover:text-nz-primary transition-colors"
+                className="nz-glow-chip px-2.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-[12px] text-nz-on-surface hover:text-nz-primary"
               >
                 {v.label}
               </button>
@@ -2376,7 +2489,7 @@ export function PreferencesView() {
           </span>
         </div>
 
-        <div className="py-3 border-y border-nz-outline-variant flex items-center justify-between gap-gutter-md">
+        <div className="nz-switch-row py-3 px-2 -mx-2 rounded-[var(--nz-radius)] border-y border-nz-outline-variant flex items-center justify-between gap-gutter-md">
           <span className="font-body text-body-md text-nz-on-surface">{t.autoWeekly}</span>
           <ToggleSwitch
             checked={p.autoWeeklyBackup}
@@ -2389,14 +2502,14 @@ export function PreferencesView() {
           <button
             type="button"
             onClick={downloadBackupFile}
-            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-label-sm hover:opacity-90 transition-opacity whitespace-nowrap"
+            className="nz-btn-glow px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-label-sm font-semibold whitespace-nowrap"
           >
             {t.saveFile}
           </button>
           <button
             type="button"
             onClick={copyBackupToClipboard}
-            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:bg-nz-surface-high font-label text-label-sm whitespace-nowrap"
+            className="nz-btn-secondary px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface font-label text-label-sm whitespace-nowrap"
           >
             {t.copyBackup}
           </button>
@@ -2410,7 +2523,7 @@ export function PreferencesView() {
           <button
             type="button"
             onClick={() => restoreFileRef.current?.click()}
-            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:bg-nz-surface-high font-label text-label-sm whitespace-nowrap"
+            className="nz-btn-secondary px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface font-label text-label-sm whitespace-nowrap"
           >
             {t.restoreFile}
           </button>
@@ -2420,7 +2533,7 @@ export function PreferencesView() {
               setPasteModalOpen(true);
               setPasteError('');
             }}
-            className="px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-high font-label text-label-sm whitespace-nowrap"
+            className="nz-btn-secondary px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant font-label text-label-sm whitespace-nowrap"
           >
             {t.pasteJson}
           </button>
@@ -2445,7 +2558,7 @@ export function PreferencesView() {
               <button
                 type="button"
                 onClick={() => setPendingBackup(null)}
-                className="px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-low border border-nz-outline-variant font-label text-[12px] text-nz-on-surface-variant"
+                className="nz-btn-secondary px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface-low border border-nz-outline-variant font-label text-[12px] text-nz-on-surface-variant"
               >
                 {isAr ? 'إلغاء' : 'Cancel'}
               </button>
@@ -2455,7 +2568,7 @@ export function PreferencesView() {
                   applyParsedBackup(pendingBackup.data);
                   setPendingBackup(null);
                 }}
-                className="px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12px] font-semibold"
+                className="nz-btn-glow px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12px] font-semibold"
               >
                 {isAr ? 'استبدال البيانات' : 'Replace data'}
               </button>
@@ -2489,7 +2602,7 @@ export function PreferencesView() {
                   type="button"
                   onClick={() => setPasteModalOpen(false)}
                   aria-label={isAr ? 'إغلاق' : 'Close'}
-                  className="text-nz-on-surface-variant hover:text-nz-on-surface"
+                  className="nz-icon-btn nz-icon-spin w-8 h-8 rounded-full border border-transparent text-nz-on-surface-variant flex items-center justify-center"
                 >
                   <Icon name="close" size={18} />
                 </button>
@@ -2499,7 +2612,7 @@ export function PreferencesView() {
                 value={pasteValue}
                 onChange={(e) => setPasteValue(e.target.value)}
                 placeholder={isAr ? 'الصق بيانات النسخة الاحتياطية JSON هنا...' : 'Paste exported Nazmli backup JSON here...'}
-                className="w-full p-3 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
+                className="nz-input-field w-full p-3 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-mono text-mono-sm text-nz-on-surface focus:outline-none"
               />
               {pasteError && (
                 <p className="font-body text-[12px] text-nz-secondary">{pasteError}</p>
@@ -2508,14 +2621,14 @@ export function PreferencesView() {
                 <button
                   type="button"
                   onClick={() => setPasteModalOpen(false)}
-                  className="px-4 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-label-sm text-nz-on-surface"
+                  className="nz-btn-secondary px-4 py-2 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-label text-label-sm text-nz-on-surface"
                 >
                   {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
                 <button
                   type="button"
                   onClick={handlePasteRestore}
-                  className="px-4 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-label-sm"
+                  className="nz-btn-glow px-4 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-label-sm font-semibold"
                 >
                   {isAr ? 'استعادة البيانات' : 'Restore Data'}
                 </button>

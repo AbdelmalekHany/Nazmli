@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
 import { DesktopPopupWindow } from './components/DesktopPopupWindow';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { ClickRippleEffect } from './components/ClickRippleEffect';
-import { DesktopIslandWindow } from './components/DesktopIslandWindow';
+import { DesktopIslandWindow, InAppIslandOverlay } from './components/DesktopIslandWindow';
 import { Sidebar } from './components/Sidebar';
 import { Titlebar } from './components/Titlebar';
 import { SidebarIcon } from './components/SidebarIcons';
@@ -18,7 +19,7 @@ import {
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { WindowsPopupPreview } from './components/WindowsPopupPreview';
 import { NazmliProvider, useNazmli } from './context/NazmliContext';
-import { isDesktopIslandWindowMode, isPopupWindowMode } from './utils/desktopBridge';
+import { isDesktopIslandWindowMode, isNativeHostAvailable, isPopupWindowMode } from './utils/desktopBridge';
 import { resolveThemeTokens } from './utils/theme';
 
 const AnalyticsView = lazy(() =>
@@ -174,8 +175,8 @@ function NazmliShell() {
         <main
           ref={mainScrollRef}
           id="nz-main-scroll"
-          className={`relative z-10 wails-no-drag flex-1 min-w-0 min-h-0 overscroll-y-contain px-4 sm:px-6 lg:px-8 2xl:px-12 pt-2 pb-5 lg:pt-3 lg:pb-6 ${
-            fitViewport ? 'overflow-hidden' : 'overflow-y-auto'
+          className={`relative z-10 wails-no-drag flex-1 min-w-0 min-h-0 overscroll-y-contain px-4 sm:px-6 lg:px-8 2xl:px-12 pt-2.5 lg:pt-3 ${
+            fitViewport ? 'pb-0 overflow-hidden' : 'pb-5 lg:pb-6 overflow-y-auto'
           }`}
         >
           <div
@@ -186,7 +187,11 @@ function NazmliShell() {
           >
             <Suspense
               fallback={
-                <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-label="Loading view">
+                <div
+                  className="flex min-h-[40vh] items-center justify-center"
+                  role="status"
+                  aria-label={data.preferences.language === 'ar' ? 'جارٍ تحميل الصفحة' : 'Loading view'}
+                >
                   <span className="h-5 w-5 animate-spin rounded-full border-2 border-nz-outline/30 border-t-nz-primary" />
                 </div>
               }
@@ -205,7 +210,7 @@ function NazmliShell() {
         {compactNavVisible && (
           <nav
             aria-label={data.preferences.language === 'ar' ? 'التنقل الأساسي' : 'Primary navigation'}
-            className="relative z-40 shrink-0 h-[64px] px-1 pb-[env(safe-area-inset-bottom)] border-t border-nz-outline-variant/70 bg-nz-surface-low/95 backdrop-blur-md flex items-stretch justify-around"
+            className="relative z-40 shrink-0 h-[64px] px-1 pb-[env(safe-area-inset-bottom)] border-t border-nz-outline-variant/70 bg-nz-surface-low flex items-stretch justify-around"
           >
             {([
               ['home', 'home'],
@@ -226,7 +231,7 @@ function NazmliShell() {
                   onClick={() => setActiveView(viewId)}
                   aria-label={label}
                   aria-current={active ? 'page' : undefined}
-                  className={`min-w-0 flex-1 px-0.5 flex flex-col items-center justify-center gap-1 font-label text-[9px] ${
+                  className={`min-w-0 flex-1 px-0.5 flex flex-col items-center justify-center gap-1 font-label text-[10px] ${
                     active
                       ? 'text-nz-primary'
                       : 'text-nz-on-surface-variant hover:text-nz-on-surface'
@@ -252,6 +257,7 @@ function NazmliShell() {
       <FirstRunSetupModal />
       <ShortcutsModal />
       <WindowsPopupPreview />
+      {!isNativeHostAvailable() && data.preferences.desktopIslandEnabled && <InAppIslandOverlay />}
       <ToastStack />
       <ClickRippleEffect />
     </div>
@@ -260,14 +266,24 @@ function NazmliShell() {
 
 export default function App() {
   if (isDesktopIslandWindowMode()) {
-    return <DesktopIslandWindow />;
+    return (
+      <ErrorBoundary>
+        <DesktopIslandWindow />
+      </ErrorBoundary>
+    );
   }
   if (isPopupWindowMode()) {
-    return <DesktopPopupWindow />;
+    return (
+      <ErrorBoundary>
+        <DesktopPopupWindow />
+      </ErrorBoundary>
+    );
   }
   return (
-    <NazmliProvider>
-      <NazmliShell />
-    </NazmliProvider>
+    <ErrorBoundary>
+      <NazmliProvider>
+        <NazmliShell />
+      </NazmliProvider>
+    </ErrorBoundary>
   );
 }

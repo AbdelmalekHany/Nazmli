@@ -56,11 +56,51 @@ export interface SearchIndexDeps {
   pushNotification: (title: string, body: string, kind?: 'prayer' | 'task' | 'ayah' | 'system', sendExternal?: boolean) => Promise<void>;
 }
 
-function jumpToPreferenceSection(setActiveView: (v: ViewId) => void, sectionId: string) {
-  setActiveView('preferences');
+const TOP_PREF_SECTIONS = new Set([
+  'pref-appearance',
+  'pref-profile',
+  'pref-alarms',
+  'pref-islamic',
+  'pref-window',
+  'pref-backup',
+]);
+
+function normalizeSearchText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function pulseElementHighlight(el: HTMLElement) {
+  const classes = ['ring-2', 'ring-nz-primary/70', 'ring-offset-2', 'ring-offset-nz-bg', 'transition-shadow'];
+  el.classList.add(...classes);
   window.setTimeout(() => {
-    document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, 60);
+    el.classList.remove(...classes);
+  }, 1600);
+}
+
+function jumpToPreferenceSection(setActiveView: (v: ViewId) => void, targetId: string) {
+  setActiveView('preferences');
+  const isTopSection = TOP_PREF_SECTIONS.has(targetId);
+  let attempts = 0;
+  const tryScroll = () => {
+    const el = document.getElementById(targetId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: isTopSection ? 'start' : 'center' });
+      pulseElementHighlight(el);
+      return;
+    }
+    if (attempts < 20) {
+      attempts += 1;
+      window.setTimeout(tryScroll, 50);
+    }
+  };
+  window.setTimeout(tryScroll, 40);
 }
 
 export function buildSearchItems(deps: SearchIndexDeps, rawQuery: string): SearchableItem[] {
@@ -95,7 +135,7 @@ export function buildSearchItems(deps: SearchIndexDeps, rawQuery: string): Searc
   } = deps;
 
   const isAr = data.preferences.language === 'ar';
-  const q = rawQuery.trim().toLowerCase();
+  const q = normalizeSearchText(rawQuery);
 
   const navItems: SearchableItem[] = [
     {
@@ -174,59 +214,236 @@ export function buildSearchItems(deps: SearchIndexDeps, rawQuery: string): Searc
     },
   ];
 
+  const p = data.preferences;
+  const prefTag = isAr ? 'إعدادات' : 'Settings';
+
   const prefSections: SearchableItem[] = [
     {
       id: 'pref-appearance',
-      label: isAr ? 'إعدادات المظهر والألوان والخلفيات' : 'Appearance, Colors & Background Style',
-      sub: isAr ? `${data.preferences.bgPresetName} · ${data.preferences.accentPresetName}` : `${data.preferences.bgPresetName} · ${data.preferences.accentPresetName}`,
-      tag: isAr ? 'إعدادات' : 'Settings',
+      label: isAr ? 'المظهر' : 'Appearance',
+      sub: isAr ? `${p.bgPresetName} · ${p.accentPresetName}` : `${p.bgPresetName} · ${p.accentPresetName}`,
+      tag: prefTag,
       icon: 'tune',
-      keywords: 'appearance theme colors background style accent dark light font המظهر الألوان الخلفية',
+      keywords: 'appearance theme colors background style accent secondary dark light palette المظهر الألوان الخلفية السمة الثيم',
       action: () => jumpToPreferenceSection(setActiveView, 'pref-appearance'),
     },
     {
       id: 'pref-profile',
-      label: isAr ? 'الملف الشخصي وأوقات العمل والتركيز' : 'Profile, Working Hours & Focus Targets',
-      sub: isAr ? `الهدف اليومي: ${data.preferences.dailyFocusTarget}د` : `Daily target: ${data.preferences.dailyFocusTarget}m`,
-      tag: isAr ? 'إعدادات' : 'Settings',
+      label: isAr ? 'الملف والأهداف' : 'Profile & Goals',
+      sub: isAr ? `الهدف اليومي: ${p.dailyFocusTarget}د · أسبوعياً: ${p.weeklyGoal}` : `Daily focus: ${p.dailyFocusTarget}m · Weekly goal: ${p.weeklyGoal}`,
+      tag: prefTag,
       icon: 'award',
-      keywords: 'profile name goal working hours pomodoro targets الملف الهدف ساعات العمل',
+      keywords: 'profile name goal working hours focus target week starts calendar الملف الاسم الهدف ساعات العمل الأسبوع',
       action: () => jumpToPreferenceSection(setActiveView, 'pref-profile'),
     },
     {
       id: 'pref-alarms',
-      label: isAr ? 'التنبيهات والأصوات والإشعارات' : 'Alarms, Sounds & Notifications',
-      sub: isAr ? 'نغمات الانتهاء، الإرشاد الصوتي، وساعات الهدوء' : 'Alarm tones, voice cues & quiet hours',
-      tag: isAr ? 'إعدادات' : 'Settings',
+      label: isAr ? 'التنبيهات والأصوات' : 'Alarms & Sound',
+      sub: isAr ? 'تنبيه المهام، المراجعة المسائية، نغمة المنبه، والنغمات' : 'Task alerts, evening review, alarm tone & sound cues',
+      tag: prefTag,
       icon: 'notifications',
-      keywords: 'alarms notifications sounds quiet hours audio التنبيهات الإشعارات الأصوات',
+      keywords: 'alarms notifications alerts sounds tone audio cues volume breaks review التنبيهات الإشعارات الأصوات المنبه النغمات',
       action: () => jumpToPreferenceSection(setActiveView, 'pref-alarms'),
     },
     {
       id: 'pref-islamic',
-      label: isAr ? 'إعدادات الصلاة والأذكار والمكتبة' : 'Prayer Calculation, Reminders & Islamic Library',
-      sub: isAr ? `${data.preferences.city} · ${data.preferences.calculationMethod}` : `${data.preferences.city} · ${data.preferences.calculationMethod}`,
-      tag: isAr ? 'إعدادات' : 'Settings',
+      label: isAr ? 'الصلاة والتذكيرات' : 'Prayer & Reminders',
+      sub: isAr ? `${p.city} · ${p.calculationMethod}` : `${p.city} · ${p.calculationMethod}`,
+      tag: prefTag,
       icon: 'mosque',
-      keywords: 'islamic prayer athan azkar ayah duaa qibla city الصلوات الأذان الأذكار المدينة',
+      keywords: 'islamic prayer adhan athan azkar ayah duaa qibla city method asr quiet hours الصلاة الأذان الأذكار الآيات الدعاء المدينة',
       action: () => jumpToPreferenceSection(setActiveView, 'pref-islamic'),
     },
     {
       id: 'pref-window',
-      label: isAr ? 'النافذة والاختصارات والتنقل' : 'Window Behavior & Screen Mode',
-      sub: isAr ? 'شريط النظام، الإغلاق، وضع الشاشة' : 'System tray, close behavior & screen mode',
-      tag: isAr ? 'إعدادات' : 'Settings',
+      label: isAr ? 'النافذة وشريط النظام' : 'Window & Tray',
+      sub: isAr ? 'وضع الشاشة، عند الإغلاق، الجزيرة العائمة، وبدء التشغيل' : 'Screen mode, close behavior, Desktop Island & startup',
+      tag: prefTag,
       icon: 'fullscreen',
-      keywords: 'window tray startup screen mode maximize fullscreen النافذة ملء الشاشة',
+      keywords: 'window tray startup screen mode maximize fullscreen taskbar island النافذة الشريط ملء الشاشة الإغلاق بدء التشغيل',
       action: () => jumpToPreferenceSection(setActiveView, 'pref-window'),
     },
     {
       id: 'pref-backup',
-      label: isAr ? 'النسخ الاحتياطي والاستعادة' : 'Backup & Restore JSON',
-      sub: isAr ? `آخر نسخة: ${data.preferences.lastBackupAt}` : `Last backup: ${data.preferences.lastBackupAt}`,
-      tag: isAr ? 'إعدادات' : 'Settings',
+      label: isAr ? 'النسخ والاستعادة' : 'Backup & Restore',
+      sub: isAr ? `آخر نسخة: ${p.lastBackupAt}` : `Last backup: ${p.lastBackupAt}`,
+      tag: prefTag,
       icon: 'download',
-      keywords: 'backup export import restore json النسخ الاحتياطي تصدير استعادة',
+      keywords: 'backup export import restore json save copy data النسخ الاحتياطي تصدير استعادة بيانات',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-backup'),
+    },
+  ];
+
+  const prefSettingItems: SearchableItem[] = [
+    {
+      id: 'set-colors',
+      label: isAr ? 'الألوان (الخلفية واللون المميز والثانوي)' : 'Colors (Background, Accent & Secondary)',
+      sub: isAr ? `المظهر · ${p.bgPresetName} · ${p.accentPresetName}` : `Appearance · ${p.bgPresetName} · ${p.accentPresetName}`,
+      tag: prefTag,
+      icon: 'tune',
+      keywords: 'background color accent secondary custom hex picker theme palette لون خلفية مميز ثانوي ألوان مخصصة',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-appearance'),
+    },
+    {
+      id: 'set-bg-style',
+      label: isAr ? 'نمط الخلفية' : 'Background style',
+      sub: isAr ? `المظهر · ${p.bgStyle}` : `Appearance · ${p.bgStyle}`,
+      tag: prefTag,
+      icon: 'layers',
+      keywords: 'background style pattern geometric glow dots grid waves starfield lattice rings plain نمط خلفية زخرفة هندسي نجوم',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-bg-style'),
+    },
+    {
+      id: 'set-text-size',
+      label: isAr ? 'حجم النص وكثافة النمط والزوايا' : 'Text size, Pattern & Corner roundness',
+      sub: isAr ? `المظهر · النص: ${p.textSize} · الزوايا: ${p.cornerRoundness}` : `Appearance · Text: ${p.textSize} · Corners: ${p.cornerRoundness}`,
+      tag: prefTag,
+      icon: 'tune',
+      keywords: 'font text size scale compact large corner roundness sharp soft pattern intensity sidebar default collapsed expanded خط حجم النص زوايا قائمة جانبية كثافة',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-layout-options'),
+    },
+    {
+      id: 'set-profile-name',
+      label: isAr ? 'الاسم وأهداف المهام والتركيز' : 'Your name, Weekly goal & Daily focus target',
+      sub: isAr ? `الملف والأهداف · ${p.userName || '—'} · ${p.weeklyGoal} مهام · ${p.dailyFocusTarget}د` : `Profile & Goals · ${p.userName || '—'} · ${p.weeklyGoal} tasks · ${p.dailyFocusTarget}m`,
+      tag: prefTag,
+      icon: 'award',
+      keywords: 'your name greeting weekly goal tasks daily focus target minutes week starts on monday saturday sunday اسمك التحية هدف أسبوعي يومي بداية الأسبوع',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-profile'),
+    },
+    {
+      id: 'set-task-reminder',
+      label: isAr ? 'تذكيري عند بداية المهمة' : 'Remind me when a task starts',
+      sub: isAr ? `التنبيهات والأصوات · ${p.remindTaskStart ? `مفعّل (قبل ${p.taskLeadTime}د)` : 'معطّل'}` : `Alarms & Sound · ${p.remindTaskStart ? `On (${p.taskLeadTime}m before)` : 'Off'}`,
+      tag: prefTag,
+      icon: 'notifications',
+      keywords: 'task start reminder alert lead time before تنبيه تذكير بداية مهمة قبل دقائق',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-task-reminder'),
+    },
+    {
+      id: 'set-evening-review',
+      label: isAr ? 'تذكير المراجعة المسائية' : 'Evening review prompt',
+      sub: isAr ? `التنبيهات والأصوات · ${p.eveningReviewEnabled ? p.eveningReviewTime : 'معطّل'}` : `Alarms & Sound · ${p.eveningReviewEnabled ? p.eveningReviewTime : 'Off'}`,
+      tag: prefTag,
+      icon: 'calendar_check',
+      keywords: 'evening review wrap up prompt time daily check in مراجعة مسائية ملخص اليوم وقت',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-evening-review'),
+    },
+    {
+      id: 'set-auto-breaks',
+      label: isAr ? 'بدء الاستراحة تلقائياً بعد التركيز' : 'Auto-start breaks after focus',
+      sub: isAr ? `التنبيهات والأصوات · ${p.autoStartBreaks ? 'مفعّل' : 'معطّل'}` : `Alarms & Sound · ${p.autoStartBreaks ? 'On' : 'Off'}`,
+      tag: prefTag,
+      icon: 'timer',
+      keywords: 'auto start break breaks pomodoro focus timer automatic استراحة تلقائي تركيز مؤقت بومودورو',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-auto-breaks'),
+    },
+    {
+      id: 'set-alarm-tone',
+      label: isAr ? 'نغمة التنبيه والمدة' : 'Alarm tone & length',
+      sub: isAr ? `التنبيهات والأصوات · ${p.alarmTone} · ${p.alarmLength}s` : `Alarms & Sound · ${p.alarmTone} · ${p.alarmLength}s`,
+      tag: prefTag,
+      icon: 'volume_up',
+      keywords: 'alarm tone ringtone chime bell length duration preview sound نغمة منبه تنبيه صوت مدة جرس رنين',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-alarm-tone'),
+    },
+    {
+      id: 'set-sound-cues',
+      label: isAr ? 'نغمات الإشعارات ومستوى الصوت' : 'Sound Cues & volume',
+      sub: isAr ? `التنبيهات والأصوات · ${p.voiceCuesEnabled ? `${Math.round(p.voiceCuesVolume * 100)}%` : 'معطّل'}` : `Alarms & Sound · ${p.voiceCuesEnabled ? `${Math.round(p.voiceCuesVolume * 100)}%` : 'Off'}`,
+      tag: prefTag,
+      icon: 'volume_up',
+      keywords: 'sound cues volume voice audio harmonic toggle chime tasbih task done focus مستوى الصوت نغمات إشعارات صوت',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-sound-cues'),
+    },
+    {
+      id: 'set-ayah-reminders',
+      label: isAr ? 'تكرار الآيات وعرضها' : 'Ayah reminder schedule & display',
+      sub: isAr ? `الصلاة والتذكيرات · ${p.ayahEvery} · ${p.ayahDisplayMode}` : `Prayer & Reminders · ${p.ayahEvery} · ${p.ayahDisplayMode}`,
+      tag: prefTag,
+      icon: 'menu_book',
+      keywords: 'ayah quran cadence interval random sequential arabic translation display every آية آيات قرآن تكرار ترجمة ترتيب',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-ayah-reminders'),
+    },
+    {
+      id: 'set-azkar-reminders',
+      label: isAr ? 'تكرار الأذكار وفئتها' : 'Azkar reminder schedule & collection',
+      sub: isAr ? `الصلاة والتذكيرات · ${p.azkarEvery} · ${p.azkarFilter}` : `Prayer & Reminders · ${p.azkarEvery} · ${p.azkarFilter}`,
+      tag: prefTag,
+      icon: 'spa',
+      keywords: 'azkar adhkar morning evening daily after prayer cadence interval collection أذكار ذكر صباح مساء بعد الصلاة تكرار',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-azkar-reminders'),
+    },
+    {
+      id: 'set-duaa-reminders',
+      label: isAr ? 'تكرار الأدعية وفئتها' : 'Duaa reminder schedule & collection',
+      sub: isAr ? `الصلاة والتذكيرات · ${p.duaaEvery} · ${p.duaaFilter}` : `Prayer & Reminders · ${p.duaaEvery} · ${p.duaaFilter}`,
+      tag: prefTag,
+      icon: 'auto_awesome',
+      keywords: 'duaa dua supplication quranic prophetic cadence interval collection دعاء أدعية قرآني نبوي تكرار',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-duaa-reminders'),
+    },
+    {
+      id: 'set-quiet-hours',
+      label: isAr ? 'ساعات الهدوء وإيقاف التنبيهات أثناء التركيز' : 'Quiet hours & pause during focus',
+      sub: isAr ? `الصلاة والتذكيرات · ${p.quietHoursEnabled ? `${p.quietHoursStart}–${p.quietHoursEnd}` : 'معطّل'}` : `Prayer & Reminders · ${p.quietHoursEnabled ? `${p.quietHoursStart}–${p.quietHoursEnd}` : 'Off'}`,
+      tag: prefTag,
+      icon: 'notifications_off',
+      keywords: 'quiet hours silence mute sleep pause notifications during focus do not disturb dnd ساعات الهدوء صمت إيقاف إشعارات أثناء التركيز',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-quiet-hours'),
+    },
+    {
+      id: 'set-islamic-library',
+      label: isAr ? 'المكتبة الإسلامية (إضافة آيات وأذكار)' : 'Islamic Library (custom Ayah, Azkar, Duaa, Dhikr)',
+      sub: isAr ? `الصلاة والتذكيرات · ${allAyat.length} آية · ${allAzkar.length} ذكر · ${allDuaa.length} دعاء` : `Prayer & Reminders · ${allAyat.length} ayahs · ${allAzkar.length} azkar · ${allDuaa.length} duaa`,
+      tag: prefTag,
+      icon: 'menu_book',
+      keywords: 'islamic library custom add ayah azkar duaa dhikr tasbih browse manage مكتبة إسلامية إضافة آية ذكر دعاء تسبيح مخصص',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-islamic-library'),
+    },
+    {
+      id: 'set-prayer-sound',
+      label: isAr ? 'صوت الأذان وملف صوت مخصص' : 'Prayer time sound & Adhan file',
+      sub: isAr ? `الصلاة والتذكيرات · ${p.customPrayerSoundName || p.prayerSound}` : `Prayer & Reminders · ${p.customPrayerSoundName || p.prayerSound}`,
+      tag: prefTag,
+      icon: 'mosque',
+      keywords: 'adhan athan prayer sound makkah chime silent custom audio file upload صوت الأذان أذان مكة ملف صوتي مخصص صامت',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-prayer-sound'),
+    },
+    {
+      id: 'set-prayer-times',
+      label: isAr ? 'المدينة وطريقة الحساب ومذهب العصر' : 'City, Calculation method & Asr method',
+      sub: isAr ? `الصلاة والتذكيرات · ${p.city} · ${p.calculationMethod} · ${p.asrMethod}` : `Prayer & Reminders · ${p.city} · ${p.calculationMethod} · ${p.asrMethod}`,
+      tag: prefTag,
+      icon: 'mosque',
+      keywords: 'city location prayer times pre-prayer reminder calculation method asr hanafi shafi standard cairo mwl umm al qura isna مدينة موقع مواقيت الصلاة حساب مذهب العصر حنفي شافعي تذكير قبل الصلاة',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-prayer-times'),
+    },
+    {
+      id: 'set-desktop-island',
+      label: isAr ? 'الجزيرة العائمة' : 'Desktop Island',
+      sub: isAr ? `النافذة وشريط النظام · ${p.desktopIslandEnabled ? 'مفعّلة' : 'معطّلة'}` : `Window & Tray · ${p.desktopIslandEnabled ? 'Enabled' : 'Disabled'}`,
+      tag: prefTag,
+      icon: 'notifications',
+      keywords: 'desktop island floating hover companion widget mini bar الجزيرة العائمة نافذة عائمة',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-desktop-island'),
+    },
+    {
+      id: 'set-window-behavior',
+      label: isAr ? 'وضع الشاشة والإغلاق وبدء التشغيل' : 'Screen mode, Close behavior & Windows startup',
+      sub: isAr ? `النافذة وشريط النظام · ${p.screenMode} · ${p.closeBehavior}` : `Window & Tray · ${p.screenMode} · ${p.closeBehavior}`,
+      tag: prefTag,
+      icon: 'fullscreen',
+      keywords: 'screen mode fullscreen windowed close behavior minimize tray exit launch startup windows taskbar task count وضع الشاشة عند الإغلاق شريط النظام بدء ويندوز عدد المهام',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-window'),
+    },
+    {
+      id: 'set-backup-actions',
+      label: isAr ? 'حفظ واستعادة النسخة الاحتياطية (JSON)' : 'Auto weekly backup, Export & Restore JSON',
+      sub: isAr ? `النسخ والاستعادة · آخر نسخة: ${p.lastBackupAt}` : `Backup & Restore · Last: ${p.lastBackupAt}`,
+      tag: prefTag,
+      icon: 'download',
+      keywords: 'auto weekly backup save export copy restore import paste json file data نسخ احتياطي أسبوعي حفظ تصدير استعادة لصق ملف',
       action: () => jumpToPreferenceSection(setActiveView, 'pref-backup'),
     },
   ];
@@ -484,22 +701,46 @@ export function buildSearchItems(deps: SearchIndexDeps, rawQuery: string): Searc
     return [...navItems, ...actionItems.slice(0, 5), ...prayerRows.slice(0, 2), ...taskRows.slice(0, 4), ...habitRows.slice(0, 2)];
   }
 
-  const all = [...taskRows, ...habitRows, ...prayerRows, ...navItems, ...prefSections, ...actionItems, ...libraryRows];
+  const all = [
+    ...prefSettingItems,
+    ...prefSections,
+    ...taskRows,
+    ...habitRows,
+    ...prayerRows,
+    ...navItems,
+    ...actionItems,
+    ...libraryRows,
+  ];
+  const tokens = q.split(' ').filter(Boolean);
   const scored: Array<{ item: SearchableItem; score: number }> = [];
 
   for (const item of all) {
-    const labelLower = item.label.toLowerCase();
-    const subLower = item.sub.toLowerCase();
-    const kwLower = item.keywords.toLowerCase();
+    const labelNorm = normalizeSearchText(item.label);
+    const subNorm = normalizeSearchText(item.sub);
+    const kwNorm = normalizeSearchText(item.keywords);
+    const tagNorm = normalizeSearchText(item.tag);
+    const combined = `${labelNorm} ${subNorm} ${kwNorm} ${tagNorm}`;
 
     let score = 0;
-    if (labelLower === q) score = 100;
-    else if (labelLower.startsWith(q)) score = 80;
-    else if (labelLower.includes(q)) score = 60;
-    else if (subLower.includes(q)) score = 40;
-    else if (kwLower.includes(q)) score = 20;
+    if (labelNorm === q) score = 120;
+    else if (labelNorm.startsWith(q)) score = 100;
+    else if (labelNorm.includes(q)) score = 85;
+    else if (subNorm.includes(q)) score = 65;
+    else if (kwNorm.includes(q)) score = 50;
+    else if (tagNorm.includes(q)) score = 35;
+    else if (tokens.length > 1 && tokens.every((tok) => combined.includes(tok))) {
+      let tokenScore = 0;
+      for (const tok of tokens) {
+        if (labelNorm.includes(tok)) tokenScore += 22;
+        else if (subNorm.includes(tok)) tokenScore += 14;
+        else if (kwNorm.includes(tok)) tokenScore += 10;
+        else if (tagNorm.includes(tok)) tokenScore += 6;
+      }
+      score = tokenScore;
+    }
 
     if (score > 0) {
+      if (item.id.startsWith('pref-') && labelNorm.includes(q)) score += 6;
       scored.push({ item, score });
     }
   }

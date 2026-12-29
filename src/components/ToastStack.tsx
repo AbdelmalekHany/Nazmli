@@ -23,7 +23,11 @@ export function ToastStack() {
     <>
       {/* Strictly ONE floating popup at a time — queued items transition smoothly in order */}
       {showWebPopup && activeNotification && popupPhase && (
-        <div className="fixed bottom-4 end-4 z-50 pointer-events-none flex justify-end">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-4 end-4 z-50 pointer-events-none flex justify-end"
+        >
           <NotificationPopupCard
             key={activeNotification.id}
             id={activeNotification.id}
@@ -54,7 +58,12 @@ export function ToastStack() {
       )}
 
       {trayMinimized && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-6">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={isAr ? 'نظملي يعمل في شريط النظام' : 'Nazmli is running in the tray'}
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-6"
+        >
           <div className="w-full max-w-md rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant p-6 flex flex-col gap-4 shadow-2xl">
             <div className="flex items-center gap-3">
               <img
@@ -91,7 +100,7 @@ export function ToastStack() {
                 triggerDesktopWindowAction('restore');
                 setTrayMinimized(false);
               }}
-              className="w-full py-2.5 px-4 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold hover:opacity-90 transition-opacity"
+              className="nz-btn-glow w-full py-2.5 px-4 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold"
             >
               {isAr ? 'استعادة نافذة نظملي' : 'Restore Nazmli Window'}
             </button>

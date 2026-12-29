@@ -7,6 +7,7 @@ export interface EmptyStateProps {
   actionLabel?: string;
   onAction?: () => void;
   actionIcon?: string;
+  actionTone?: 'primary' | 'danger';
   secondaryActionLabel?: string;
   onSecondaryAction?: () => void;
   variant?: 'full' | 'compact';
@@ -21,6 +22,7 @@ export function EmptyState({
   actionLabel,
   onAction,
   actionIcon,
+  actionTone = 'primary',
   secondaryActionLabel,
   onSecondaryAction,
   variant = 'full',
@@ -54,20 +56,24 @@ export function EmptyState({
 
   return (
     <div
-      style={washStyle}
       className={`relative overflow-hidden rounded-[var(--nz-radius-md)] border border-nz-outline-variant/65 bg-nz-surface-low/55 text-center flex flex-col items-center justify-center ${
         isCompact ? 'px-4 py-6 gap-2.5' : 'px-6 py-12 gap-3'
       } ${className}`}
     >
+      <div
+        aria-hidden="true"
+        style={washStyle}
+        className="pointer-events-none select-none absolute inset-0 z-0"
+      />
       <span
-        className={`rounded-full border flex items-center justify-center shrink-0 ${
+        className={`relative z-10 rounded-full border flex items-center justify-center shrink-0 ${
           isCompact ? 'w-9 h-9' : 'w-10 h-10'
         } ${medallionClass}`}
       >
         <Icon name={icon} size={isCompact ? 16 : 19} strokeWidth={1.85} />
       </span>
 
-      <div className="flex flex-col items-center gap-1 max-w-sm">
+      <div className="relative z-10 flex flex-col items-center gap-1 max-w-sm">
         <p
           className={`font-body font-medium text-nz-on-surface [text-wrap:balance] ${
             isCompact ? 'text-[13px]' : 'text-[14.5px]'
@@ -87,12 +93,16 @@ export function EmptyState({
       </div>
 
       {(actionLabel && onAction) || (secondaryActionLabel && onSecondaryAction) ? (
-        <div className={`flex flex-wrap items-center justify-center gap-2 ${isCompact ? 'pt-0.5' : 'pt-1'}`}>
+        <div className={`relative z-10 flex flex-wrap items-center justify-center gap-2 ${isCompact ? 'pt-0.5' : 'pt-1'}`}>
           {actionLabel && onAction && (
             <button
               type="button"
               onClick={onAction}
-              className={`nz-btn-glow inline-flex items-center gap-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label font-semibold whitespace-nowrap shrink-0 ${
+              className={`inline-flex items-center gap-1.5 rounded-[var(--nz-radius)] font-label whitespace-nowrap shrink-0 ${
+                actionTone === 'danger'
+                  ? 'nz-btn-danger bg-nz-surface border border-nz-outline-variant text-nz-secondary font-medium'
+                  : 'nz-btn-glow bg-nz-primary text-nz-on-primary font-semibold'
+              } ${
                 isCompact ? 'px-3 py-1.5 text-[12px]' : 'px-3.5 py-2 text-[12.5px]'
               }`}
             >
@@ -104,7 +114,7 @@ export function EmptyState({
             <button
               type="button"
               onClick={onSecondaryAction}
-              className={`inline-flex items-center gap-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant hover:text-nz-on-surface hover:border-nz-primary/50 font-label font-medium whitespace-nowrap shrink-0 transition-colors ${
+              className={`nz-btn-secondary inline-flex items-center gap-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface-variant font-label font-medium whitespace-nowrap shrink-0 ${
                 isCompact ? 'px-3 py-1.5 text-[12px]' : 'px-3.5 py-2 text-[12.5px]'
               }`}
             >

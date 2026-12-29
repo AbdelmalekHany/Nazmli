@@ -377,7 +377,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<AppDataState>(() => loadState());
   const [activeView, setActiveView] = useState<ViewId>('home');
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(
-    () => loadState().preferences.sidebarDefault === 'collapsed'
+    () => data.preferences.sidebarDefault === 'collapsed'
   );
   const [commandOpen, setCommandOpen] = useState(false);
   const [trayMinimized, setTrayMinimized] = useState(false);
@@ -448,11 +448,11 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     data.preferences.screenMode === 'maximized' ? 'maximized' : 'windowed'
   );
   const lastDarkBgRef = useRef<{ hex: string; name: string }>({
-    hex: data.preferences.theme === 'dark' ? data.preferences.bgColor : '#0B1513',
+    hex: data.preferences.theme === 'dark' ? data.preferences.bgColor : '#071310',
     name: data.preferences.theme === 'dark' ? data.preferences.bgPresetName : 'Velvet Forest',
   });
   const lastLightBgRef = useRef<{ hex: string; name: string }>({
-    hex: data.preferences.theme === 'light' ? data.preferences.bgColor : '#F1FCF8',
+    hex: data.preferences.theme === 'light' ? data.preferences.bgColor : '#F2F9F6',
     name: data.preferences.theme === 'light' ? data.preferences.bgPresetName : 'Soft Mint',
   });
   const themeTransitionMountedRef = useRef(false);
@@ -902,6 +902,10 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
+    const todayFocusMin = data.sessions
+      .filter((s) => s.date === todayISO && s.mode === 'focus')
+      .reduce((acc, s) => acc + s.durationMin, 0);
+    const habitsDone = data.habits.filter((h) => h.completedDates.includes(todayISO)).length;
     syncScheduleWithHost({
       preferences: data.preferences,
       prayers,
@@ -912,8 +916,27 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       nextAyahAtMs: nextAyahAtRef.current,
       nextAzkarAtMs: nextAzkarAtRef.current,
       nextDuaaAtMs: nextDuaaAtRef.current,
+      prayedToday: data.prayedByDate[todayISO] ?? [],
+      todayFocusMin,
+      habitsDone,
+      habitsTotal: data.habits.length,
+      shortBreakMin: data.pomodoroShortMin ?? 5,
+      longBreakMin: data.pomodoroLongMin ?? 15,
     });
-  }, [data.preferences, prayers, data.tasks, allAyat, allAzkar, allDuaa]);
+  }, [
+    data.preferences,
+    prayers,
+    data.tasks,
+    data.sessions,
+    data.habits,
+    data.prayedByDate,
+    data.pomodoroShortMin,
+    data.pomodoroLongMin,
+    todayISO,
+    allAyat,
+    allAzkar,
+    allDuaa,
+  ]);
 
   useEffect(() => {
     syncAutoStartWithHost(data.preferences.launchOnStartup);
@@ -1527,6 +1550,10 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     nextDuaaAtRef.current =
       data.preferences.islamicMode && duaaMin !== null ? nowInit + duaaMin * 60_000 : null;
 
+    const todayFocusMin = data.sessions
+      .filter((s) => s.date === todayISO && s.mode === 'focus')
+      .reduce((acc, s) => acc + s.durationMin, 0);
+    const habitsDone = data.habits.filter((h) => h.completedDates.includes(todayISO)).length;
     syncScheduleWithHost({
       preferences: data.preferences,
       prayers,
@@ -1537,6 +1564,12 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       nextAyahAtMs: nextAyahAtRef.current,
       nextAzkarAtMs: nextAzkarAtRef.current,
       nextDuaaAtMs: nextDuaaAtRef.current,
+      prayedToday: data.prayedByDate[todayISO] ?? [],
+      todayFocusMin,
+      habitsDone,
+      habitsTotal: data.habits.length,
+      shortBreakMin: data.pomodoroShortMin ?? 5,
+      longBreakMin: data.pomodoroLongMin ?? 15,
     });
   }, [
     data.preferences.islamicMode,
@@ -2670,11 +2703,6 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         ? (phrases[safeIdx]?.ar ?? TASBIH_PHRASES[0].ar)
         : (phrases[safeIdx]?.en ?? TASBIH_PHRASES[0].en);
       if (xpBump > 0) {
-        showToast(
-          ar
-            ? `أتممت ${prev.tasbih.target} ${phraseLabel} · +10 XP`
-            : `Completed ${prev.tasbih.target} ${phraseLabel} · +10 XP`
-        );
         playVoiceCue('tasbih-complete', prev.preferences);
       }
       return {
@@ -2692,7 +2720,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
           : prev.activityLog,
       };
     });
-  }, [showToast]);
+  }, []);
   tapTasbihRef.current = tapTasbih;
 
   const resetTasbih = useCallback(() => {
@@ -3016,7 +3044,26 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         if (timerRunning) pauseFocusSession();
         else toggleTimerRunning();
       } else if (parsed.type === 'timer-start') {
-        startFocusSession();
+        if ('taskId' in parsed && typeof parsed.taskId === 'string' && parsed.taskId) {
+          setTimerTaskId(parsed.taskId);
+          startFocusSession();
+        } else if (!timerRunning) {
+          toggleTimerRunning();
+        }
+      } else if (parsed.type === 'timer-reset') {
+        resetTimer();
+      } else if (parsed.type === 'timer-extend') {
+        const delta =
+          'minutes' in parsed && typeof parsed.minutes === 'number' && parsed.minutes > 0
+            ? parsed.minutes
+            : 5;
+        extendTimerMinutes(delta);
+      } else if (
+        parsed.type === 'timer-mode' &&
+        'mode' in parsed &&
+        (parsed.mode === 'focus' || parsed.mode === 'short-break' || parsed.mode === 'long-break')
+      ) {
+        switchTimerMode(parsed.mode);
       } else if (
         parsed.type === 'task-complete' &&
         'taskId' in parsed &&
@@ -3024,15 +3071,43 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       ) {
         const task = data.tasks.find((item) => item.id === parsed.taskId);
         if (task && !task.completed && !task.failed) toggleTask(task.id);
+      } else if (
+        parsed.type === 'task-add' &&
+        'title' in parsed &&
+        typeof parsed.title === 'string'
+      ) {
+        const clean = parsed.title.trim();
+        if (clean) {
+          addTask({
+            title: clean,
+            dueDate: todayISO,
+            durationMin: 30,
+            priority: 'medium',
+            category: 'personal',
+          });
+        }
+      } else if (
+        parsed.type === 'prayer-toggle' &&
+        'prayer' in parsed &&
+        typeof parsed.prayer === 'string' &&
+        ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].includes(parsed.prayer)
+      ) {
+        togglePrayerLogged(parsed.prayer as PrayerKey);
       } else if (parsed.type === 'island-hide') {
         updatePreferences({ desktopIslandEnabled: false });
       }
     });
   }, [
+    addTask,
     data.tasks,
+    extendTimerMinutes,
     pauseFocusSession,
+    resetTimer,
     startFocusSession,
+    switchTimerMode,
     timerRunning,
+    todayISO,
+    togglePrayerLogged,
     toggleTask,
     toggleTimerRunning,
     updatePreferences,

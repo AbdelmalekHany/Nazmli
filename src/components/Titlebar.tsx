@@ -3,6 +3,7 @@ import { useNazmli } from '../context/NazmliContext';
 import { getT } from '../utils/i18n';
 import { buildSearchItems } from '../utils/searchItems';
 import { Icon } from './Icon';
+import { getQuickNotesCount, QuickNotesDrawer } from './QuickNotesDrawer';
 
 type FullscreenDragState = {
   pointerId: number;
@@ -56,6 +57,8 @@ export function Titlebar() {
   const isAr = data.preferences.language === 'ar';
   const t = getT(data.preferences.language);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [notesCount, setNotesCount] = useState<number>(() => getQuickNotesCount());
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchActiveIndex, setSearchActiveIndex] = useState(0);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -237,21 +240,27 @@ export function Titlebar() {
 
   return (
     <header
-      className={`${isFullscreen && hasWindowPositionApi ? 'wails-no-drag' : 'wails-drag-region'} shrink-0 relative z-30 h-[56px] flex items-center justify-end gap-4 ps-4 pe-1 sm:ps-6 sm:pe-1 lg:ps-8 lg:pe-1 2xl:ps-12 2xl:pe-1 bg-nz-bg/65 backdrop-blur-md border-b border-nz-outline-variant/40 select-none`}
+      className={`${isFullscreen && hasWindowPositionApi ? 'wails-no-drag' : 'wails-drag-region'} shrink-0 relative z-30 h-[58px] grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_minmax(18rem,34rem)_minmax(0,1fr)] items-center gap-3 sm:gap-4 ps-4 pe-1 sm:ps-6 sm:pe-1 lg:ps-8 lg:pe-1 2xl:ps-12 2xl:pe-1 bg-nz-bg/95 border-b border-nz-outline-variant/55 select-none`}
       onPointerDown={handleTitlebarPointerDown}
       onPointerMove={handleTitlebarPointerMove}
       onPointerUp={handleTitlebarPointerEnd}
       onPointerCancel={handleTitlebarPointerEnd}
     >
-      {pageTitle && (
-        <h1 className="me-auto min-w-0 max-w-[calc(50%-11rem)] truncate font-display text-[16px] font-semibold text-nz-on-surface">
-          {pageTitle}
-        </h1>
-      )}
+      <div className="min-w-0 flex items-center justify-self-start w-full">
+        {pageTitle && (
+          <h1
+            key={activeView}
+            title={pageTitle}
+            className="nz-view-enter min-w-0 max-w-full truncate font-display text-[19px] sm:text-[21px] font-bold tracking-[-0.015em] rtl:tracking-normal leading-[1.2] rtl:leading-[1.35] text-nz-on-surface"
+          >
+            {pageTitle}
+          </h1>
+        )}
+      </div>
       {/* Center: Live Global Search Bar + Ctrl+K */}
       <div
         ref={searchBoxRef}
-        className="wails-no-drag absolute left-1/2 top-1/2 z-10 hidden w-[calc(100%-26.5rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 md:block xl:max-w-xl"
+        className="wails-no-drag relative z-10 hidden w-full max-w-xl justify-self-center md:block"
       >
         <label className="relative flex items-center w-full">
           <Icon
@@ -302,7 +311,7 @@ export function Titlebar() {
             aria-label={t.searchPlaceholder}
             aria-expanded={searchOpen}
             aria-controls="nz-titlebar-search-results"
-            className="w-full ps-9 pe-22 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-body text-[13px] text-nz-on-surface placeholder:text-nz-on-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary focus:border-nz-primary transition-colors"
+            className="nz-input-field w-full ps-9 pe-22 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant font-body text-[13px] text-nz-on-surface placeholder:text-nz-on-surface-variant"
           />
           <div className="absolute end-2 flex items-center gap-1">
             {trimmedQuery && (
@@ -314,7 +323,7 @@ export function Titlebar() {
                 }}
                 aria-label={isAr ? 'مسح البحث' : 'Clear search'}
                 title={isAr ? 'مسح البحث' : 'Clear search'}
-                className="w-5 h-5 rounded-full flex items-center justify-center text-nz-on-surface-variant hover:text-nz-on-surface hover:bg-nz-surface-highest transition-colors"
+                className="nz-icon-btn-danger nz-icon-spin w-5 h-5 rounded-full border border-transparent flex items-center justify-center text-nz-on-surface-variant"
               >
                 <Icon name="close" size={12} />
               </button>
@@ -325,7 +334,7 @@ export function Titlebar() {
                 setSearchOpen(false);
                 setCommandOpen(true);
               }}
-              className="px-1.5 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-high border border-nz-outline-variant font-mono text-[11px] text-nz-on-surface-variant hover:text-nz-on-surface"
+              className="nz-trigger-field px-1.5 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-high border border-nz-outline-variant font-mono text-[11px] text-nz-on-surface-variant hover:text-nz-on-surface active:scale-[0.97]"
             >
               Ctrl+K
             </button>
@@ -343,7 +352,7 @@ export function Titlebar() {
                 <button
                   type="button"
                   onClick={handleQuickAddFromSearch}
-                  className="w-full px-3.5 py-2 flex items-center gap-2.5 hover:bg-nz-surface-high text-start border-b border-nz-outline-variant/60 transition-colors"
+                  className="nz-option-row w-full px-3.5 py-2 flex items-center gap-2.5 text-start border-b border-nz-outline-variant/60"
                 >
                   <Icon name="add_task" size={15} className="text-nz-primary shrink-0" />
                   <span className="font-body text-[12.5px] text-nz-on-surface truncate">
@@ -376,8 +385,8 @@ export function Titlebar() {
                         item.action();
                         closeSearchDropdown(false);
                       }}
-                      className={`w-full px-3.5 py-2 flex items-center justify-between gap-3 text-start transition-colors ${
-                        isActive ? 'bg-nz-surface-high' : 'hover:bg-nz-surface-high/60'
+                      className={`nz-option-row w-full px-3.5 py-2 flex items-center justify-between gap-3 text-start ${
+                        isActive ? 'bg-nz-surface-high' : ''
                       }`}
                     >
                       <span className="flex items-center gap-2.5 min-w-0">
@@ -426,21 +435,47 @@ export function Titlebar() {
       </div>
 
       {/* Right: Actions & Window controls */}
-      <div className="wails-no-drag flex items-center gap-2 shrink-0">
+      <div className="wails-no-drag flex items-center justify-self-end gap-2 shrink-0">
         <button
           type="button"
           onClick={() => setCommandOpen(true)}
           aria-label={isAr ? 'فتح البحث والأوامر السريعة' : 'Open search and quick commands'}
-          className="md:hidden relative inline-flex items-center justify-center w-8 h-8 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:bg-nz-surface-high transition-colors"
+          className="md:hidden nz-icon-btn relative inline-flex items-center justify-center w-8 h-8 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface"
         >
           <Icon name="search" size={16} />
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setNotifOpen(false);
+            setNotesOpen((prev) => !prev);
+          }}
+          aria-pressed={notesOpen}
+          aria-label={isAr ? 'الملاحظات السريعة' : 'Quick notes'}
+          title={isAr ? 'الملاحظات السريعة' : 'Quick notes'}
+          className={`nz-icon-btn relative inline-flex items-center justify-center w-8 h-8 rounded-[var(--nz-radius)] border ${
+            notesOpen
+              ? 'bg-nz-primary/14 border-nz-primary/50 text-nz-primary'
+              : 'bg-nz-surface border-nz-outline-variant text-nz-on-surface'
+          }`}
+        >
+          <Icon name="edit" size={15} />
+          {notesCount > 0 && (
+            <span className="absolute -top-1 -end-1 min-w-4 h-4 px-1 rounded-full bg-gold text-nz-on-gold font-mono text-[10px] font-semibold flex items-center justify-center tabular-nums">
+              {notesCount}
+            </span>
+          )}
         </button>
         <div className="relative" ref={popoverRef}>
           <button
             type="button"
             onClick={() => setNotifOpen((prev) => !prev)}
             aria-label={isAr ? 'الإشعارات' : 'Toggle popup notifications'}
-            className="relative inline-flex items-center justify-center w-8 h-8 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:bg-nz-surface-high transition-colors"
+            className={`nz-icon-btn relative inline-flex items-center justify-center w-8 h-8 rounded-[var(--nz-radius)] border ${
+              notifOpen
+                ? 'bg-nz-primary/14 border-nz-primary/50 text-nz-primary'
+                : 'bg-nz-surface border-nz-outline-variant text-nz-on-surface'
+            }`}
           >
             <Icon name={data.preferences.notificationsEnabled ? 'notifications' : 'notifications_off'} size={16} />
             {unreadCount > 0 && data.preferences.notificationsEnabled && (
@@ -456,18 +491,18 @@ export function Titlebar() {
                 <span className="font-label text-[12px] font-semibold text-nz-on-surface">
                   {isAr ? 'الإشعارات' : 'Notifications'}
                 </span>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => updatePreferences({ notificationsEnabled: !data.preferences.notificationsEnabled })}
-                    className="font-label text-[11px] font-medium text-nz-primary hover:underline"
+                    className="nz-link-pill px-2 py-0.5 font-label text-[11px] font-medium text-nz-primary"
                   >
                     {data.preferences.notificationsEnabled ? (isAr ? 'إيقاف مؤقت' : 'Pause') : (isAr ? 'تفعيل' : 'Enable')}
                   </button>
                   <button
                     type="button"
                     onClick={markAllNotificationsRead}
-                    className="font-label text-[11px] text-nz-on-surface-variant hover:text-nz-on-surface"
+                    className="nz-link-pill px-2 py-0.5 font-label text-[11px] text-nz-on-surface-variant hover:text-nz-on-surface"
                   >
                     {isAr ? 'تحديد كمقروء' : 'Mark read'}
                   </button>
@@ -516,7 +551,7 @@ export function Titlebar() {
                       { eventId: 'test-floating-alert' }
                     )
                   }
-                  className="font-label text-[11px] font-medium text-nz-primary hover:underline"
+                  className="nz-link-pill px-2 py-0.5 -ms-1 font-label text-[11px] font-medium text-nz-primary"
                 >
                   {isAr ? 'إرسال تنبيه تجريبي' : 'Send test alert'}
                 </button>
@@ -524,7 +559,7 @@ export function Titlebar() {
                   <button
                     type="button"
                     onClick={clearNotifications}
-                    className="font-label text-[11px] text-nz-on-surface-variant hover:text-nz-on-surface"
+                    className="nz-btn-danger px-2 py-0.5 -me-1 rounded-[var(--nz-radius-sm)] border border-transparent font-label text-[11px] text-nz-on-surface-variant"
                   >
                     {isAr ? 'مسح الكل' : 'Clear all'}
                   </button>
@@ -540,7 +575,7 @@ export function Titlebar() {
             onClick={() => handleWindowControl('minimize')}
             aria-label={isAr ? 'تصغير إلى شريط النظام' : 'Minimize to tray'}
             title={isAr ? 'تصغير إلى شريط النظام' : 'Minimize to tray'}
-            className="w-10 h-10 rounded-[var(--nz-radius)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-on-surface transition-colors"
+            className="nz-icon-btn w-10 h-10 rounded-[var(--nz-radius)] border border-transparent flex items-center justify-center text-nz-on-surface-variant"
           >
             <Icon name="minimize" size={18} />
           </button>
@@ -550,10 +585,10 @@ export function Titlebar() {
             aria-pressed={isFullscreen}
             aria-label={fullscreenLabel}
             title={fullscreenLabel}
-            className={`w-10 h-10 rounded-[var(--nz-radius)] flex items-center justify-center transition-colors ${
+            className={`nz-icon-btn w-10 h-10 rounded-[var(--nz-radius)] border flex items-center justify-center ${
               isFullscreen
-                ? 'bg-nz-primary/15 border border-nz-primary/40 text-nz-primary hover:bg-nz-primary/25'
-                : 'text-nz-on-surface-variant hover:bg-nz-surface-high hover:text-nz-on-surface'
+                ? 'bg-nz-primary/15 border-nz-primary/40 text-nz-primary'
+                : 'border-transparent text-nz-on-surface-variant'
             }`}
           >
             <Icon name={isFullscreen ? 'fullscreen_exit' : 'crop_square'} size={18} />
@@ -567,12 +602,17 @@ export function Titlebar() {
                 ? isAr ? 'إغلاق إلى شريط النظام' : 'Close to tray'
                 : isAr ? 'إنهاء نظملي' : 'Exit Nazmli'
             }
-            className="w-10 h-10 rounded-[var(--nz-radius)] flex items-center justify-center text-nz-on-surface-variant hover:bg-nz-secondary-container hover:text-nz-on-secondary-container transition-colors"
+            className="nz-icon-btn-danger nz-icon-spin w-10 h-10 rounded-[var(--nz-radius)] border border-transparent flex items-center justify-center text-nz-on-surface-variant"
           >
             <Icon name="close" size={18} />
           </button>
         </div>
       </div>
+      <QuickNotesDrawer
+        open={notesOpen}
+        onClose={() => setNotesOpen(false)}
+        onCountChange={setNotesCount}
+      />
     </header>
   );
 }
