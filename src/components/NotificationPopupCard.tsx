@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { NotificationAction, PopupNotificationKind } from '../types/nazmli';
 import { Icon } from './Icon';
+import { RosetteWatermark } from './RosetteWatermark';
 
 export interface NotificationPopupCardProps {
   id: string;
@@ -38,7 +39,7 @@ const KIND_META: Record<
   'level-up': { icon: 'trophy', en: 'Level Up', ar: 'ترقية مستوى', tone: 'gold' },
   success: { icon: 'check_circle', en: 'Done', ar: 'تم', tone: 'emerald' },
   warning: { icon: 'warning', en: 'Notice', ar: 'تنبيه', tone: 'gold' },
-  info: { icon: 'info', en: 'Nazmli', ar: 'نظملي', tone: 'neutral' },
+  info: { icon: 'notifications', en: 'Nazmli', ar: 'نظملي', tone: 'neutral' },
   system: { icon: 'notifications', en: 'Nazmli', ar: 'نظملي', tone: 'neutral' },
 };
 
@@ -75,65 +76,110 @@ export function NotificationPopupCard({
 
   const borderTone =
     meta.tone === 'gold'
-      ? 'border-gold/35'
+      ? 'border-gold/38'
       : meta.tone === 'emerald'
         ? 'border-nz-primary/35'
         : 'border-nz-outline-variant/85';
+
+  const topHairlineTone =
+    meta.tone === 'gold'
+      ? 'via-gold/55'
+      : meta.tone === 'emerald'
+        ? 'via-nz-primary/50'
+        : 'via-nz-primary/35';
+
+  const emblemClasses =
+    meta.tone === 'gold'
+      ? 'bg-gold/12 border-gold/30 text-gold'
+      : meta.tone === 'emerald'
+        ? 'bg-nz-primary/12 border-nz-primary/30 text-nz-primary'
+        : 'bg-nz-surface border-nz-outline-variant/80 text-nz-primary';
 
   const labelTone =
     meta.tone === 'gold'
       ? 'text-gold'
       : meta.tone === 'emerald'
         ? 'text-nz-primary'
-        : 'text-nz-on-surface-variant';
+        : 'text-nz-on-surface';
+
+  const rosetteTone = meta.tone === 'gold' ? 'text-gold' : 'text-nz-primary';
 
   const barTone =
     meta.tone === 'gold'
-      ? 'bg-gold/80'
+      ? 'nz-notif-bar-gold'
       : meta.tone === 'emerald'
-        ? 'bg-nz-primary'
-        : 'bg-nz-outline';
+        ? 'nz-notif-bar-emerald'
+        : 'nz-notif-bar-neutral';
 
   const animClass = phase === 'exiting' ? 'nz-popup-exit' : 'nz-popup-enter';
   const bodyLines = (body ?? '').split('\n').filter(Boolean);
   const isVerse = kind === 'ayah' || kind === 'azkar' || kind === 'duaa';
+  const isGenericBrand = kind === 'info' || kind === 'system';
   const hasFooterActions = Boolean((actions && actions.length > 0) || onUndo || (waitingCount >= 2 && onClearQueue));
 
   const surfaceClasses = desktopSurface
-    ? 'bg-nz-surface-low shadow-none'
-    : 'bg-nz-surface-low/95 backdrop-blur-xl shadow-[0_16px_40px_-10px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.08)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.48),0_2px_10px_rgba(0,0,0,0.22)]';
+    ? 'bg-nz-surface-low is-desktop-surface'
+    : 'bg-nz-surface-low/95 backdrop-blur-xl';
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className={`pointer-events-auto relative w-[372px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--nz-radius-md)] border ${borderTone} ${surfaceClasses} ${animClass} ${className}`}
+      className={`nz-notif-card pointer-events-auto relative w-[372px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--nz-radius-md)] border ${borderTone} ${surfaceClasses} ${animClass} ${className}`}
     >
-      {/* Top bar: brand mark + category label + exact timestamp + queue indicator + dismiss */}
-      <div className="flex items-center justify-between gap-2 px-3.5 pt-3 pb-1.5">
-        <div className="flex items-center gap-2 min-w-0">
-          <img
-            src="/assets/nazmli-icon.png"
-            alt=""
+      {/* Atmospheric theme wash & geometric rosette signature */}
+      <div
+        aria-hidden="true"
+        data-tone={meta.tone}
+        className="nz-notif-ambient pointer-events-none absolute inset-0"
+      />
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent ${topHairlineTone} to-transparent`}
+      />
+      <RosetteWatermark
+        className={`nz-notif-rosette absolute -bottom-7 -end-7 w-24 h-24 ${rosetteTone}`}
+      />
+
+      {/* Header: emblem + category label + unboxed queue count + timestamp + dismiss */}
+      <div className="relative z-10 flex items-center justify-between gap-2 px-4 pt-3.5 pb-1.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span
+            className={`w-7 h-7 rounded-[var(--nz-radius)] border flex items-center justify-center shrink-0 ${emblemClasses}`}
             aria-hidden="true"
-            className="nz-brand-icon w-[18px] h-[18px] object-contain shrink-0 select-none"
-          />
-          <span className={`inline-flex items-center gap-1 font-label text-[11px] font-semibold tracking-wide truncate ${labelTone}`}>
-            <Icon name={meta.icon} size={12} />
-            <span>{isAr ? meta.ar : meta.en}</span>
+          >
+            {isGenericBrand ? (
+              <img
+                src="/assets/nazmli-icon.png"
+                alt=""
+                className="nz-brand-icon w-4 h-4 object-contain select-none"
+              />
+            ) : (
+              <Icon name={meta.icon} size={14} />
+            )}
           </span>
-          {waitingCount > 0 && (
-            <span
-              title={isAr ? `${waitingCount} إشعارات في الانتظار` : `${waitingCount} more in queue`}
-              className="font-mono text-[10px] leading-none px-1.5 py-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-high text-nz-on-surface-variant tabular-nums shrink-0"
-            >
-              +{waitingCount}
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className={`font-label text-[11.5px] font-semibold truncate ${labelTone}`}>
+              {isAr ? meta.ar : meta.en}
             </span>
-          )}
+            {waitingCount > 0 && (
+              <>
+                <span className="text-nz-outline/75 text-[11px]" aria-hidden="true">
+                  ·
+                </span>
+                <span
+                  title={isAr ? `${waitingCount} إشعارات في الانتظار` : `${waitingCount} more in queue`}
+                  className="font-mono text-[10.5px] text-nz-on-surface-variant tabular-nums shrink-0"
+                >
+                  {isAr ? `+${waitingCount} بالانتظار` : `+${waitingCount} queued`}
+                </span>
+              </>
+            )}
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="font-mono text-[11px] text-nz-on-surface-variant/80 tabular-nums">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span className="font-mono text-[11px] text-nz-on-surface-variant/85 tabular-nums">
             {timestamp}
           </span>
           <button
@@ -148,26 +194,35 @@ export function NotificationPopupCard({
       </div>
 
       {/* Main message content */}
-      <div className="px-3.5 pb-3 pt-0.5 flex flex-col gap-1">
-        <div className="font-display text-[15px] leading-snug text-nz-on-surface">
+      <div className="relative z-10 px-4 pb-3.5 pt-0.5 flex flex-col gap-1.5">
+        <div className="font-display text-[15px] font-semibold leading-snug tracking-[-0.01em] rtl:tracking-normal text-nz-on-surface">
           {title}
         </div>
         {bodyLines.length > 0 && (
           <div className="flex flex-col gap-1">
             {bodyLines.map((line, i) => {
               const hasArabic = ARABIC_SCRIPT_RE.test(line);
+              const prevHasArabic = i > 0 && ARABIC_SCRIPT_RE.test(bodyLines[i - 1]);
+              const showBilingualDivider = isVerse && i > 0 && prevHasArabic && !hasArabic;
               return (
-                <p
-                  key={`${id}-line-${i}`}
-                  dir={hasArabic ? 'rtl' : 'ltr'}
-                  className={
-                    isVerse && hasArabic
-                      ? 'font-arabic text-[18px] leading-relaxed text-nz-on-surface/95'
-                      : 'font-body text-[12.5px] leading-relaxed text-nz-on-surface-variant'
-                  }
-                >
-                  {line}
-                </p>
+                <div key={`${id}-line-${i}`} className="flex flex-col gap-1">
+                  {showBilingualDivider && (
+                    <div
+                      aria-hidden="true"
+                      className="h-px my-0.5 bg-gradient-to-r from-transparent via-nz-outline-variant/80 to-transparent"
+                    />
+                  )}
+                  <p
+                    dir={hasArabic ? 'rtl' : 'ltr'}
+                    className={
+                      isVerse && hasArabic
+                        ? 'font-arabic text-[18px] leading-[1.75] text-nz-on-surface/95'
+                        : 'font-body text-[12.5px] leading-relaxed text-nz-on-surface-variant'
+                    }
+                  >
+                    {line}
+                  </p>
+                </div>
               );
             })}
           </div>
@@ -212,7 +267,7 @@ export function NotificationPopupCard({
               <button
                 type="button"
                 onClick={onClearQueue}
-                className="nz-btn-danger px-2 py-0.5 rounded-[var(--nz-radius-sm)] border border-transparent font-label text-[11px] text-nz-on-surface-variant/80 whitespace-nowrap"
+                className="nz-btn-danger px-2 py-0.5 rounded-[var(--nz-radius-sm)] border border-transparent font-label text-[11px] text-nz-on-surface-variant/85 whitespace-nowrap"
               >
                 {isAr ? `مسح (${waitingCount})` : `Clear (${waitingCount})`}
               </button>
@@ -221,8 +276,8 @@ export function NotificationPopupCard({
         )}
       </div>
 
-      {/* Whisper-quiet auto-dismiss countdown hairline */}
-      <div className="h-[2px] w-full bg-nz-surface-high/60 overflow-hidden">
+      {/* Luminous dual-tone auto-dismiss countdown hairline */}
+      <div className="relative z-10 h-[2.5px] w-full bg-nz-surface-high/65 overflow-hidden">
         <div
           key={`bar-${id}`}
           ref={progressRef}

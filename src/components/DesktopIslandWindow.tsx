@@ -43,9 +43,9 @@ import type {
 } from '../utils/desktopBridge';
 import type { AppDataState, DesktopIslandCollapsedContent, PrayerKey, PrayerSchedule } from '../types/nazmli';
 
-const ANIMATION_MS = 260;
-const HOVER_EXIT_DELAY_MS = 320;
-const COLLAPSE_REOPEN_COOLDOWN_MS = 450;
+const ANIMATION_MS = 380;
+const HOVER_EXIT_DELAY_MS = 300;
+const COLLAPSE_REOPEN_COOLDOWN_MS = 550;
 const STORAGE_KEY = 'nazmli_desktop_state_v2';
 
 type IslandTab = 'focus' | 'prayers' | 'tasks' | 'alerts';
@@ -320,6 +320,7 @@ function DesktopIslandCore({
       snapshot?.islamicMode !== false
     )
   );
+  const [tabDirection, setTabDirection] = useState<'none' | 'forward' | 'backward'>('none');
   const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
 
@@ -335,6 +336,9 @@ function DesktopIslandCore({
   const collapseCooldownUntilRef = useRef<number>(0);
   const regionTimeoutRef = useRef<number | null>(null);
   const hoverCloseTimeoutRef = useRef<number | null>(null);
+  const openFrameRef = useRef<number | null>(null);
+  const openingRef = useRef(false);
+  const openAbortRef = useRef(false);
 
   useEffect(() => {
     pinnedRef.current = pinned;
@@ -384,20 +388,37 @@ function DesktopIslandCore({
     }
   }, [effectiveCollapsedChoice, islamicMode]);
 
+  const selectTabWithDirection = useCallback(
+    (nextTab: IslandTab) => {
+      setActiveTab((prev) => {
+        if (prev === nextTab) return prev;
+        const prevIdx = tabs.findIndex((t) => t.id === prev);
+        const nextIdx = tabs.findIndex((t) => t.id === nextTab);
+        if (prevIdx !== -1 && nextIdx !== -1) {
+          setTabDirection(nextIdx > prevIdx ? 'forward' : 'backward');
+        } else {
+          setTabDirection('none');
+        }
+        return nextTab;
+      });
+    },
+    [tabs]
+  );
+
   const handleSelectPillMode = useCallback(
     (next: DesktopIslandCollapsedContent) => {
       lastSyncedModeRef.current = next;
       setPillModeOverride(next);
       onSetCollapsedContent?.(next);
-      setActiveTab(defaultTabForMode(next, islamicMode));
+      selectTabWithDirection(defaultTabForMode(next, islamicMode));
       setModeMenuOpen(false);
     },
-    [islamicMode, onSetCollapsedContent]
+    [islamicMode, onSetCollapsedContent, selectTabWithDirection]
   );
 
   const handleSelectTab = useCallback(
     (tab: IslandTab) => {
-      setActiveTab(tab);
+      selectTabWithDirection(tab);
       const mappedMode: DesktopIslandCollapsedContent | null =
         tab === 'focus'
           ? 'focus'
@@ -412,7 +433,7 @@ function DesktopIslandCore({
         onSetCollapsedContent?.(mappedMode);
       }
     },
-    [islamicMode, onSetCollapsedContent]
+    [islamicMode, onSetCollapsedContent, selectTabWithDirection]
   );
 
   const pillModeOptions = useMemo<
@@ -434,33 +455,60 @@ function DesktopIslandCore({
     return items;
   }, [isAr, islamicMode]);
 
+  const revealExpanded = useCallback(() => {
+    if (openFrameRef.current !== null) {
+      window.cancelAnimationFrame(openFrameRef.current);
+      openFrameRef.current = null;
+    }
+    expandedRef.current = true;
+    setTabDirection('none');
+    setShowExpandedContent(true);
+    openFrameRef.current = window.requestAnimationFrame(() => {
+      openFrameRef.current = window.requestAnimationFrame(() => {
+        openFrameRef.current = null;
+        if (!expandedRef.current) return;
+        setExpanded(true);
+      });
+    });
+  }, []);
+
   const openIsland = useCallback(() => {
     if (hoverCloseTimeoutRef.current !== null) {
       window.clearTimeout(hoverCloseTimeoutRef.current);
       hoverCloseTimeoutRef.current = null;
     }
+    openAbortRef.current = false;
     if (expandedRef.current) return;
     if (regionTimeoutRef.current !== null) {
       window.clearTimeout(regionTimeoutRef.current);
       regionTimeoutRef.current = null;
     }
-    expandedRef.current = true;
-    setShowExpandedContent(true);
-    setExpanded(true);
     if (mode === 'native' && onNativeExpandedChange) {
+      if (openingRef.current) return;
+      openingRef.current = true;
       void onNativeExpandedChange(true).then((updated) => {
-        if (!updated && expandedRef.current) {
-          expandedRef.current = false;
-          setExpanded(false);
-          setShowExpandedContent(false);
+        openingRef.current = false;
+        if (!updated || openAbortRef.current || Date.now() < collapseCooldownUntilRef.current) {
+          if (updated && openAbortRef.current) {
+            void onNativeExpandedChange(false);
+          }
+          return;
         }
+        revealExpanded();
       });
+      return;
     }
-  }, [mode, onNativeExpandedChange]);
+    revealExpanded();
+  }, [mode, onNativeExpandedChange, revealExpanded]);
 
   const collapseIsland = useCallback(
     (force = false) => {
       if (!force && (pinnedRef.current || inputFocusedRef.current)) return;
+      openAbortRef.current = true;
+      if (openFrameRef.current !== null) {
+        window.cancelAnimationFrame(openFrameRef.current);
+        openFrameRef.current = null;
+      }
       if (force) {
         collapseCooldownUntilRef.current = Date.now() + COLLAPSE_REOPEN_COOLDOWN_MS;
         setPinned(false);
@@ -474,7 +522,7 @@ function DesktopIslandCore({
           void onNativeExpandedChange(false);
         }
         regionTimeoutRef.current = null;
-      }, ANIMATION_MS);
+      }, ANIMATION_MS + 40);
     },
     [mode, onNativeExpandedChange]
   );
@@ -509,6 +557,7 @@ function DesktopIslandCore({
     () => () => {
       if (regionTimeoutRef.current !== null) window.clearTimeout(regionTimeoutRef.current);
       if (hoverCloseTimeoutRef.current !== null) window.clearTimeout(hoverCloseTimeoutRef.current);
+      if (openFrameRef.current !== null) window.cancelAnimationFrame(openFrameRef.current);
       if (dragFrameRef.current !== null) window.cancelAnimationFrame(dragFrameRef.current);
     },
     []
@@ -776,13 +825,14 @@ function DesktopIslandCore({
         }}
         dir={isAr ? 'rtl' : 'ltr'}
       >
-        <div className="desktop-island-material" aria-hidden="true">
-          <RosetteWatermark className="desktop-island-rosette" />
-        </div>
-
-        {/* Collapsed Pill (exact 168 x 52 footprint for Windows region mask) */}
         <div
-          className={`desktop-island-collapsed is-mode-${effectivePillMode} ${effectivePillMode === 'task' ? (nextTask ? `is-priority-${nextTask.priority}` : 'is-all-clear') : ''} ${expanded ? 'is-hidden' : ''} ${isPillGold ? 'is-gold' : ''} ${effectivePillMode === 'next-prayer' && prayerNear ? 'is-prayer-near' : ''}`}
+          className={`desktop-island-material is-mode-${effectivePillMode} ${effectivePillMode === 'task' ? (nextTask ? `is-priority-${nextTask.priority}` : 'is-all-clear') : ''} ${isPillGold ? 'is-pill-gold' : ''} ${effectivePillMode === 'next-prayer' && prayerNear ? 'is-prayer-near' : ''}`}
+        >
+          <RosetteWatermark className="desktop-island-rosette" aria-hidden="true" />
+
+          {/* Collapsed Pill (exact 168 x 52 footprint inside morphing shell) */}
+          <div
+            className={`desktop-island-collapsed is-mode-${effectivePillMode} ${effectivePillMode === 'task' ? (nextTask ? `is-priority-${nextTask.priority}` : 'is-all-clear') : ''} ${expanded ? 'is-hidden' : ''} ${isPillGold ? 'is-gold' : ''} ${effectivePillMode === 'next-prayer' && prayerNear ? 'is-prayer-near' : ''}`}
           data-pill-mode={effectivePillMode}
           role="group"
           aria-label={isAr ? 'مرر المؤشر أو اضغط لفتح الجزيرة العائمة' : 'Hover or click to expand Desktop Island'}
@@ -1015,7 +1065,7 @@ function DesktopIslandCore({
                     aria-label={isAr ? 'عرض التنبيه' : 'Open alert'}
                     onClick={(event) => {
                       event.stopPropagation();
-                      setActiveTab('alerts');
+                      selectTabWithDirection('alerts');
                       setPinned(true);
                       openIsland();
                     }}
@@ -1134,35 +1184,35 @@ function DesktopIslandCore({
               </div>
             </header>
 
-            {modeMenuOpen && (
-              <div
-                className="desktop-island-mode-menu"
-                role="menu"
-                aria-label={isAr ? 'محتوى الجزيرة عند التصغير' : 'Minimized pill view'}
-              >
-                <span className="desktop-island-mode-menu-label">
-                  {isAr ? 'الوضع المصغر:' : 'Minimized:'}
-                </span>
-                <div className="desktop-island-mode-menu-grid">
-                  {pillModeOptions.map((option) => {
-                    const active = effectiveCollapsedChoice === option.id;
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={active}
-                        className={`desktop-island-mode-menu-btn ${active ? 'is-active' : ''} ${option.id === 'next-prayer' ? 'is-gold' : ''}`}
-                        onClick={() => handleSelectPillMode(option.id)}
-                      >
-                        {option.icon}
-                        <span>{option.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+            <div
+              className={`desktop-island-mode-menu ${modeMenuOpen ? 'is-open' : ''}`}
+              role="menu"
+              aria-label={isAr ? 'محتوى الجزيرة عند التصغير' : 'Minimized pill view'}
+              aria-hidden={!modeMenuOpen}
+              inert={!modeMenuOpen}
+            >
+              <span className="desktop-island-mode-menu-label">
+                {isAr ? 'الوضع المصغر:' : 'Minimized:'}
+              </span>
+              <div className="desktop-island-mode-menu-grid">
+                {pillModeOptions.map((option) => {
+                  const active = effectiveCollapsedChoice === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={active}
+                      className={`desktop-island-mode-menu-btn ${active ? 'is-active' : ''} ${option.id === 'next-prayer' ? 'is-gold' : ''}`}
+                      onClick={() => handleSelectPillMode(option.id)}
+                    >
+                      {option.icon}
+                      <span>{option.label}</span>
+                    </button>
+                  );
+                })}
               </div>
-            )}
+            </div>
 
             {error && (
               <p className="desktop-island-error-message" role="alert">
@@ -1212,65 +1262,68 @@ function DesktopIslandCore({
             </nav>
 
             <div className="desktop-island-content" role="tabpanel">
-              {activeTab === 'focus' && (
-                <FocusPanel
-                  timer={timer}
-                  timerActive={timerActive}
-                  remainingSeconds={remainingSeconds}
-                  progressPct={timerProgress}
-                  todayFocusMin={snapshot?.todayFocusMin ?? 0}
-                  dailyFocusTarget={snapshot?.dailyFocusTarget ?? 120}
-                  shortBreakMin={snapshot?.shortBreakMin ?? 5}
-                  longBreakMin={snapshot?.longBreakMin ?? 15}
-                  nextTaskTitle={tasks[0]?.title}
-                  isAr={isAr}
-                  onStart={() => onAction({ type: isBreak ? 'timer-toggle' : 'timer-start' })}
-                  onToggle={() => onAction({ type: 'timer-toggle' })}
-                  onReset={() => onAction({ type: 'timer-reset' })}
-                  onExtend={() => onAction({ type: 'timer-extend', minutes: 5 })}
-                  onSwitchMode={(nextMode) => onAction({ type: 'timer-mode', mode: nextMode })}
-                />
-              )}
-              {activeTab === 'prayers' && islamicMode && (
-                <PrayerPanel
-                  prayers={snapshot?.prayers ?? null}
-                  prayedToday={prayedToday}
-                  countdown={prayerCountdown}
-                  progressPct={prayerProgress}
-                  isAr={isAr}
-                  onTogglePrayer={(key) => onAction({ type: 'prayer-toggle', prayer: key })}
-                />
-              )}
-              {activeTab === 'tasks' && (
-                <TaskPanel
-                  tasks={tasks}
-                  isAr={isAr}
-                  onInputFocusChange={setInputFocused}
-                  onAddTask={(title) => onAction({ type: 'task-add', title })}
-                  onComplete={(taskId) => onAction({ type: 'task-complete', taskId })}
-                  onFocusTask={(taskId) => {
-                    onAction({ type: 'timer-start', taskId });
-                    setActiveTab('focus');
-                  }}
-                />
-              )}
-              {activeTab === 'alerts' && (
-                <AlertPanel
-                  notification={snapshot?.notification ?? null}
-                  waitingCount={snapshot?.waitingCount ?? 0}
-                  openTasksCount={tasks.length}
-                  nextPrayer={islamicMode ? nextPrayer : undefined}
-                  prayerCountdown={prayerCountdown}
-                  prayedCount={prayedToday.length}
-                  todayFocusMin={snapshot?.todayFocusMin ?? 0}
-                  isAr={isAr}
-                  onDismiss={(id) => onAction({ type: 'notification-dismiss', id })}
-                  onAction={(id, actionId) => onAction({ type: 'notification-action', id, actionId })}
-                />
-              )}
+              <div key={activeTab} className={`desktop-island-panel-stage is-dir-${tabDirection}`}>
+                {activeTab === 'focus' && (
+                  <FocusPanel
+                    timer={timer}
+                    timerActive={timerActive}
+                    remainingSeconds={remainingSeconds}
+                    progressPct={timerProgress}
+                    todayFocusMin={snapshot?.todayFocusMin ?? 0}
+                    dailyFocusTarget={snapshot?.dailyFocusTarget ?? 120}
+                    shortBreakMin={snapshot?.shortBreakMin ?? 5}
+                    longBreakMin={snapshot?.longBreakMin ?? 15}
+                    nextTaskTitle={tasks[0]?.title}
+                    isAr={isAr}
+                    onStart={() => onAction({ type: isBreak ? 'timer-toggle' : 'timer-start' })}
+                    onToggle={() => onAction({ type: 'timer-toggle' })}
+                    onReset={() => onAction({ type: 'timer-reset' })}
+                    onExtend={() => onAction({ type: 'timer-extend', minutes: 5 })}
+                    onSwitchMode={(nextMode) => onAction({ type: 'timer-mode', mode: nextMode })}
+                  />
+                )}
+                {activeTab === 'prayers' && islamicMode && (
+                  <PrayerPanel
+                    prayers={snapshot?.prayers ?? null}
+                    prayedToday={prayedToday}
+                    countdown={prayerCountdown}
+                    progressPct={prayerProgress}
+                    isAr={isAr}
+                    onTogglePrayer={(key) => onAction({ type: 'prayer-toggle', prayer: key })}
+                  />
+                )}
+                {activeTab === 'tasks' && (
+                  <TaskPanel
+                    tasks={tasks}
+                    isAr={isAr}
+                    onInputFocusChange={setInputFocused}
+                    onAddTask={(title) => onAction({ type: 'task-add', title })}
+                    onComplete={(taskId) => onAction({ type: 'task-complete', taskId })}
+                    onFocusTask={(taskId) => {
+                      onAction({ type: 'timer-start', taskId });
+                      handleSelectTab('focus');
+                    }}
+                  />
+                )}
+                {activeTab === 'alerts' && (
+                  <AlertPanel
+                    notification={snapshot?.notification ?? null}
+                    waitingCount={snapshot?.waitingCount ?? 0}
+                    openTasksCount={tasks.length}
+                    nextPrayer={islamicMode ? nextPrayer : undefined}
+                    prayerCountdown={prayerCountdown}
+                    prayedCount={prayedToday.length}
+                    todayFocusMin={snapshot?.todayFocusMin ?? 0}
+                    isAr={isAr}
+                    onDismiss={(id) => onAction({ type: 'notification-dismiss', id })}
+                    onAction={(id, actionId) => onAction({ type: 'notification-action', id, actionId })}
+                  />
+                )}
+              </div>
             </div>
           </div>
         )}
+        </div>
       </section>
 
       {mode === 'standalone-browser' && (
@@ -1322,9 +1375,7 @@ function FocusPanel({
   const circumference = 2 * Math.PI * 38;
   const strokeColor = isBreak ? 'var(--nz-gold, #e6c37a)' : 'var(--nz-primary, #36ce8f)';
   const dailyPct = Math.min(100, Math.round((todayFocusMin / Math.max(1, dailyFocusTarget)) * 100));
-  const tipAngle = (Math.max(0, Math.min(100, progressPct)) / 100) * 2 * Math.PI;
-  const tipX = 50 + Math.cos(tipAngle) * 38;
-  const tipY = 50 + Math.sin(tipAngle) * 38;
+  const tipDeg = (Math.max(0, Math.min(100, progressPct)) / 100) * 360;
 
   const modes: Array<{ id: DesktopFocusTimerPayload['mode']; label: string }> = [
     { id: 'focus', label: isAr ? 'تركيز' : 'Focus' },
@@ -1381,7 +1432,17 @@ function FocusPanel({
               strokeDashoffset={circumference * (1 - progressPct / 100)}
               style={{ transition: 'stroke-dashoffset 450ms cubic-bezier(0.22, 1, 0.36, 1)' }}
             />
-            {progressPct > 1 && <circle cx={tipX} cy={tipY} r="3.4" fill={strokeColor} />}
+            {progressPct > 1 && (
+              <g
+                style={{
+                  transformOrigin: '50px 50px',
+                  transform: `rotate(${tipDeg}deg)`,
+                  transition: 'transform 450ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              >
+                <circle cx={88} cy={50} r="3.4" fill={strokeColor} />
+              </g>
+            )}
           </svg>
           <span className="desktop-island-dial-center">
             {formatClock(remainingSeconds, isAr)}

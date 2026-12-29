@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DesktopNotificationPayload, HostPopupState } from '../utils/desktopBridge';
+import { resolveThemeTokens } from '../utils/theme';
 import { NotificationPopupCard } from './NotificationPopupCard';
 
 interface PopupBridgeAPI {
@@ -14,16 +15,6 @@ function getPopupBridge(): PopupBridgeAPI | undefined {
   const goMain = (window as unknown as { go?: { main?: { PopupBridge?: PopupBridgeAPI; App?: PopupBridgeAPI } } })
     .go?.main;
   return goMain?.PopupBridge ?? goMain?.App;
-}
-
-function hexToRgbTuple(hex: string): string {
-  const clean = hex.replace('#', '');
-  if (clean.length !== 6) return '4, 225, 153';
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  if ([r, g, b].some(Number.isNaN)) return '4, 225, 153';
-  return `${r}, ${g}, ${b}`;
 }
 
 /**
@@ -69,10 +60,32 @@ export function DesktopPopupWindow() {
     const isAr = active?.language === 'ar';
     root.dir = isAr ? 'rtl' : 'ltr';
     root.lang = isAr ? 'ar' : 'en';
-    if (active?.accentColor) {
-      root.style.setProperty('--nz-primary', active.accentColor);
-      root.style.setProperty('--nz-accent-rgb', hexToRgbTuple(active.accentColor));
-    }
+
+    const tokens = resolveThemeTokens({
+      theme: isDark ? 'dark' : 'light',
+      bgColor: active?.bgColor || (isDark ? '#071310' : '#F2F9F6'),
+      accentColor: active?.accentColor || (isDark ? '#36CE8F' : '#0B724E'),
+      secondaryColorMode: active?.secondaryColorMode ?? 'auto',
+      secondaryColor: active?.secondaryColor,
+    });
+    root.style.setProperty('--nz-bg', tokens.bg);
+    root.style.setProperty('--nz-surface-lowest', tokens.surfaceLowest);
+    root.style.setProperty('--nz-surface-low', tokens.surfaceLow);
+    root.style.setProperty('--nz-surface', tokens.surface);
+    root.style.setProperty('--nz-surface-high', tokens.surfaceHigh);
+    root.style.setProperty('--nz-surface-highest', tokens.surfaceHighest);
+    root.style.setProperty('--nz-on-surface', tokens.onSurface);
+    root.style.setProperty('--nz-on-surface-variant', tokens.onSurfaceVariant);
+    root.style.setProperty('--nz-outline', tokens.outline);
+    root.style.setProperty('--nz-outline-variant', tokens.outlineVariant);
+    root.style.setProperty('--nz-primary', tokens.primary);
+    root.style.setProperty('--nz-on-primary', tokens.onPrimary);
+    root.style.setProperty('--nz-primary-container', tokens.primaryContainer);
+    root.style.setProperty('--nz-on-primary-container', tokens.onPrimaryContainer);
+    root.style.setProperty('--nz-gold', tokens.gold);
+    root.style.setProperty('--nz-on-gold', tokens.onGold);
+    root.style.setProperty('--nz-accent-rgb', tokens.accentRgb);
+    root.style.setProperty('--nz-gold-rgb', tokens.goldRgb);
   }, [active]);
 
   useEffect(() => {

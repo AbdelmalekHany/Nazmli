@@ -204,8 +204,8 @@ export function HomeView() {
   return (
     <div className="w-full flex flex-col gap-4 lg:gap-5">
       {/* Greeting Header */}
-      <header className="relative overflow-hidden rounded-[var(--nz-radius-md)] flex flex-col sm:flex-row sm:items-end justify-between gap-3 py-1 px-0.5">
-        <div className="pointer-events-none absolute -inset-x-6 -top-6 bottom-0 nz-hero-ambient" aria-hidden="true" />
+      <header className="relative flex flex-col sm:flex-row sm:items-end justify-between gap-3 py-1 px-0.5">
+        <div className="pointer-events-none absolute -inset-x-4 -inset-y-2 nz-hero-ambient" aria-hidden="true" />
         <div className="relative flex flex-col gap-0.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
             {data.preferences.islamicMode && (

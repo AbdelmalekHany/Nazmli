@@ -36,6 +36,7 @@ var (
 	islandProcCreateRoundRectRgn = islandGdi32.NewProc("CreateRoundRectRgn")
 	islandProcDeleteObject       = islandGdi32.NewProc("DeleteObject")
 	islandProcSetWindowRgn       = islandUser32.NewProc("SetWindowRgn")
+	islandProcSetWinCompAttr     = islandUser32.NewProc("SetWindowCompositionAttribute")
 	islandProcDwmSetWindowAttr   = islandDwmapi.NewProc("DwmSetWindowAttribute")
 )
 
@@ -289,6 +290,19 @@ func roundIslandDIP(dip int32, dpi uintptr) int32 {
 	return int32(math.Round(float64(dip) * float64(dpi) / 96.0))
 }
 
+type islandAccentPolicy struct {
+	AccentState   uint32
+	AccentFlags   uint32
+	GradientColor uint32
+	AnimationID   uint32
+}
+
+type islandWindowCompAttrData struct {
+	Attrib uint32
+	Data   uintptr
+	Size   uintptr
+}
+
 func ensureIslandWindowBackdrop(hwnd uintptr) {
 	islandWindowState.regionMu.Lock()
 	if islandWindowState.backdrop == hwnd {
@@ -297,6 +311,18 @@ func ensureIslandWindowBackdrop(hwnd uintptr) {
 	}
 	islandWindowState.backdrop = hwnd
 	islandWindowState.regionMu.Unlock()
+
+	// Disable any legacy Windows 10/11 BlurBehind accent policy so transparent pixels
+	// remain 100% alpha=0 without frosted haloing near region bounds.
+	if islandProcSetWinCompAttr.Find() == nil {
+		accent := islandAccentPolicy{AccentState: 0}
+		data := islandWindowCompAttrData{
+			Attrib: 19, // WCA_ACCENT_POLICY
+			Data:   uintptr(unsafe.Pointer(&accent)),
+			Size:   unsafe.Sizeof(accent),
+		}
+		_, _, _ = islandProcSetWinCompAttr.Call(hwnd, uintptr(unsafe.Pointer(&data)))
+	}
 
 	// Strip Windows DWM non-client shadow, OS window rounding, and system backdrop so
 	// transparent WebView2 DirectComposition renders the CSS glass card cleanly.
@@ -465,9 +491,11 @@ func updateIslandWindowRegion(hwnd uintptr, width, height int32, dpi uintptr, ex
 	} else {
 		pillWidth := roundIslandDIP(168, dpi)
 		pillHeight := roundIslandDIP(52, dpi)
-		padX := roundIslandDIP(8, dpi)
-		padTop := roundIslandDIP(6, dpi)
-		padBottom := roundIslandDIP(10, dpi)
+		// Keep generous transparent clearance outside the pill's shadow and glow
+		// so zero visible or semi-transparent pixels ever touch the 1-bit GDI boundary.
+		padX := roundIslandDIP(24, dpi)
+		padTop := roundIslandDIP(16, dpi)
+		padBottom := roundIslandDIP(26, dpi)
 		viewportTop := roundIslandDIP(16, dpi)
 
 		regionW := pillWidth + padX*2

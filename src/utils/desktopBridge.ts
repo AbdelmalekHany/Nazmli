@@ -27,6 +27,8 @@ export interface DesktopNotificationPayload {
   theme?: 'dark' | 'light';
   accentColor?: string;
   bgColor?: string;
+  secondaryColorMode?: 'auto' | 'custom';
+  secondaryColor?: string;
   silent?: boolean;
 }
 

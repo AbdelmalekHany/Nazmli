@@ -499,6 +499,80 @@ html.nz-theme-transitioning *::after {
   animation-play-state: paused;
 }
 
+.nz-notif-card {
+  box-shadow:
+    inset 0 1px 0 var(--nz-spec-rim),
+    0 18px 42px -12px rgba(0, 0, 0, 0.22),
+    0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+.dark .nz-notif-card {
+  box-shadow:
+    inset 0 1px 0 var(--nz-spec-rim),
+    0 22px 52px -12px rgba(0, 0, 0, 0.62),
+    0 2px 12px rgba(0, 0, 0, 0.28);
+}
+
+.nz-notif-card.is-desktop-surface {
+  box-shadow: inset 0 1px 0 var(--nz-spec-rim);
+}
+
+.nz-notif-ambient {
+  background:
+    radial-gradient(ellipse 88% 72% at 12% 0%, rgba(var(--nz-accent-rgb), 0.13), transparent 64%),
+    radial-gradient(ellipse 64% 58% at 96% 100%, rgba(var(--nz-gold-rgb), 0.075), transparent 68%);
+}
+
+.nz-notif-ambient[data-tone='gold'] {
+  background:
+    radial-gradient(ellipse 90% 74% at 12% 0%, rgba(var(--nz-gold-rgb), 0.16), transparent 64%),
+    radial-gradient(ellipse 64% 58% at 96% 100%, rgba(var(--nz-accent-rgb), 0.07), transparent 68%);
+}
+
+.nz-notif-ambient[data-tone='neutral'] {
+  background:
+    radial-gradient(ellipse 78% 66% at 12% 0%, rgba(var(--nz-accent-rgb), 0.1), transparent 62%),
+    radial-gradient(ellipse 68% 60% at 92% 0%, rgba(var(--nz-gold-rgb), 0.085), transparent 66%);
+}
+
+:root:not(.dark) .nz-notif-ambient {
+  opacity: 0.72;
+}
+
+.nz-notif-rosette {
+  opacity: 0.075;
+}
+
+:root:not(.dark) .nz-notif-rosette {
+  opacity: 0.06;
+}
+
+.nz-notif-bar-emerald {
+  background: linear-gradient(
+    90deg,
+    rgba(var(--nz-accent-rgb), 0.68),
+    var(--nz-primary) 55%,
+    rgba(var(--nz-gold-rgb), 0.85)
+  );
+}
+
+.nz-notif-bar-gold {
+  background: linear-gradient(
+    90deg,
+    rgba(var(--nz-gold-rgb), 0.72),
+    var(--nz-gold) 55%,
+    rgba(var(--nz-accent-rgb), 0.75)
+  );
+}
+
+.nz-notif-bar-neutral {
+  background: linear-gradient(
+    90deg,
+    rgba(var(--nz-accent-rgb), 0.6),
+    rgba(var(--nz-gold-rgb), 0.65)
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .nz-popup-enter,
   .nz-popup-exit {
@@ -633,8 +707,8 @@ html.nz-theme-transitioning *::after {
 /* Lightweight Surface Accents & Running Timer Motion Only */
 .nz-hero-ambient {
   background: radial-gradient(
-    ellipse 58% 82% at 50% 8%,
-    rgba(var(--nz-accent-rgb), 0.1),
+    ellipse 48% 50% at 50% 50%,
+    rgba(var(--nz-accent-rgb), 0.085),
     transparent 70%
   );
 }

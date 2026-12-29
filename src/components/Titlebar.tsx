@@ -4,6 +4,7 @@ import { getT } from '../utils/i18n';
 import { buildSearchItems } from '../utils/searchItems';
 import { Icon } from './Icon';
 import { getQuickNotesCount, QuickNotesDrawer } from './QuickNotesDrawer';
+import { RosetteWatermark } from './RosetteWatermark';
 
 type FullscreenDragState = {
   pointerId: number;
@@ -486,12 +487,26 @@ export function Titlebar() {
           </button>
 
           {notifOpen && (
-            <div className="absolute end-0 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant shadow-2xl overflow-hidden z-50">
-              <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-nz-outline-variant bg-nz-surface">
-                <span className="font-label text-[12px] font-semibold text-nz-on-surface">
-                  {isAr ? 'الإشعارات' : 'Notifications'}
-                </span>
-                <div className="flex items-center gap-1.5">
+            <div className="nz-dropdown-in nz-notif-card absolute end-0 mt-2 w-[348px] max-w-[calc(100vw-2rem)] rounded-[var(--nz-radius-md)] bg-nz-surface-low/96 backdrop-blur-xl border border-nz-outline-variant overflow-hidden z-50">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-nz-primary/45 to-transparent z-20"
+              />
+              <div className="relative overflow-hidden flex items-center justify-between px-3.5 py-2.5 border-b border-nz-outline-variant/80 bg-nz-surface/75">
+                <div aria-hidden="true" data-tone="neutral" className="nz-notif-ambient pointer-events-none absolute inset-0" />
+                <RosetteWatermark className="nz-notif-rosette absolute -top-6 -end-6 w-20 h-20 text-nz-primary" />
+                <div className="relative z-10 flex items-center gap-2">
+                  <img
+                    src="/assets/nazmli-icon.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="nz-brand-icon w-4 h-4 object-contain select-none"
+                  />
+                  <span className="font-display text-[13px] font-semibold text-nz-on-surface">
+                    {isAr ? 'الإشعارات' : 'Notifications'}
+                  </span>
+                </div>
+                <div className="relative z-10 flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => updatePreferences({ notificationsEnabled: !data.preferences.notificationsEnabled })}
@@ -509,35 +524,64 @@ export function Titlebar() {
                 </div>
               </div>
 
-              <div className="max-h-72 overflow-y-auto divide-y divide-nz-outline-variant">
+              <div className="max-h-72 overflow-y-auto divide-y divide-nz-outline-variant/65">
                 {data.notifications.length === 0 ? (
-                  <div className="px-4 py-8 text-center font-body text-[13px] text-nz-on-surface-variant">
-                    {isAr ? 'لا توجد إشعارات جديدة.' : "You're all caught up."}
+                  <div className="relative px-4 py-8 flex flex-col items-center justify-center gap-1.5 text-center">
+                    <Icon name="notifications" size={18} className="text-nz-primary/70" />
+                    <span className="font-body text-[13px] text-nz-on-surface-variant">
+                      {isAr ? 'لا توجد إشعارات جديدة.' : "You're all caught up."}
+                    </span>
                   </div>
                 ) : (
-                  data.notifications.map((n) => (
-                    <div
-                      key={n.id}
-                      className={`px-3.5 py-2.5 flex items-start gap-2.5 ${n.read ? 'opacity-70' : 'bg-nz-surface/40'}`}
-                    >
-                      <Icon
-                        name={n.kind === 'prayer' ? 'mosque' : n.kind === 'task' ? 'check_circle' : n.kind === 'ayah' ? 'menu_book' : 'info'}
-                        size={15}
-                        className="text-nz-primary mt-0.5 shrink-0"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-label text-[12px] font-semibold text-nz-on-surface truncate">{n.title}</span>
-                          <span className="font-mono text-[11px] text-nz-on-surface-variant tabular-nums shrink-0">{n.time}</span>
+                  data.notifications.map((n) => {
+                    const isGold = n.kind === 'prayer';
+                    const isEmerald = n.kind === 'task' || n.kind === 'ayah';
+                    const iconName =
+                      n.kind === 'prayer'
+                        ? 'mosque'
+                        : n.kind === 'task'
+                          ? 'check_circle'
+                          : n.kind === 'ayah'
+                            ? 'menu_book'
+                            : 'notifications';
+                    const tileClass = isGold
+                      ? 'bg-gold/12 border-gold/30 text-gold'
+                      : isEmerald
+                        ? 'bg-nz-primary/12 border-nz-primary/30 text-nz-primary'
+                        : 'bg-nz-surface border-nz-outline-variant/80 text-nz-on-surface-variant';
+                    return (
+                      <div
+                        key={n.id}
+                        className={`px-3.5 py-2.5 flex items-start gap-2.5 transition-colors ${
+                          n.read ? 'opacity-70' : 'bg-nz-surface/35'
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`w-6 h-6 mt-0.5 rounded-[var(--nz-radius-sm)] border flex items-center justify-center shrink-0 ${tileClass}`}
+                        >
+                          <Icon name={iconName} size={13} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-display text-[12.5px] font-semibold text-nz-on-surface truncate">
+                              {n.title}
+                            </span>
+                            <span className="font-mono text-[11px] text-nz-on-surface-variant/85 tabular-nums shrink-0">
+                              {n.time}
+                            </span>
+                          </div>
+                          <p className="font-body text-[12px] text-nz-on-surface-variant mt-0.5 whitespace-pre-line leading-relaxed">
+                            {n.body}
+                          </p>
                         </div>
-                        <p className="font-body text-[12px] text-nz-on-surface-variant mt-0.5 whitespace-pre-line leading-relaxed">{n.body}</p>
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 
-              <div className="px-3.5 py-2 border-t border-nz-outline-variant bg-nz-surface flex items-center justify-between gap-2">
+              <div className="px-3.5 py-2 border-t border-nz-outline-variant/80 bg-nz-surface/75 flex items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() =>

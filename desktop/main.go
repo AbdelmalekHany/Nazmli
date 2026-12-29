@@ -179,6 +179,7 @@ func main() {
 				Windows: &windows.Options{
 					WebviewIsTransparent:              true,
 					WindowIsTranslucent:               true,
+					BackdropType:                      windows.None,
 					DisableWindowIcon:                 true,
 					DisableFramelessWindowDecorations: true,
 					WebviewUserDataPath:               webviewUserDataPath("island"),
@@ -226,6 +227,7 @@ func main() {
 				Windows: &windows.Options{
 					WebviewIsTransparent:              true,
 					WindowIsTranslucent:               true,
+					BackdropType:                      windows.None,
 					DisableWindowIcon:                 true,
 					DisableFramelessWindowDecorations: true,
 					WebviewUserDataPath:               webviewUserDataPath("popup"),

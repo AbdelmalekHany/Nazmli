@@ -1058,6 +1058,8 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
           theme: data.preferences.theme,
           accentColor: data.preferences.accentColor,
           bgColor: data.preferences.bgColor,
+          secondaryColorMode: data.preferences.secondaryColorMode,
+          secondaryColor: data.preferences.secondaryColor,
         });
         setNotificationPermission(getNotificationPermissionState());
         if (res !== 'in-app') return;
@@ -1083,6 +1085,8 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       data.preferences.theme,
       data.preferences.accentColor,
       data.preferences.bgColor,
+      data.preferences.secondaryColorMode,
+      data.preferences.secondaryColor,
       isFocusing,
       enqueueNotification,
     ]

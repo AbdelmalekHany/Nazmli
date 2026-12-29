@@ -43,25 +43,31 @@
 .desktop-island-material {
   position: absolute;
   z-index: 0;
-  inset: 0;
+  top: 0;
+  left: 50%;
+  width: 168px;
+  height: 52px;
+  transform: translate3d(-50%, 0, 0);
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--nz-on-surface, #f3f5f2) 18%, transparent);
-  border-radius: 26px;
+  border: 1px solid color-mix(in srgb, var(--nz-on-surface, #f3f5f2) 22%, transparent);
+  border-radius: 24px;
   background:
-    linear-gradient(150deg, color-mix(in srgb, white 12%, transparent), transparent 44%),
-    color-mix(in srgb, var(--nz-surface-low, #0c1d18) 84%, transparent);
+    linear-gradient(155deg, color-mix(in srgb, white 12%, transparent), transparent 56%),
+    color-mix(in srgb, var(--nz-surface-low, #0c1d18) 87%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 16%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, black 16%, transparent),
+    0 10px 24px -12px color-mix(in srgb, black 72%, transparent);
   -webkit-backdrop-filter: blur(28px) saturate(160%);
   backdrop-filter: blur(28px) saturate(160%);
-  opacity: 0;
-  transform: translate3d(0, 0, 0) scale(0.45, 0.21);
-  transform-origin: top center;
+  backface-visibility: hidden;
   transition:
-    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 120ms ease-out,
-    border-radius 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms ease-out;
-  will-change: transform, opacity;
-  pointer-events: none;
+    width 340ms cubic-bezier(0.25, 1, 0.35, 1) 25ms,
+    height 340ms cubic-bezier(0.25, 1, 0.35, 1) 25ms,
+    border-color 220ms ease 40ms,
+    box-shadow 260ms ease 40ms;
+  will-change: width, height;
+  pointer-events: auto;
 }
 
 .desktop-island-material::before {
@@ -69,14 +75,58 @@
   inset: 0;
   border-radius: inherit;
   background:
-    radial-gradient(ellipse 72% 48% at 50% 0, color-mix(in srgb, var(--nz-primary, #36ce8f) 18%, transparent), transparent 64%),
-    linear-gradient(125deg, color-mix(in srgb, white 8%, transparent), transparent 40%);
+    radial-gradient(ellipse 68% 58% at 18% 50%, color-mix(in srgb, var(--nz-primary, #36ce8f) 20%, transparent), transparent 56%),
+    linear-gradient(115deg, color-mix(in srgb, white 6%, transparent), transparent 48%);
   content: '';
   pointer-events: none;
   transition: background 280ms ease;
 }
 
-.desktop-island-surface.is-gold-tone .desktop-island-material::before {
+[dir='rtl'] .desktop-island-surface:not(.is-expanded) .desktop-island-material::before {
+  background:
+    radial-gradient(ellipse 68% 58% at 82% 50%, color-mix(in srgb, var(--nz-primary, #36ce8f) 20%, transparent), transparent 56%),
+    linear-gradient(115deg, color-mix(in srgb, white 6%, transparent), transparent 48%);
+}
+
+.desktop-island-surface:not(.is-expanded) .desktop-island-material.is-pill-gold {
+  border-color: color-mix(in srgb, var(--nz-gold, #e6c37a) 42%, transparent);
+}
+
+.desktop-island-surface:not(.is-expanded) .desktop-island-material.is-pill-gold::before {
+  background:
+    radial-gradient(ellipse 68% 58% at 18% 50%, color-mix(in srgb, var(--nz-gold, #e6c37a) 24%, transparent), transparent 56%),
+    linear-gradient(115deg, color-mix(in srgb, white 6%, transparent), transparent 48%);
+}
+
+[dir='rtl'] .desktop-island-surface:not(.is-expanded) .desktop-island-material.is-pill-gold::before {
+  background:
+    radial-gradient(ellipse 68% 58% at 82% 50%, color-mix(in srgb, var(--nz-gold, #e6c37a) 24%, transparent), transparent 56%),
+    linear-gradient(115deg, color-mix(in srgb, white 6%, transparent), transparent 48%);
+}
+
+.desktop-island-surface:not(.is-expanded) .desktop-island-material:hover {
+  border-color: color-mix(in srgb, var(--nz-primary, #36ce8f) 48%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 18%, transparent),
+    0 12px 28px -14px color-mix(in srgb, black 72%, transparent),
+    0 0 18px -10px color-mix(in srgb, var(--nz-primary, #36ce8f) 85%, transparent);
+}
+
+.desktop-island-surface:not(.is-expanded) .desktop-island-material.is-pill-gold:hover {
+  border-color: color-mix(in srgb, var(--nz-gold, #e6c37a) 58%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 18%, transparent),
+    0 12px 28px -14px color-mix(in srgb, black 72%, transparent),
+    0 0 18px -10px color-mix(in srgb, var(--nz-gold, #e6c37a) 85%, transparent);
+}
+
+.desktop-island-surface.is-expanded .desktop-island-material::before {
+  background:
+    radial-gradient(ellipse 72% 48% at 50% 0, color-mix(in srgb, var(--nz-primary, #36ce8f) 18%, transparent), transparent 64%),
+    linear-gradient(125deg, color-mix(in srgb, white 8%, transparent), transparent 40%);
+}
+
+.desktop-island-surface.is-expanded.is-gold-tone .desktop-island-material::before {
   background:
     radial-gradient(ellipse 72% 48% at 50% 0, color-mix(in srgb, var(--nz-gold, #e6c37a) 20%, transparent), transparent 64%),
     linear-gradient(125deg, color-mix(in srgb, white 8%, transparent), transparent 40%);
@@ -89,12 +139,18 @@
   width: 150px;
   height: 150px;
   color: var(--nz-primary, #36ce8f);
-  opacity: 0.065;
+  opacity: 0;
+  transition: opacity 140ms ease;
   animation: desktop-island-spin 120s linear infinite;
   pointer-events: none;
 }
 
-.desktop-island-surface.is-gold-tone .desktop-island-rosette {
+.desktop-island-surface.is-expanded .desktop-island-rosette {
+  opacity: 0.065;
+  transition: opacity 280ms ease 90ms;
+}
+
+.desktop-island-surface.is-expanded.is-gold-tone .desktop-island-rosette {
   color: var(--nz-gold, #e6c37a);
   opacity: 0.085;
 }
@@ -104,22 +160,24 @@
 }
 
 .desktop-island-surface.is-expanded .desktop-island-material {
-  border-radius: 20px;
-  border-color: color-mix(in srgb, var(--nz-on-surface, #f3f5f2) 24%, transparent);
+  width: 404px;
+  height: 288px;
+  border-color: color-mix(in srgb, var(--nz-on-surface, #f3f5f2) 20%, transparent);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, white 12%, transparent),
-    0 18px 42px -22px color-mix(in srgb, black 82%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--nz-primary, #36ce8f) 8%, transparent);
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+    0 18px 42px -22px color-mix(in srgb, black 82%, transparent);
+  transition:
+    width 380ms cubic-bezier(0.22, 1.08, 0.36, 1),
+    height 380ms cubic-bezier(0.22, 1.08, 0.36, 1),
+    border-color 220ms ease-out,
+    box-shadow 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .desktop-island-surface.is-expanded.is-gold-tone .desktop-island-material {
-  border-color: color-mix(in srgb, var(--nz-gold, #e6c37a) 34%, color-mix(in srgb, var(--nz-on-surface, #f3f5f2) 18%, transparent));
+  border-color: color-mix(in srgb, var(--nz-gold, #e6c37a) 32%, color-mix(in srgb, var(--nz-on-surface, #f3f5f2) 16%, transparent));
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, white 12%, transparent),
-    0 18px 42px -22px color-mix(in srgb, black 82%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--nz-gold, #e6c37a) 12%, transparent);
+    0 18px 42px -22px color-mix(in srgb, black 82%, transparent);
 }
 
 /* ===========================
@@ -139,61 +197,20 @@
   gap: 8px;
   padding: 5px 10px 7px 8px;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--nz-on-surface, #f3f5f2) 22%, transparent);
-  border-radius: 999px;
+  border: 0;
+  border-radius: 24px;
   color: inherit;
-  background:
-    linear-gradient(155deg, color-mix(in srgb, white 12%, transparent), transparent 62%),
-    color-mix(in srgb, var(--nz-surface-low, #0c1d18) 88%, transparent);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 16%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, black 16%, transparent),
-    0 10px 24px -12px color-mix(in srgb, black 72%, transparent);
-  -webkit-backdrop-filter: blur(28px) saturate(160%);
-  backdrop-filter: blur(28px) saturate(160%);
+  background: transparent;
+  box-shadow: none;
   cursor: move;
   opacity: 1;
   pointer-events: auto;
   text-align: start;
+  backface-visibility: hidden;
   will-change: transform, opacity;
   transition:
-    opacity 110ms ease-out,
-    transform 170ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 160ms ease-out,
-    box-shadow 160ms ease-out;
-}
-
-.desktop-island-collapsed.is-gold {
-  border-color: color-mix(in srgb, var(--nz-gold, #e6c37a) 42%, transparent);
-}
-
-.desktop-island-collapsed::before {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  background:
-    radial-gradient(ellipse at 12% 50%, color-mix(in srgb, var(--nz-primary, #36ce8f) 22%, transparent), transparent 54%),
-    linear-gradient(115deg, color-mix(in srgb, white 6%, transparent), transparent 48%);
-  content: '';
-  pointer-events: none;
-}
-
-.desktop-island-collapsed.is-gold::before {
-  background:
-    radial-gradient(ellipse at 12% 50%, color-mix(in srgb, var(--nz-gold, #e6c37a) 24%, transparent), transparent 54%),
-    linear-gradient(115deg, color-mix(in srgb, white 6%, transparent), transparent 48%);
-}
-
-[dir='rtl'] .desktop-island-collapsed::before {
-  background:
-    radial-gradient(ellipse at 88% 50%, color-mix(in srgb, var(--nz-primary, #36ce8f) 22%, transparent), transparent 54%),
-    linear-gradient(115deg, color-mix(in srgb, white 6%, transparent), transparent 48%);
-}
-
-[dir='rtl'] .desktop-island-collapsed.is-gold::before {
-  background:
-    radial-gradient(ellipse at 88% 50%, color-mix(in srgb, var(--nz-gold, #e6c37a) 24%, transparent), transparent 54%),
-    linear-gradient(115deg, color-mix(in srgb, white 6%, transparent), transparent 48%);
+    opacity 190ms cubic-bezier(0.16, 1, 0.3, 1) 140ms,
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1) 120ms;
 }
 
 .desktop-island-collapsed > * {
@@ -201,26 +218,13 @@
   z-index: 1;
 }
 
-.desktop-island-collapsed:hover {
-  border-color: color-mix(in srgb, var(--nz-primary, #36ce8f) 48%, transparent);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 18%, transparent),
-    0 12px 28px -14px color-mix(in srgb, black 72%, transparent),
-    0 0 18px -10px color-mix(in srgb, var(--nz-primary, #36ce8f) 85%, transparent);
-}
-
-.desktop-island-collapsed.is-gold:hover {
-  border-color: color-mix(in srgb, var(--nz-gold, #e6c37a) 58%, transparent);
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, white 18%, transparent),
-    0 12px 28px -14px color-mix(in srgb, black 72%, transparent),
-    0 0 18px -10px color-mix(in srgb, var(--nz-gold, #e6c37a) 85%, transparent);
-}
-
 .desktop-island-collapsed.is-hidden {
   opacity: 0;
   pointer-events: none;
-  transform: translate3d(-50%, 0, 0) scale(0.95);
+  transform: translate3d(-50%, 6px, 0) scale(0.92);
+  transition:
+    opacity 95ms cubic-bezier(0.4, 0, 1, 1),
+    transform 165ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* Pill progress rail along bottom inner edge */
@@ -321,17 +325,17 @@
   width: 100%;
   min-width: 0;
   gap: inherit;
-  animation: desktop-island-pill-swap 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: desktop-island-pill-swap 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes desktop-island-pill-swap {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: translate3d(0, 3px, 0) scale(0.97);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -344,10 +348,13 @@
 .desktop-island-collapsed.is-mode-clock {
   padding-block: 5px;
   padding-inline: 9px 11px;
+}
+
+.desktop-island-surface:not(.is-expanded) .desktop-island-material.is-mode-clock {
   border-color: color-mix(in srgb, var(--nz-on-surface, #f3f5f2) 18%, transparent);
 }
 
-.desktop-island-collapsed.is-mode-clock::before {
+.desktop-island-surface:not(.is-expanded) .desktop-island-material.is-mode-clock::before {
   background:
     radial-gradient(ellipse at 18% 50%, color-mix(in srgb, var(--nz-on-surface, #f3f5f2) 9%, transparent), transparent 58%),
     linear-gradient(115deg, color-mix(in srgb, white 5%, transparent), transparent 48%);
@@ -359,30 +366,30 @@
   gap: 7px;
 }
 
-.desktop-island-collapsed.is-mode-task.is-priority-high::before {
+.desktop-island-surface:not(.is-expanded) .desktop-island-material.is-mode-task.is-priority-high::before {
   background:
     radial-gradient(ellipse at 18% 50%, color-mix(in srgb, var(--nz-secondary, #f28b99) 20%, transparent), transparent 58%),
     linear-gradient(115deg, color-mix(in srgb, white 5%, transparent), transparent 48%);
 }
 
-.desktop-island-collapsed.is-mode-task.is-priority-medium::before {
+.desktop-island-surface:not(.is-expanded) .desktop-island-material.is-mode-task.is-priority-medium::before {
   background:
     radial-gradient(ellipse at 18% 50%, color-mix(in srgb, var(--nz-gold, #e6c37a) 18%, transparent), transparent 58%),
     linear-gradient(115deg, color-mix(in srgb, white 5%, transparent), transparent 48%);
 }
 
-.desktop-island-collapsed.is-mode-task.is-priority-low::before,
-.desktop-island-collapsed.is-mode-task.is-all-clear::before {
+.desktop-island-surface:not(.is-expanded) .desktop-island-material.is-mode-task.is-priority-low::before,
+.desktop-island-surface:not(.is-expanded) .desktop-island-material.is-mode-task.is-all-clear::before {
   background:
     radial-gradient(ellipse at 18% 50%, color-mix(in srgb, var(--nz-primary, #36ce8f) 18%, transparent), transparent 58%),
     linear-gradient(115deg, color-mix(in srgb, white 5%, transparent), transparent 48%);
 }
 
-.desktop-island-collapsed.is-mode-task.is-priority-high {
+.desktop-island-surface:not(.is-expanded) .desktop-island-material.is-mode-task.is-priority-high {
   border-color: color-mix(in srgb, var(--nz-secondary, #f28b99) 34%, transparent);
 }
 
-.desktop-island-collapsed.is-mode-task.is-priority-medium {
+.desktop-island-surface:not(.is-expanded) .desktop-island-material.is-mode-task.is-priority-medium {
   border-color: color-mix(in srgb, var(--nz-gold, #e6c37a) 32%, transparent);
 }
 
@@ -392,7 +399,7 @@
   gap: 7px;
 }
 
-.desktop-island-collapsed.is-mode-next-prayer.is-prayer-near {
+.desktop-island-surface:not(.is-expanded) .desktop-island-material.is-mode-next-prayer.is-prayer-near {
   border-color: color-mix(in srgb, var(--nz-gold, #e6c37a) 62%, transparent);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, white 18%, transparent),
@@ -721,7 +728,19 @@
   box-shadow: 0 12px 28px -10px color-mix(in srgb, black 72%, transparent);
   -webkit-backdrop-filter: blur(22px);
   backdrop-filter: blur(22px);
-  animation: desktop-island-enter 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, -6px, 0) scale(0.97);
+  transform-origin: top center;
+  transition:
+    opacity 170ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.desktop-island-mode-menu.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
 }
 
 .desktop-island-mode-menu-label {
@@ -860,80 +879,56 @@
   cursor: pointer;
 }
 
-/* Native Windows WebView2 surface: skip offscreen backdrop-filter passes during morph
-   (transparent HWNDs cannot blur underlying apps) for locked 60/120fps and crisp contrast */
+/* Native Windows WebView2 surface: skip offscreen backdrop-filter passes so
+   DirectComposition anti-aliases rounded edges cleanly like the web view */
 .desktop-island-viewport.is-native .desktop-island-material {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   background:
-    linear-gradient(155deg, color-mix(in srgb, white 9%, transparent), transparent 46%),
-    color-mix(in srgb, var(--nz-surface-low, #0c1d18) 96%, #071310);
-}
-
-.desktop-island-viewport.is-native .desktop-island-collapsed {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  background:
-    linear-gradient(155deg, color-mix(in srgb, white 10%, transparent), transparent 62%),
-    color-mix(in srgb, var(--nz-surface-low, #0c1d18) 96%, #071310);
+    linear-gradient(150deg, color-mix(in srgb, white 10%, transparent), transparent 44%),
+    color-mix(in srgb, var(--nz-surface-low, #0c1d18) 91%, transparent);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, white 14%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, black 22%, transparent),
-    0 6px 14px -4px rgba(0, 0, 0, 0.56);
+    inset 0 -1px 0 color-mix(in srgb, black 16%, transparent),
+    0 10px 24px -12px color-mix(in srgb, black 72%, transparent);
 }
 
 .desktop-island-viewport.is-native .desktop-island-surface.is-expanded .desktop-island-material {
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, white 12%, transparent),
-    0 14px 28px -10px rgba(0, 0, 0, 0.62),
-    0 0 0 1px color-mix(in srgb, var(--nz-primary, #36ce8f) 10%, transparent);
+    0 18px 36px -18px color-mix(in srgb, black 76%, transparent);
 }
 
 :root:not(.dark) .desktop-island-viewport.is-native .desktop-island-material {
   background:
-    linear-gradient(155deg, rgba(255, 255, 255, 0.92), transparent 48%),
-    color-mix(in srgb, var(--nz-surface-lowest, #ffffff) 97%, #f2f9f6);
-}
-
-:root:not(.dark) .desktop-island-viewport.is-native .desktop-island-collapsed {
-  background:
-    linear-gradient(155deg, rgba(255, 255, 255, 0.94), transparent 62%),
-    color-mix(in srgb, var(--nz-surface-lowest, #ffffff) 97%, #f2f9f6);
+    linear-gradient(150deg, rgba(255, 255, 255, 0.86), transparent 46%),
+    color-mix(in srgb, var(--nz-surface-lowest, #ffffff) 93%, transparent);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 6px 14px -5px rgba(15, 38, 31, 0.18);
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 10px 24px -12px color-mix(in srgb, var(--nz-on-surface, #0f261f) 22%, transparent);
 }
 
 :root:not(.dark) .desktop-island-viewport.is-native .desktop-island-surface.is-expanded .desktop-island-material {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 14px 28px -10px rgba(15, 38, 31, 0.2),
-    0 0 0 1px color-mix(in srgb, var(--nz-primary, #0b724e) 12%, transparent);
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 18px 36px -18px color-mix(in srgb, var(--nz-on-surface, #0f261f) 24%, transparent);
 }
 
 /* Crisp light-mode frosted glass refinements */
 :root:not(.dark) .desktop-island-material {
   border-color: color-mix(in srgb, var(--nz-on-surface, #0f261f) 14%, transparent);
   background:
-    linear-gradient(150deg, rgba(255, 255, 255, 0.72), transparent 46%),
-    color-mix(in srgb, var(--nz-surface-lowest, #ffffff) 90%, transparent);
+    linear-gradient(150deg, rgba(255, 255, 255, 0.76), transparent 46%),
+    color-mix(in srgb, var(--nz-surface-lowest, #ffffff) 91%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 10px 24px -12px color-mix(in srgb, var(--nz-on-surface, #0f261f) 22%, transparent);
 }
 
 :root:not(.dark) .desktop-island-surface.is-expanded .desktop-island-material {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    0 18px 40px -20px color-mix(in srgb, var(--nz-on-surface, #0f261f) 24%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--nz-primary, #0b724e) 10%, transparent);
-}
-
-:root:not(.dark) .desktop-island-collapsed {
-  border-color: color-mix(in srgb, var(--nz-on-surface, #0f261f) 14%, transparent);
-  background:
-    linear-gradient(155deg, rgba(255, 255, 255, 0.78), transparent 62%),
-    color-mix(in srgb, var(--nz-surface-lowest, #ffffff) 92%, transparent);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 10px 24px -12px color-mix(in srgb, var(--nz-on-surface, #0f261f) 22%, transparent);
+    0 18px 40px -20px color-mix(in srgb, var(--nz-on-surface, #0f261f) 24%, transparent);
 }
 
 :root:not(.dark) .desktop-island-pill-ring-core {
@@ -1034,38 +1029,38 @@
 .desktop-island-expanded {
   position: absolute;
   z-index: 1;
-  inset: 0;
+  top: 0;
+  left: 50%;
   display: flex;
-  width: 100%;
-  height: 100%;
+  width: 404px;
+  height: 288px;
   min-height: 0;
   flex-direction: column;
   gap: 8px;
   padding: 12px;
   opacity: 0;
-  transform: translate3d(0, 4px, 0);
-  animation: desktop-island-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) 35ms both;
+  transform: translate3d(-50%, -6px, 0) scale(0.93);
+  transform-origin: top center;
+  transition:
+    opacity 110ms cubic-bezier(0.4, 0, 1, 1),
+    transform 180ms cubic-bezier(0.4, 0, 0.2, 1);
   will-change: transform, opacity;
   pointer-events: none;
 }
 
 .desktop-island-surface.is-expanded .desktop-island-expanded {
+  opacity: 1;
+  transform: translate3d(-50%, 0, 0) scale(1);
   pointer-events: auto;
+  transition:
+    opacity 230ms cubic-bezier(0.16, 1, 0.3, 1) 110ms,
+    transform 300ms cubic-bezier(0.16, 1, 0.3, 1) 90ms;
 }
 
 .desktop-island-surface button:focus-visible,
 .desktop-island-surface input:focus-visible {
   outline: 2px solid var(--nz-primary, #36ce8f);
   outline-offset: 2px;
-}
-
-.desktop-island-surface:not(.is-expanded) .desktop-island-expanded {
-  opacity: 0;
-  transform: translate3d(0, 4px, 0);
-  animation: none;
-  transition:
-    opacity 110ms ease-out,
-    transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .desktop-island-header,
@@ -1231,7 +1226,7 @@
   border: 1px solid color-mix(in srgb, var(--nz-primary, #36ce8f) 26%, transparent);
   background: color-mix(in srgb, var(--nz-primary, #36ce8f) 18%, var(--nz-surface-low, #0c1d18));
   box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--nz-primary, #36ce8f) 55%, transparent);
-  transition: transform 260ms cubic-bezier(0.34, 1.25, 0.64, 1), background-color 220ms ease, border-color 220ms ease;
+  transition: transform 280ms cubic-bezier(0.22, 1.08, 0.36, 1), background-color 220ms ease, border-color 220ms ease;
   pointer-events: none;
 }
 
@@ -1344,6 +1339,29 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--nz-primary, #36ce8f) 28%, transparent) transparent;
+}
+
+.desktop-island-panel-stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.desktop-island-panel-stage.is-dir-forward {
+  animation: desktop-island-tab-next 230ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.desktop-island-panel-stage.is-dir-backward {
+  animation: desktop-island-tab-prev 230ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[dir='rtl'] .desktop-island-panel-stage.is-dir-forward {
+  animation: desktop-island-tab-prev 230ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+[dir='rtl'] .desktop-island-panel-stage.is-dir-backward {
+  animation: desktop-island-tab-next 230ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ===========================
@@ -2302,14 +2320,25 @@
   pointer-events: auto;
 }
 
-@keyframes desktop-island-enter {
+@keyframes desktop-island-tab-next {
   from {
     opacity: 0;
-    transform: translate3d(0, 4px, 0);
+    transform: translate3d(10px, 0, 0) scale(0.99);
   }
   to {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes desktop-island-tab-prev {
+  from {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -2338,6 +2367,7 @@
   .desktop-island-material,
   .desktop-island-collapsed,
   .desktop-island-expanded,
+  .desktop-island-mode-menu,
   .desktop-island-tab-thumb,
   .desktop-island-icon-button,
   .desktop-island-complete,
@@ -2345,9 +2375,11 @@
   .desktop-island-secondary-button,
   .desktop-island-pill-rail-fill {
     transition-duration: 0.01ms;
+    transition-delay: 0ms;
   }
 
   .desktop-island-expanded,
+  .desktop-island-panel-stage,
   .desktop-island-rosette,
   .desktop-island-dial-orbit.is-running,
   .desktop-island-activity-dot.is-live,

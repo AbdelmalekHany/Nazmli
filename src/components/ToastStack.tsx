@@ -1,6 +1,7 @@
 import { useNazmli } from '../context/NazmliContext';
 import { isNativeHostAvailable, triggerDesktopWindowAction } from '../utils/desktopBridge';
 import { NotificationPopupCard } from './NotificationPopupCard';
+import { RosetteWatermark } from './RosetteWatermark';
 
 export function ToastStack() {
   const {
@@ -64,8 +65,11 @@ export function ToastStack() {
           aria-label={isAr ? 'نظملي يعمل في شريط النظام' : 'Nazmli is running in the tray'}
           className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-6"
         >
-          <div className="w-full max-w-md rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant p-6 flex flex-col gap-4 shadow-2xl">
-            <div className="flex items-center gap-3">
+          <div className="nz-notif-card relative overflow-hidden w-full max-w-md rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-primary/35 p-6 flex flex-col gap-4">
+            <div aria-hidden="true" data-tone="neutral" className="nz-notif-ambient pointer-events-none absolute inset-0" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-nz-primary/50 to-transparent" />
+            <RosetteWatermark className="nz-notif-rosette absolute -bottom-10 -end-10 w-32 h-32 text-nz-primary" />
+            <div className="relative z-10 flex items-center gap-3">
               <img
                 src="/assets/nazmli-icon.png"
                 alt=""

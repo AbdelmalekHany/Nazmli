@@ -7,7 +7,7 @@ if (!windowParams.has('popup') && !windowParams.has('island') && window.wails?.f
   window.wails.flags.borderThickness = 4;
 }
 
-if (windowParams.has('popup')) {
+if (windowParams.has('popup') || windowParams.has('island')) {
   document.documentElement.style.background = 'transparent';
   document.body.style.background = 'transparent';
 }
