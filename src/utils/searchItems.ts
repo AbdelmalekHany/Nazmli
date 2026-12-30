@@ -14,6 +14,7 @@ import {
   localizePrayerName,
   localizePriority,
 } from './i18n';
+import { formatHabitSchedule } from './habits';
 import { formatCountdown } from './prayerTimes';
 
 export interface SearchableItem {
@@ -41,6 +42,7 @@ export interface SearchIndexDeps {
   openAddTaskModal: (defaultDate?: string) => void;
   setDailyReviewOpen: (open: boolean) => void;
   setShortcutsOpen: (open: boolean) => void;
+  setQuickNotesOpen?: (open: boolean) => void;
   toggleTimerRunning: () => void;
   toggleFullscreen: () => void;
   switchThemeMode: (mode: 'dark' | 'light') => void;
@@ -119,6 +121,7 @@ export function buildSearchItems(deps: SearchIndexDeps, rawQuery: string): Searc
     openAddTaskModal,
     setDailyReviewOpen,
     setShortcutsOpen,
+    setQuickNotesOpen,
     toggleTimerRunning,
     toggleFullscreen,
     switchThemeMode,
@@ -393,6 +396,17 @@ export function buildSearchItems(deps: SearchIndexDeps, rawQuery: string): Searc
       action: () => jumpToPreferenceSection(setActiveView, 'pref-quiet-hours'),
     },
     {
+      id: 'set-show-tasbih',
+      label: isAr ? 'إظهار زر التسبيح في القائمة الجانبية' : 'Show Tasbih button in sidebar',
+      sub: isAr
+        ? `الصلاة والتذكيرات · ${p.showTasbih ? 'ظاهر' : 'مخفي'}`
+        : `Prayer & Reminders · ${p.showTasbih ? 'Shown' : 'Hidden'}`,
+      tag: prefTag,
+      icon: 'mosque',
+      keywords: 'tasbih button counter sidebar hide show optional toggle تسبيح مسبحة زر إخفاء إظهار القائمة الجانبية',
+      action: () => jumpToPreferenceSection(setActiveView, 'pref-show-tasbih'),
+    },
+    {
       id: 'set-islamic-library',
       label: isAr ? 'المكتبة الإسلامية (إضافة آيات وأذكار)' : 'Islamic Library (custom Ayah, Azkar, Duaa, Dhikr)',
       sub: isAr ? `الصلاة والتذكيرات · ${allAyat.length} آية · ${allAzkar.length} ذكر · ${allDuaa.length} دعاء` : `Prayer & Reminders · ${allAyat.length} ayahs · ${allAzkar.length} azkar · ${allDuaa.length} duaa`,
@@ -478,6 +492,19 @@ export function buildSearchItems(deps: SearchIndexDeps, rawQuery: string): Searc
       keywords: 'daily review evening reflection summary المراجعة اليومية المسائية',
       action: () => setDailyReviewOpen(true),
     },
+    ...(setQuickNotesOpen
+      ? [
+          {
+            id: 'act-quick-notes',
+            label: isAr ? 'فتح الملاحظات السريعة' : 'Open Quick Notes',
+            sub: isAr ? 'تدوين الأفكار السريعة، المسودة، وتحويلها لمهام' : 'Write quick thoughts, open scratchpad, or turn notes into tasks',
+            tag: isAr ? 'إجراء' : 'Action',
+            icon: 'edit',
+            keywords: 'quick notes scratchpad memo ideas الملاحظات السريعة مسودة أفكار',
+            action: () => setQuickNotesOpen(true),
+          },
+        ]
+      : []),
     {
       id: 'act-theme',
       label: isAr
@@ -520,15 +547,19 @@ export function buildSearchItems(deps: SearchIndexDeps, rawQuery: string): Searc
     },
     ...(data.preferences.islamicMode
       ? [
-          {
-            id: 'act-tasbih-tap',
-            label: isAr ? 'تسبيح الآن (+1)' : 'Tap Tasbih (+1)',
-            sub: `${data.tasbih.count}/${data.tasbih.target} · ${isAr ? (allDhikrPhrases[data.tasbih.phraseIndex % allDhikrPhrases.length]?.ar ?? '') : (allDhikrPhrases[data.tasbih.phraseIndex % allDhikrPhrases.length]?.en ?? '')}`,
-            tag: isAr ? 'إجراء' : 'Action',
-            icon: 'bolt',
-            keywords: 'tasbih dhikr count subhanallah alhamdulillah تسبيح ذكر',
-            action: () => tapTasbih(),
-          },
+          ...(data.preferences.showTasbih
+            ? [
+                {
+                  id: 'act-tasbih-tap',
+                  label: isAr ? 'تسبيح الآن (+1)' : 'Tap Tasbih (+1)',
+                  sub: `${data.tasbih.count}/${data.tasbih.target} · ${isAr ? (allDhikrPhrases[data.tasbih.phraseIndex % allDhikrPhrases.length]?.ar ?? '') : (allDhikrPhrases[data.tasbih.phraseIndex % allDhikrPhrases.length]?.en ?? '')}`,
+                  tag: isAr ? 'إجراء' : 'Action',
+                  icon: 'bolt',
+                  keywords: 'tasbih dhikr count subhanallah alhamdulillah تسبيح ذكر',
+                  action: () => tapTasbih(),
+                },
+              ]
+            : []),
           {
             id: 'act-send-ayah',
             label: isAr ? 'إرسال تذكير آية الآن' : 'Send Ayah reminder now',
@@ -631,14 +662,16 @@ export function buildSearchItems(deps: SearchIndexDeps, rawQuery: string): Searc
   });
 
   const listNameById = new Map(data.habitLists.map((l) => [l.id, l.name]));
-  const habitRows: SearchableItem[] = data.habits.map((habit) => {
+  const habitRows: SearchableItem[] = data.habits
+    .filter((habit) => data.preferences.islamicMode || !habit.spiritual)
+    .map((habit) => {
     const listName = listNameById.get(habit.listId) ?? '';
     const doneToday = habit.completedDates.includes(todayISO);
     const displayName = isAr ? habit.nameAr || habit.name : habit.name;
     return {
       id: `habit-${habit.id}`,
       label: displayName,
-      sub: `${listName ? `${listName} · ` : ''}${doneToday ? (isAr ? 'منجزة اليوم' : 'Done today') : (isAr ? `${habit.targetPerWeek} مرات/أسبوع` : `${habit.targetPerWeek}/week target`)}`,
+      sub: `${listName ? `${listName} · ` : ''}${doneToday ? (isAr ? 'منجزة اليوم' : 'Done today') : formatHabitSchedule(habit, isAr, data.preferences.weekStartsOn)}`,
       tag: isAr ? 'عادة' : 'Habit',
       icon: doneToday ? 'check_circle' : 'spa',
       keywords: `${habit.name} ${habit.nameAr} ${listName} ${habit.category} ${localizeCategory(habit.category, true)}`,

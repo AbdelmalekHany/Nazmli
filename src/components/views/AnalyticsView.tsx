@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNazmli } from '../../context/NazmliContext';
 import { getWeekStartISO, offsetDateISO } from '../../data/defaults';
 import type { ActivityEntry, PrayerKey } from '../../types/nazmli';
+import { getHabitWeeklyTarget } from '../../utils/habits';
 import { localizeCategory, localizePrayerName, localizePriority } from '../../utils/i18n';
 import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
@@ -65,7 +66,9 @@ export function AnalyticsView() {
       if (t.completed) activeDates.add(t.completedAt ? t.completedAt.slice(0, 10) : t.dueDate);
     });
     data.sessions.forEach((s) => activeDates.add(s.date));
-    data.habits.forEach((h) => h.completedDates.forEach((d) => activeDates.add(d)));
+    data.habits.forEach((h) => {
+      if (islamic || !h.spiritual) h.completedDates.forEach((d) => activeDates.add(d));
+    });
     if (islamic) {
       Object.entries(data.prayedByDate).forEach(([iso, list]) => {
         if (list.length > 0) activeDates.add(iso);
@@ -196,12 +199,13 @@ export function AnalyticsView() {
   // Habit 7-day consistency
   const last7DatesSet = useMemo(
     () => new Set(Array.from({ length: 7 }, (_, i) => offsetDateISO(i - 6))),
-    []
+    [todayISO]
   );
   const habitSummary = useMemo(() => {
-    const rows = data.habits.map((h) => {
+    const visibleHabits = data.habits.filter((h) => islamic || !h.spiritual);
+    const rows = visibleHabits.map((h) => {
       const weeklyDone = h.completedDates.filter((d) => last7DatesSet.has(d)).length;
-      const target = Math.max(1, h.targetPerWeek);
+      const target = getHabitWeeklyTarget(h);
       const pct = Math.min(100, Math.round((weeklyDone / target) * 100));
       return {
         id: h.id,
@@ -218,12 +222,12 @@ export function AnalyticsView() {
     const totalLifetime = rows.reduce((s, r) => s + r.lifetime, 0);
     return {
       rows,
-      weeklyPct: data.habits.length > 0 ? Math.min(100, Math.round((totalDone / totalTarget) * 100)) : 0,
+      weeklyPct: visibleHabits.length > 0 ? Math.min(100, Math.round((totalDone / totalTarget) * 100)) : 0,
       totalDone,
       totalTarget: rows.reduce((s, r) => s + r.target, 0),
       totalLifetime,
     };
-  }, [data.habits, last7DatesSet, isAr, todayISO]);
+  }, [data.habits, islamic, last7DatesSet, isAr, todayISO]);
 
   // Prayer stats across logged days
   const prayerStats = useMemo(() => {

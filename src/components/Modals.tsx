@@ -2,6 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNazmli } from '../context/NazmliContext';
 import { getTodayISO } from '../data/defaults';
 import type { RepeatRule, TaskCategory, TaskPriority } from '../types/nazmli';
+import {
+  formatHabitSchedule,
+  getHabitWeeklyTarget,
+  getWeekdayFullLabel,
+  getWeekdayOrder,
+  getWeekdayShortLabel,
+  isHabitScheduledOnDate,
+  normalizeScheduledDays,
+} from '../utils/habits';
 import { CustomSelect } from './CustomSelect';
 import { DatePickerField, TimePickerField } from './DateTimePickers';
 import { Icon } from './Icon';
@@ -65,7 +74,7 @@ function ModalBackdrop({ onClose, children, label, maxWidth = 'max-w-lg' }: { on
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/72 flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -223,7 +232,7 @@ export function AddTaskModal() {
               ]}
             />
           </div>
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className="font-label text-[11.5px] text-nz-on-surface-variant">{isAr ? 'التكرار' : 'Repeat'}</span>
             <CustomSelect<RepeatRule>
               value={repeat}
@@ -238,7 +247,7 @@ export function AddTaskModal() {
                 { value: 'weekly', label: isAr ? 'أسبوعياً' : 'Weekly', icon: 'calendar_check' },
               ]}
             />
-          </label>
+          </div>
         </div>
 
         <label className="flex flex-col gap-1">
@@ -373,7 +382,7 @@ export function TaskDetailsModal() {
               className="w-full"
             />
           </div>
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'التكرار' : 'Repeat'}</span>
             <CustomSelect<RepeatRule>
               value={task.repeat ?? 'none'}
@@ -388,11 +397,11 @@ export function TaskDetailsModal() {
                 { value: 'weekly', label: isAr ? 'أسبوعياً' : 'Weekly', icon: 'calendar_check' },
               ]}
             />
-          </label>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <label className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1">
             <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'الأولوية' : 'Priority'}</span>
             <CustomSelect<TaskPriority>
               value={task.priority}
@@ -406,8 +415,8 @@ export function TaskDetailsModal() {
                 { value: 'low', label: isAr ? 'منخفضة' : 'Low', dotColor: 'var(--nz-outline)' },
               ]}
             />
-          </label>
-          <label className="flex flex-col gap-1">
+          </div>
+          <div className="flex flex-col gap-1">
             <span className="font-label text-[11px] text-nz-on-surface-variant">{isAr ? 'الفئة' : 'Category'}</span>
             <CustomSelect<TaskCategory>
               value={task.category}
@@ -422,7 +431,7 @@ export function TaskDetailsModal() {
                 { value: 'study', label: isAr ? 'دراسة' : 'Study', icon: 'menu_book' },
               ]}
             />
-          </label>
+          </div>
         </div>
 
         <label className="flex flex-col gap-1">
@@ -551,7 +560,7 @@ export function DailyReviewModal() {
   const todayISO = getTodayISO();
   const todayTasks = data.tasks.filter((t) => t.dueDate === todayISO);
   const doneTasks = todayTasks.filter((t) => t.completed);
-  const openTasks = todayTasks.filter((t) => !t.completed);
+  const openTasks = todayTasks.filter((t) => !t.completed && !t.failed);
 
   return (
     <ModalBackdrop onClose={() => setDailyReviewOpen(false)} label={isAr ? 'المراجعة اليومية' : 'Daily Review'} maxWidth="max-w-lg">
@@ -662,10 +671,17 @@ export function DailyReviewModal() {
 
 /* 4. Habit Monthly Calendar Modal */
 export function HabitCalendarModal() {
-  const { data, habitCalendarId, setHabitCalendarId, toggleHabitDate } = useNazmli();
+  const { data, habitCalendarId, setHabitCalendarId, toggleHabitDate, updateHabitSchedule } = useNazmli();
   const isAr = data.preferences.language === 'ar';
   const [monthOffset, setMonthOffset] = useState(0);
+  useEffect(() => {
+    setMonthOffset(0);
+  }, [habitCalendarId]);
   const habit = useMemo(() => data.habits.find((h) => h.id === habitCalendarId) ?? null, [data.habits, habitCalendarId]);
+  const weekdayOrder = useMemo(
+    () => getWeekdayOrder(data.preferences.weekStartsOn),
+    [data.preferences.weekStartsOn]
+  );
 
   if (!habit) return null;
 
@@ -681,11 +697,30 @@ export function HabitCalendarModal() {
   const days = Array.from({ length: daysInMonth }, (_, i) => {
     const day = i + 1;
     const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    return { day, iso, done: habit.completedDates.includes(iso), isToday: iso === todayISO };
+    return {
+      day,
+      iso,
+      done: habit.completedDates.includes(iso),
+      isToday: iso === todayISO,
+      scheduled: isHabitScheduledOnDate(habit, iso),
+    };
   });
 
   const completedInMonth = days.filter((d) => d.done).length;
   const weekdayLetters = isAr ? ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const scheduledDays = normalizeScheduledDays(habit.scheduledDays);
+  const isSpecificDays = Boolean(scheduledDays);
+  const weeklyTarget = getHabitWeeklyTarget(habit);
+
+  const handleToggleDay = (day: number) => {
+    const current = scheduledDays ?? [0, 1, 2, 3, 4, 5, 6];
+    if (current.includes(day)) {
+      if (current.length <= 1) return;
+      updateHabitSchedule(habit.id, { scheduledDays: current.filter((d) => d !== day) });
+    } else {
+      updateHabitSchedule(habit.id, { scheduledDays: [...current, day] });
+    }
+  };
 
   return (
     <ModalBackdrop onClose={() => setHabitCalendarId(null)} label={isAr ? 'تقويم العادة' : 'Habit Calendar'} maxWidth="max-w-md">
@@ -694,9 +729,10 @@ export function HabitCalendarModal() {
           <div>
             <h2 className="font-display text-[19px] text-nz-on-surface">{isAr ? habit.nameAr : habit.name}</h2>
             <p className="font-body text-[12.5px] text-nz-on-surface-variant">
+              {formatHabitSchedule(habit, isAr, data.preferences.weekStartsOn)} ·{' '}
               {isAr
                 ? `${completedInMonth} من ${daysInMonth} يوماً مكتملاً في ${monthLabel}`
-                : `${completedInMonth} of ${daysInMonth} days completed in ${monthLabel}`}
+                : `${completedInMonth}/${daysInMonth} done in ${monthLabel}`}
             </p>
           </div>
           <button
@@ -707,6 +743,95 @@ export function HabitCalendarModal() {
           >
             <Icon name="close" size={18} />
           </button>
+        </div>
+
+        {/* Schedule Settings: Flexible days/week OR Specific weekdays */}
+        <div className="rounded-[var(--nz-radius)] bg-nz-surface/75 border border-nz-outline-variant/70 p-3 flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-label text-[12px] font-semibold text-nz-on-surface-variant">
+              {isAr ? 'جدول العادة' : 'Schedule'}
+            </span>
+            <div className="inline-flex items-center p-0.5 rounded-[var(--nz-radius-sm)] bg-nz-surface-low border border-nz-outline-variant/80 gap-0.5">
+              <button
+                type="button"
+                aria-pressed={!isSpecificDays}
+                onClick={() => updateHabitSchedule(habit.id, { scheduledDays: null, targetPerWeek: weeklyTarget })}
+                className={`nz-choice-btn px-2.5 py-1 rounded-[calc(var(--nz-radius-sm)-2px)] font-label text-[11px] ${
+                  !isSpecificDays
+                    ? 'bg-nz-surface-highest text-nz-primary font-semibold'
+                    : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                }`}
+              >
+                {isAr ? 'عدد/أسبوع' : 'Per week'}
+              </button>
+              <button
+                type="button"
+                aria-pressed={isSpecificDays}
+                onClick={() => {
+                  const defaultDays =
+                    scheduledDays ??
+                    (weeklyTarget >= 7
+                      ? [0, 1, 2, 3, 4, 5, 6]
+                      : weekdayOrder.slice(0, Math.max(1, weeklyTarget)));
+                  updateHabitSchedule(habit.id, { scheduledDays: defaultDays });
+                }}
+                className={`nz-choice-btn px-2.5 py-1 rounded-[calc(var(--nz-radius-sm)-2px)] font-label text-[11px] ${
+                  isSpecificDays
+                    ? 'bg-nz-surface-highest text-nz-primary font-semibold'
+                    : 'text-nz-on-surface-variant hover:text-nz-on-surface'
+                }`}
+              >
+                {isAr ? 'أيام محددة' : 'Specific days'}
+              </button>
+            </div>
+          </div>
+
+          {isSpecificDays ? (
+            <div className="grid grid-cols-7 gap-1">
+              {weekdayOrder.map((day) => {
+                const active = Boolean(scheduledDays?.includes(day));
+                return (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-pressed={active}
+                    title={getWeekdayFullLabel(day, isAr)}
+                    onClick={() => handleToggleDay(day)}
+                    className={`nz-choice-btn py-1.5 rounded-[var(--nz-radius-sm)] border font-label text-[11px] text-center transition-colors ${
+                      active
+                        ? 'bg-nz-primary border-nz-primary text-nz-on-primary font-semibold'
+                        : 'bg-nz-surface-low border-nz-outline-variant/75 text-nz-on-surface-variant hover:border-nz-primary/50 hover:text-nz-on-surface'
+                    }`}
+                  >
+                    {getWeekdayShortLabel(day, isAr)}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-body text-[12px] text-nz-on-surface-variant">
+                {isAr ? 'الهدف الأسبوعي' : 'Weekly target'}
+              </span>
+              <div className="inline-flex items-center gap-1">
+                {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    aria-pressed={weeklyTarget === n}
+                    onClick={() => updateHabitSchedule(habit.id, { targetPerWeek: n, scheduledDays: null })}
+                    className={`nz-choice-btn w-7 h-7 rounded-[var(--nz-radius-sm)] border font-mono text-[11.5px] tabular-nums ${
+                      weeklyTarget === n
+                        ? 'bg-nz-primary border-nz-primary text-nz-on-primary font-semibold'
+                        : 'bg-nz-surface-low border-nz-outline-variant/75 text-nz-on-surface-variant hover:border-nz-primary/50 hover:text-nz-on-surface'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-between">
@@ -741,13 +866,16 @@ export function HabitCalendarModal() {
               key={d.iso}
               type="button"
               aria-pressed={d.done}
+              title={!d.scheduled ? (isAr ? 'يوم راحة (غير مجدولة)' : 'Rest day (not scheduled)') : undefined}
               onClick={() => toggleHabitDate(habit.id, d.iso)}
               className={`nz-choice-btn aspect-square rounded-[var(--nz-radius)] font-mono text-[12px] flex items-center justify-center border ${
                 d.done
                   ? 'bg-nz-primary border-nz-primary text-nz-on-primary font-semibold'
-                  : d.isToday
-                    ? 'bg-nz-surface-high border-nz-primary/60 text-nz-primary'
-                    : 'bg-nz-surface border-nz-outline-variant/60 text-nz-on-surface'
+                  : !d.scheduled
+                    ? 'bg-transparent border-dashed border-nz-outline-variant/45 text-nz-on-surface-variant/55'
+                    : d.isToday
+                      ? 'bg-nz-surface-high border-nz-primary/60 text-nz-primary'
+                      : 'bg-nz-surface border-nz-outline-variant/60 text-nz-on-surface'
               }`}
             >
               {d.day}

@@ -22,6 +22,9 @@ func TestIslandSnapshotUsesSyncedNazmliState(t *testing.T) {
 			Theme:                  "light",
 			IslandCollapsedContent: "clock",
 			AccentColor:            "#4b8c70",
+			BgColor:                "#0d121a",
+			SecondaryColorMode:     "custom",
+			SecondaryColor:         "#d8a45c",
 			UpdatedAt:              "2026-12-28T12:00:00Z",
 			Prayers:                prayers,
 			Tasks: []ScheduledTask{{
@@ -29,6 +32,12 @@ func TestIslandSnapshotUsesSyncedNazmliState(t *testing.T) {
 				Title:     "Read",
 				DueDate:   "2026-12-28",
 				Completed: false,
+			}},
+			Notes: []SyncedQuickNote{{
+				ID:        "note-1",
+				Text:      "Call mentor at 4pm",
+				CreatedAt: "2026-12-28T10:00:00Z",
+				Pinned:    true,
 			}},
 		},
 		focusTimer: &DesktopFocusTimerPayload{
@@ -47,6 +56,9 @@ func TestIslandSnapshotUsesSyncedNazmliState(t *testing.T) {
 	if snapshot.Language != "ar" || snapshot.Theme != "light" || snapshot.AccentColor != "#4b8c70" {
 		t.Fatalf("snapshot did not preserve preferences: %+v", snapshot)
 	}
+	if snapshot.BgColor != "#0d121a" || snapshot.SecondaryColorMode != "custom" || snapshot.SecondaryColor != "#d8a45c" {
+		t.Fatalf("snapshot did not preserve full theme palette fields: %+v", snapshot)
+	}
 	if snapshot.CollapsedContent != "clock" {
 		t.Fatalf("snapshot did not preserve the minimized pill preference: %q", snapshot.CollapsedContent)
 	}
@@ -58,6 +70,9 @@ func TestIslandSnapshotUsesSyncedNazmliState(t *testing.T) {
 	}
 	if len(snapshot.Tasks) != 1 || snapshot.Tasks[0].ID != "task-1" {
 		t.Fatalf("snapshot did not preserve synced tasks: %+v", snapshot.Tasks)
+	}
+	if len(snapshot.Notes) != 1 || snapshot.Notes[0].ID != "note-1" || !snapshot.Notes[0].Pinned {
+		t.Fatalf("snapshot did not preserve synced notes: %+v", snapshot.Notes)
 	}
 	if snapshot.Notification == nil || snapshot.Notification.ID != "notification-1" || snapshot.WaitingCount != 1 {
 		t.Fatalf("snapshot did not preserve notification state: %+v", snapshot)

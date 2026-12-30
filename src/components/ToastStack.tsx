@@ -18,7 +18,7 @@ export function ToastStack() {
     pendingCount,
   } = useNazmli();
   const isAr = data.preferences.language === 'ar';
-  const showWebPopup = !isNativeHostAvailable();
+  const showWebPopup = !isNativeHostAvailable() || Boolean(activeNotification?.forceInApp);
 
   return (
     <>
@@ -63,7 +63,7 @@ export function ToastStack() {
           role="dialog"
           aria-modal="true"
           aria-label={isAr ? 'نظملي يعمل في شريط النظام' : 'Nazmli is running in the tray'}
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-6"
+          className="fixed inset-0 z-50 bg-black/78 flex items-center justify-center p-6"
         >
           <div className="nz-notif-card relative overflow-hidden w-full max-w-md rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-primary/35 p-6 flex flex-col gap-4">
             <div aria-hidden="true" data-tone="neutral" className="nz-notif-ambient pointer-events-none absolute inset-0" />

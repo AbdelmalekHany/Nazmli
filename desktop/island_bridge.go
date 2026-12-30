@@ -26,7 +26,7 @@ type DesktopIslandBridge struct {
 	hc        *http.Client
 }
 
-const islandIPCFailureLimit = 8
+const islandIPCFailureLimit = 12
 
 func NewDesktopIslandBridge() *DesktopIslandBridge {
 	parentPID, _ := strconv.ParseUint(os.Getenv("NAZMLI_MAIN_PID"), 10, 32)
@@ -50,8 +50,6 @@ func (b *DesktopIslandBridge) startup(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case <-timer.C:
-				applyIslandWindowPlacement(b.parentPID)
-				wailsRuntime.WindowShow(ctx)
 				applyIslandWindowPlacement(b.parentPID)
 			}
 		}(delay)
@@ -81,16 +79,17 @@ func (b *DesktopIslandBridge) GetState() (string, error) {
 }
 
 func (b *DesktopIslandBridge) recordStateFailure(err error) error {
+	parentGone := b.parentPID != 0 && !isParentProcessAlive(b.parentPID)
 	b.mu.Lock()
 	b.failures++
-	shouldQuit := b.failures >= islandIPCFailureLimit && !b.closing
+	shouldQuit := !b.closing && (parentGone || (b.parentPID == 0 && b.failures >= islandIPCFailureLimit))
 	if shouldQuit {
 		b.closing = true
 	}
 	ctx := b.ctx
 	b.mu.Unlock()
 	if shouldQuit && ctx != nil {
-		log.Printf("[nazmli] island IPC unavailable; closing orphaned helper: %v", err)
+		log.Printf("[nazmli] main process unavailable; closing orphaned Desktop Island helper: %v", err)
 		go wailsRuntime.Quit(ctx)
 	}
 	return err
@@ -114,6 +113,21 @@ func (b *DesktopIslandBridge) SetIslandExpanded(expanded bool) error {
 		return fmt.Errorf("island window is not ready")
 	}
 	return setIslandWindowExpanded(expanded)
+}
+
+func (b *DesktopIslandBridge) SetIslandDockTop(dockTop bool) error {
+	if b.ctx == nil {
+		return fmt.Errorf("island window is not ready")
+	}
+	return setIslandWindowDockTop(dockTop)
+}
+
+func (b *DesktopIslandBridge) StartIslandDrag() error {
+	if b.ctx == nil {
+		return fmt.Errorf("island window is not ready")
+	}
+	startIslandNativeDrag()
+	return nil
 }
 
 func (b *DesktopIslandBridge) MarkIslandMoved() error {

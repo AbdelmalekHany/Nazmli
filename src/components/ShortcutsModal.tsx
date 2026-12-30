@@ -68,7 +68,7 @@ export function ShortcutsModal() {
       items: [
         { keys: ['N'], label: isAr ? 'إضافة مهمة جديدة' : 'Add a new task' },
         { keys: ['Space'], label: isAr ? 'تشغيل / إيقاف مؤقت التركيز' : 'Start / pause Focus timer' },
-        ...(data.preferences.islamicMode
+        ...(data.preferences.islamicMode && data.preferences.showTasbih
           ? [{ keys: ['T'], label: isAr ? 'عدّ تسبيحة واحدة' : 'Tap Tasbih counter (+1)' }]
           : []),
       ],
@@ -77,7 +77,7 @@ export function ShortcutsModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/68 flex items-center justify-center p-4"
       onClick={() => setShortcutsOpen(false)}
     >
       <div

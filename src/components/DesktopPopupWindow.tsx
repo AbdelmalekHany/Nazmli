@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DesktopNotificationPayload, HostPopupState } from '../utils/desktopBridge';
-import { resolveThemeTokens } from '../utils/theme';
+import { applyThemeTokensToRoot, resolveThemeTokens } from '../utils/theme';
 import { NotificationPopupCard } from './NotificationPopupCard';
 
 interface PopupBridgeAPI {
@@ -56,7 +56,6 @@ export function DesktopPopupWindow() {
     root.style.background = 'transparent';
     document.body.style.background = 'transparent';
     const isDark = (active?.theme ?? 'dark') === 'dark';
-    root.classList.toggle('dark', isDark);
     const isAr = active?.language === 'ar';
     root.dir = isAr ? 'rtl' : 'ltr';
     root.lang = isAr ? 'ar' : 'en';
@@ -68,24 +67,7 @@ export function DesktopPopupWindow() {
       secondaryColorMode: active?.secondaryColorMode ?? 'auto',
       secondaryColor: active?.secondaryColor,
     });
-    root.style.setProperty('--nz-bg', tokens.bg);
-    root.style.setProperty('--nz-surface-lowest', tokens.surfaceLowest);
-    root.style.setProperty('--nz-surface-low', tokens.surfaceLow);
-    root.style.setProperty('--nz-surface', tokens.surface);
-    root.style.setProperty('--nz-surface-high', tokens.surfaceHigh);
-    root.style.setProperty('--nz-surface-highest', tokens.surfaceHighest);
-    root.style.setProperty('--nz-on-surface', tokens.onSurface);
-    root.style.setProperty('--nz-on-surface-variant', tokens.onSurfaceVariant);
-    root.style.setProperty('--nz-outline', tokens.outline);
-    root.style.setProperty('--nz-outline-variant', tokens.outlineVariant);
-    root.style.setProperty('--nz-primary', tokens.primary);
-    root.style.setProperty('--nz-on-primary', tokens.onPrimary);
-    root.style.setProperty('--nz-primary-container', tokens.primaryContainer);
-    root.style.setProperty('--nz-on-primary-container', tokens.onPrimaryContainer);
-    root.style.setProperty('--nz-gold', tokens.gold);
-    root.style.setProperty('--nz-on-gold', tokens.onGold);
-    root.style.setProperty('--nz-accent-rgb', tokens.accentRgb);
-    root.style.setProperty('--nz-gold-rgb', tokens.goldRgb);
+    applyThemeTokensToRoot(root, tokens);
   }, [active]);
 
   useEffect(() => {

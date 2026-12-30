@@ -58,12 +58,12 @@ export function PomodoroView() {
   const dailyTargetPct = Math.min(100, Math.round((todayFocusMin / dailyFocusTarget) * 100));
   const cycleCount = todaySessions.filter((s) => s.mode === 'focus').length % 4;
   const endsAtLabel = useMemo(() => {
-    if (!timerRunning && timerSecondsLeft >= (timerMode === 'focus' ? focusMin : timerMode === 'short-break' ? shortMin : longMin) * 60) {
+    if (!timerRunning || timerSecondsLeft <= 0) {
       return null;
     }
     const endDate = new Date(Date.now() + timerSecondsLeft * 1000);
     return endDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  }, [timerRunning, timerSecondsLeft, timerMode, focusMin, shortMin, longMin]);
+  }, [timerRunning, timerSecondsLeft]);
 
   const totalSec =
     timerMode === 'focus'
@@ -306,7 +306,7 @@ export function PomodoroView() {
 
               {/* Luminous orbiting indicator dot at arc tip */}
               <g
-                transform={`rotate(${tipAngleDeg} ${cx} ${cy})`}
+                style={{ transform: `rotate(${tipAngleDeg}deg)` }}
                 opacity={progress > 0 ? 1 : 0}
                 className="nz-focus-tip-smooth"
               >

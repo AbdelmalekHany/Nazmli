@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { timeStringToMinutes, useNazmli } from '../../context/NazmliContext';
 import type { PrayerKey, TaskItem } from '../../types/nazmli';
+import { formatHabitSchedule, isHabitScheduledOnDate } from '../../utils/habits';
 import { formatCountdown, formatHijriDate } from '../../utils/prayerTimes';
 import { localizeCategory } from '../../utils/i18n';
 import { EmptyState } from '../EmptyState';
@@ -40,6 +41,8 @@ export function TodayView() {
     togglePrayerLogged,
     toggleTaskSubtask,
     addTaskSubtask,
+    toggleHabitDate,
+    setHabitCalendarId,
     setTaskDetailsId,
     openAddTaskModal,
     setDailyReviewOpen,
@@ -55,6 +58,21 @@ export function TodayView() {
   const [dropTargetKey, setDropTargetKey] = useState<string | null>(null);
   const [quickSubtask, setQuickSubtask] = useState('');
   const prayedToday = data.prayedByDate[todayISO] ?? [];
+  const visibleHabits = useMemo(
+    () =>
+      data.habits.filter((h) => (h.spiritual && !data.preferences.islamicMode ? false : true)),
+    [data.habits, data.preferences.islamicMode]
+  );
+  const todayHabits = useMemo(
+    () => visibleHabits.filter((h) => isHabitScheduledOnDate(h, todayISO)),
+    [visibleHabits, todayISO]
+  );
+  const todayHabitsDone = useMemo(
+    () => todayHabits.filter((h) => h.completedDates.includes(todayISO)).length,
+    [todayHabits, todayISO]
+  );
+  const todayHabitsPct =
+    todayHabits.length > 0 ? Math.round((todayHabitsDone / todayHabits.length) * 100) : 0;
   const todayLabel = new Date().toLocaleDateString(isAr ? 'ar-EG' : 'en-US', {
     weekday: 'long',
     month: 'short',
@@ -123,13 +141,16 @@ export function TodayView() {
     taskEntries.forEach((entry, idx) => {
       const overlapsPrayer =
         !entry.task.completed &&
+        !entry.task.failed &&
         prayerSlots.some((p) => entry.min < p.min + 15 && entry.endMin > p.min);
       const overlapsTask =
         !entry.task.completed &&
+        !entry.task.failed &&
         taskEntries.some(
           (other, oIdx) =>
             oIdx !== idx &&
             !other.task.completed &&
+            !other.task.failed &&
             entry.min < other.endMin &&
             entry.endMin > other.min
         );
@@ -216,7 +237,7 @@ export function TodayView() {
       });
     }
     timedTasks.forEach((task) => {
-      if (task.completed || task.id === excludeTaskId || !task.startTime) return;
+      if (task.completed || task.failed || task.id === excludeTaskId || !task.startTime) return;
       const start = timeStringToMinutes(task.startTime);
       busy.push({ start, end: start + Math.max(5, Number(task.durationMin) || 30) });
     });
@@ -243,7 +264,7 @@ export function TodayView() {
     const nextPrayerMin = timeStringToMinutes(prayers.nextPrayer.time);
     if (nextPrayerMin <= nowMinutes) return null;
     const busyTasks = timedTasks
-      .filter((t) => !t.completed && t.startTime)
+      .filter((t) => !t.completed && !t.failed && t.startTime)
       .map((t) => {
         const start = Math.max(nowMinutes, timeStringToMinutes(t.startTime!));
         const end = Math.min(nextPrayerMin, timeStringToMinutes(t.startTime!) + Math.max(5, t.durationMin));
@@ -346,7 +367,7 @@ export function TodayView() {
       <PageContextBar
         actions={
           <>
-            {activeTask && !activeTask.completed && (
+            {activeTask && !activeTask.completed && !activeTask.failed && (
               <button
                 type="button"
                 onClick={() => {
@@ -760,7 +781,7 @@ export function TodayView() {
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {hasConflict && !t.completed && (
+                        {hasConflict && !t.completed && !t.failed && (
                           <button
                             type="button"
                             onClick={(e) => {
@@ -772,7 +793,7 @@ export function TodayView() {
                             {isAr ? 'إصلاح الوقت' : 'Resolve'}
                           </button>
                         )}
-                        {!t.completed && (
+                        {!t.completed && !t.failed && (
                           <button
                             type="button"
                             onClick={(e) => {
@@ -810,16 +831,16 @@ export function TodayView() {
         {/* RIGHT: Inspector Panel (Active Task, Flexible Queue, Evening Review) */}
         <aside className="lg:col-span-5 xl:col-span-4 lg:ps-6 py-4 flex flex-col min-w-0 lg:min-h-0 lg:overflow-y-auto divide-y divide-nz-outline-variant/75 border-t lg:border-t-0 border-nz-outline-variant/75">
           {/* Active Task */}
-          <section className="relative overflow-hidden pb-3.5 flex flex-col gap-2">
-            {activeTask && !activeTask.completed && (
+          <section className="relative pb-3.5 flex flex-col gap-2">
+            {activeTask && !activeTask.completed && !activeTask.failed && (
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -top-6 -inset-x-4 h-24 bg-[radial-gradient(ellipse_65%_80%_at_20%_0%,rgba(var(--nz-accent-rgb),0.12),transparent_72%)]"
+                className="pointer-events-none absolute -top-2 inset-x-0 h-24 bg-[radial-gradient(ellipse_44%_40%_at_50%_46%,rgba(var(--nz-accent-rgb),0.1)_0%,rgba(var(--nz-accent-rgb),0.03)_55%,transparent_100%)]"
               />
             )}
             <div className="relative flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 font-label text-[12.5px] font-semibold text-nz-primary">
-                {activeTask && !activeTask.completed && (
+                {activeTask && !activeTask.completed && !activeTask.failed && (
                   <span className="w-1.5 h-1.5 rounded-full bg-nz-primary nz-focus-dot-live" aria-hidden="true" />
                 )}
                 {isAr ? 'المهمة المحددة' : 'Active Task'}
@@ -887,7 +908,7 @@ export function TodayView() {
                   </div>
                 )}
 
-                {!activeTask.completed && (
+                {!activeTask.completed && !activeTask.failed && (
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -1077,6 +1098,126 @@ export function TodayView() {
                     </button>
                   </div>
                 ))}
+              </div>
+            )}
+          </section>
+
+          {/* Today's Habits */}
+          <section className="py-3.5 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-label text-[12.5px] font-semibold text-nz-on-surface-variant truncate">
+                  {isAr ? 'عادات اليوم' : "Today's Habits"}
+                </span>
+                {todayHabits.length > 0 && (
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      todayHabitsDone === todayHabits.length ? 'text-gold font-semibold' : 'text-nz-on-surface-variant'
+                    }`}
+                  >
+                    {todayHabitsDone}/{todayHabits.length}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveView('habits')}
+                className="nz-link-pill px-2 py-0.5 font-label text-[12px] font-medium text-nz-primary shrink-0"
+              >
+                {isAr ? 'إدارة' : 'Manage'}
+              </button>
+            </div>
+
+            {todayHabits.length > 0 && (
+              <div className="w-full h-1 rounded-full bg-nz-surface-highest overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    todayHabitsPct >= 100 ? 'bg-gold' : 'bg-nz-primary'
+                  }`}
+                  style={{ width: `${todayHabitsPct}%` }}
+                />
+              </div>
+            )}
+
+            {visibleHabits.length === 0 ? (
+              <EmptyState
+                variant="compact"
+                tone="neutral"
+                icon="spa"
+                title={isAr ? 'لا توجد عادات مضافة بعد' : 'No habits added yet'}
+                description={
+                  isAr
+                    ? 'أضف عاداتك اليومية لمتابعتها مباشرة من عرض اليوم.'
+                    : 'Add daily habits to check them off right from Today.'
+                }
+                actionLabel={isAr ? 'فتح العادات' : 'Open habits'}
+                actionIcon="add"
+                onAction={() => setActiveView('habits')}
+                className="!py-4"
+              />
+            ) : todayHabits.length === 0 ? (
+              <EmptyState
+                variant="compact"
+                tone="neutral"
+                icon="spa"
+                title={isAr ? 'يوم راحة من العادات' : 'Rest day for habits'}
+                description={
+                  isAr
+                    ? 'لا توجد عادات مجدولة لليوم. يمكنك تعديل أيامها من صفحة العادات.'
+                    : 'No habits are scheduled for today. Adjust days anytime in Habits.'
+                }
+                className="!py-4"
+              />
+            ) : (
+              <div className="divide-y divide-nz-outline-variant/50">
+                {todayHabits.map((h) => {
+                  const checked = h.completedDates.includes(todayISO);
+                  const displayName = isAr ? h.nameAr || h.name : h.name;
+                  return (
+                    <div
+                      key={h.id}
+                      className="nz-row-glow py-1.5 px-1.5 -mx-1.5 rounded-[var(--nz-radius-sm)] flex items-center justify-between gap-2 hover:bg-nz-surface/40"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <button
+                          type="button"
+                          aria-pressed={checked}
+                          onClick={() => toggleHabitDate(h.id, todayISO)}
+                          aria-label={
+                            checked
+                              ? isAr ? `إلغاء إنجاز ${displayName}` : `Uncheck ${displayName}`
+                              : isAr ? `إنجاز ${displayName}` : `Complete ${displayName}`
+                          }
+                          className={`nz-dot-glow w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${
+                            checked
+                              ? 'nz-dot-checked-glow nz-check-pop bg-nz-primary border-nz-primary text-nz-on-primary'
+                              : 'border-nz-outline hover:border-nz-primary hover:bg-nz-primary/15'
+                          }`}
+                        >
+                          {checked && <Icon name="check" size={10} strokeWidth={2.8} />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setHabitCalendarId(h.id)}
+                          className="min-w-0 text-start group focus:outline-none"
+                        >
+                          <span
+                            className={`block font-body text-[13px] truncate transition-colors ${
+                              checked
+                                ? 'line-through text-nz-on-surface-variant'
+                                : 'text-nz-on-surface group-hover:text-nz-primary'
+                            }`}
+                          >
+                            {displayName}
+                          </span>
+                        </button>
+                      </div>
+                      <span className="font-mono text-[10.5px] text-nz-on-surface-variant shrink-0 tabular-nums">
+                        {formatHabitSchedule(h, isAr, data.preferences.weekStartsOn)}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </section>

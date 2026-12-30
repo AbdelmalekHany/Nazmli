@@ -3,27 +3,19 @@ import { HABIT_WEEKLY_MILESTONES, useNazmli } from '../../context/NazmliContext'
 import { getWeekStartISO, offsetDateISO } from '../../data/defaults';
 import { HABIT_PRESET_GROUPS, HABIT_PRESETS, type HabitPreset, type HabitPresetGroupId } from '../../data/habitPresets';
 import type { TaskCategory } from '../../types/nazmli';
+import {
+  computeHabitStreak,
+  formatHabitSchedule,
+  getHabitWeeklyTarget,
+  getWeekdayFullLabel,
+  getWeekdayOrder,
+  getWeekdayShortLabel,
+  isHabitScheduledOnDate,
+} from '../../utils/habits';
 import { CustomSelect } from '../CustomSelect';
 import { EmptyState } from '../EmptyState';
 import { Icon } from '../Icon';
 import { PageContextBar } from '../PageContextBar';
-
-function computeHabitStreak(completedDates: string[]): number {
-  if (completedDates.length === 0) return 0;
-  const set = new Set(completedDates);
-  let streak = 0;
-  for (let i = 0; i < 365; i++) {
-    const iso = offsetDateISO(-i);
-    if (set.has(iso)) {
-      streak += 1;
-    } else if (i === 0) {
-      continue;
-    } else {
-      break;
-    }
-  }
-  return streak;
-}
 
 export function HabitsView() {
   const {
@@ -51,10 +43,27 @@ export function HabitsView() {
 
   // Inline new habit bar
   const [newHabitName, setNewHabitName] = useState('');
+  const [newHabitScheduleMode, setNewHabitScheduleMode] = useState<'weekly' | 'specific'>('weekly');
   const [newHabitTarget, setNewHabitTarget] = useState(7);
+  const [newHabitDays, setNewHabitDays] = useState<number[]>([1, 3, 5]); // Mon, Wed, Fri default when switching to specific days
   const [targetListId, setTargetListId] = useState<string>('general');
   const [habitNameError, setHabitNameError] = useState(false);
   const newHabitInputRef = useRef<HTMLInputElement>(null);
+
+  const weekdayOrder = useMemo(
+    () => getWeekdayOrder(data.preferences.weekStartsOn),
+    [data.preferences.weekStartsOn]
+  );
+
+  const toggleNewHabitDay = (day: number) => {
+    setNewHabitDays((prev) => {
+      if (prev.includes(day)) {
+        if (prev.length <= 1) return prev;
+        return prev.filter((d) => d !== day);
+      }
+      return [...prev, day].sort((a, b) => a - b);
+    });
+  };
 
   // Curated habit presets drawer
   const [presetsOpen, setPresetsOpen] = useState(false);
@@ -79,6 +88,7 @@ export function HabitsView() {
   const filteredHabits = useMemo(() => {
     const allowedIds = new Set(visibleLists.map((l) => l.id));
     return data.habits.filter((h) => {
+      if (h.spiritual && !data.preferences.islamicMode) return false;
       if (!allowedIds.has(h.listId) && h.spiritual && !data.preferences.islamicMode) return false;
       if (activeListId === 'all') return true;
       return h.listId === activeListId;
@@ -118,10 +128,13 @@ export function HabitsView() {
         month: 'short',
         day: 'numeric',
       });
-      const total = Math.max(1, filteredHabits.length);
-      const done = filteredHabits.filter((h) => h.completedDates.includes(iso)).length;
-      const ratio = filteredHabits.length === 0 ? 0 : done / total;
-      return { iso, dateLabel, done, total: filteredHabits.length, ratio };
+      const dueHabits = filteredHabits.filter((h) => isHabitScheduledOnDate(h, iso));
+      const dueDone = dueHabits.filter((h) => h.completedDates.includes(iso)).length;
+      const anyDone = filteredHabits.filter((h) => h.completedDates.includes(iso)).length;
+      const total = dueHabits.length;
+      const done = total > 0 ? dueDone : anyDone;
+      const ratio = total > 0 ? done / total : anyDone > 0 ? 1 : 0;
+      return { iso, dateLabel, done, total, ratio };
     });
   }, [filteredHabits, isAr]);
 
@@ -131,15 +144,19 @@ export function HabitsView() {
   }, [filteredHabits, last7Days]);
 
   const uncheckedToday = useMemo(
-    () => filteredHabits.filter((h) => !h.completedDates.includes(todayISO)),
+    () =>
+      filteredHabits.filter(
+        (h) => isHabitScheduledOnDate(h, todayISO) && !h.completedDates.includes(todayISO)
+      ),
     [filteredHabits, todayISO]
   );
 
   const heatmapOverallPct = useMemo(() => {
     if (filteredHabits.length === 0) return 0;
-    const totalSlots = heatmapDays.length * filteredHabits.length;
-    const totalDone = heatmapDays.reduce((sum, day) => sum + day.done, 0);
-    return Math.round((totalDone / Math.max(1, totalSlots)) * 100);
+    const totalSlots = heatmapDays.reduce((sum, day) => sum + day.total, 0);
+    if (totalSlots === 0) return 0;
+    const totalDone = heatmapDays.reduce((sum, day) => sum + (day.total > 0 ? day.done : 0), 0);
+    return Math.round((totalDone / totalSlots) * 100);
   }, [heatmapDays, filteredHabits.length]);
 
   const markAllToday = () => {
@@ -148,8 +165,10 @@ export function HabitsView() {
 
   const allHabitsWeeklyCheckoffs = useMemo(() => {
     const weekSet = new Set(last7Days.map((d) => d.iso));
-    return data.habits.reduce((sum, h) => sum + h.completedDates.filter((d) => weekSet.has(d)).length, 0);
-  }, [data.habits, last7Days]);
+    return data.habits
+      .filter((h) => data.preferences.islamicMode || !h.spiritual)
+      .reduce((sum, h) => sum + h.completedDates.filter((d) => weekSet.has(d)).length, 0);
+  }, [data.habits, data.preferences.islamicMode, last7Days]);
 
   const currentWeekKey = getWeekStartISO(todayISO);
   const claimedMilestones = useMemo(
@@ -170,7 +189,9 @@ export function HabitsView() {
     const listId = activeListId === 'all' ? effectiveTargetListId : activeListId;
     const listObj = data.habitLists.find((l) => l.id === listId);
     const category: TaskCategory = listObj?.spiritual ? 'spiritual' : 'personal';
-    addHabit(clean, clean, category, newHabitTarget, listId, Boolean(listObj?.spiritual));
+    const scheduledDays = newHabitScheduleMode === 'specific' ? newHabitDays : undefined;
+    const targetPerWeek = scheduledDays ? scheduledDays.length : newHabitTarget;
+    addHabit(clean, clean, category, targetPerWeek, listId, Boolean(listObj?.spiritual), scheduledDays);
     setNewHabitName('');
   };
 
@@ -460,15 +481,26 @@ export function HabitsView() {
             />
           )}
           <CustomSelect<string>
-            value={String(newHabitTarget)}
-            onChange={(val) => setNewHabitTarget(Number(val))}
-            ariaLabel={isAr ? 'الأيام في الأسبوع' : 'Days per week'}
-            className="min-w-[138px] shrink-0"
+            value={newHabitScheduleMode === 'specific' ? 'specific' : String(newHabitTarget)}
+            onChange={(val) => {
+              if (val === 'specific') {
+                setNewHabitScheduleMode('specific');
+              } else {
+                setNewHabitScheduleMode('weekly');
+                setNewHabitTarget(Number(val));
+              }
+            }}
+            ariaLabel={isAr ? 'جدول العادة' : 'Habit schedule'}
+            className="min-w-[148px] shrink-0"
             options={[
               { value: '7', label: isAr ? '٧ أيام/أسبوع' : '7 days/wk', badge: '7×' },
               { value: '6', label: isAr ? '٦ أيام/أسبوع' : '6 days/wk', badge: '6×' },
               { value: '5', label: isAr ? '٥ أيام/أسبوع' : '5 days/wk', badge: '5×' },
+              { value: '4', label: isAr ? '٤ أيام/أسبوع' : '4 days/wk', badge: '4×' },
               { value: '3', label: isAr ? '٣ أيام/أسبوع' : '3 days/wk', badge: '3×' },
+              { value: '2', label: isAr ? 'يومين/أسبوع' : '2 days/wk', badge: '2×' },
+              { value: '1', label: isAr ? 'يوم/أسبوع' : '1 day/wk', badge: '1×' },
+              { value: 'specific', label: isAr ? 'أيام محددة...' : 'Specific days…', icon: 'calendar_check' },
             ]}
           />
           <button
@@ -479,6 +511,35 @@ export function HabitsView() {
             <span>{isAr ? 'إضافة' : 'Add'}</span>
           </button>
         </div>
+        {newHabitScheduleMode === 'specific' && (
+          <div className="nz-dropdown-in flex flex-wrap items-center gap-1.5 pt-0.5 px-0.5">
+            <span className="font-label text-[11.5px] text-nz-on-surface-variant me-1">
+              {isAr ? 'أيام التكرار:' : 'Repeat on:'}
+            </span>
+            {weekdayOrder.map((day) => {
+              const active = newHabitDays.includes(day);
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  aria-pressed={active}
+                  title={getWeekdayFullLabel(day, isAr)}
+                  onClick={() => toggleNewHabitDay(day)}
+                  className={`nz-choice-btn px-2.5 py-1 rounded-[var(--nz-radius-sm)] border font-label text-[11.5px] transition-colors ${
+                    active
+                      ? 'bg-nz-primary border-nz-primary text-nz-on-primary font-semibold'
+                      : 'bg-nz-surface border-nz-outline-variant/80 text-nz-on-surface-variant hover:border-nz-primary/50 hover:text-nz-on-surface'
+                  }`}
+                >
+                  {getWeekdayShortLabel(day, isAr)}
+                </button>
+              );
+            })}
+            <span className="font-mono text-[11px] text-nz-on-surface-variant/85 ms-auto tabular-nums">
+              {isAr ? `${newHabitDays.length} أيام/أسبوع` : `${newHabitDays.length}× / week`}
+            </span>
+          </div>
+        )}
         {habitNameError && (
           <p role="alert" className="font-body text-[12px] text-nz-secondary px-1">
             {isAr ? 'يرجى كتابة اسم للعادة قبل الإضافة.' : 'Please enter a habit name before adding.'}
@@ -658,10 +719,12 @@ export function HabitsView() {
               {/* Habit rows */}
               <div className="divide-y divide-nz-outline-variant/55">
                 {filteredHabits.map((habit, idx) => {
+                  const target = getHabitWeeklyTarget(habit);
                   const doneWeek = last7Days.filter((d) => habit.completedDates.includes(d.iso)).length;
-                  const weekPct = Math.min(100, Math.round((doneWeek / Math.max(1, habit.targetPerWeek)) * 100));
-                  const streak = computeHabitStreak(habit.completedDates);
+                  const weekPct = Math.min(100, Math.round((doneWeek / target) * 100));
+                  const streak = computeHabitStreak(habit);
                   const habitListObj = data.habitLists.find((l) => l.id === habit.listId);
+                  const scheduleLabel = formatHabitSchedule(habit, isAr, data.preferences.weekStartsOn);
                   return (
                     <div
                       key={habit.id}
@@ -677,9 +740,7 @@ export function HabitsView() {
                           {isAr ? habit.nameAr : habit.name}
                         </span>
                         <span className="font-mono text-[11px] text-nz-on-surface-variant truncate tabular-nums">
-                          {isAr
-                            ? `الهدف ${habit.targetPerWeek}/أسبوع`
-                            : `Target ${habit.targetPerWeek}/wk`}
+                          {scheduleLabel}
                           {activeListId === 'all' && habitListObj ? ` · ${localizeListName(habitListObj)}` : ''}
                           {streak > 0 && (
                             <span className="text-gold">
@@ -692,6 +753,12 @@ export function HabitsView() {
 
                       {last7Days.map((d) => {
                         const checked = habit.completedDates.includes(d.iso);
+                        const scheduled = isHabitScheduledOnDate(habit, d.iso);
+                        const restTitle = !scheduled
+                          ? isAr
+                            ? 'يوم راحة (غير مجدولة — اضغط للتسجيل الإضافي)'
+                            : 'Rest day (not scheduled — click to log anyway)'
+                          : undefined;
                         return (
                           <div
                             key={d.iso}
@@ -702,17 +769,24 @@ export function HabitsView() {
                             <button
                               type="button"
                               aria-pressed={checked}
+                              title={restTitle}
                               onClick={() => toggleHabitDate(habit.id, d.iso)}
-                              aria-label={`${isAr ? habit.nameAr : habit.name} — ${d.iso}`}
+                              aria-label={`${isAr ? habit.nameAr : habit.name} — ${d.iso}${!scheduled ? (isAr ? ' (يوم راحة)' : ' (rest day)') : ''}`}
                               className={`nz-dot-glow w-7 h-7 rounded-full border flex items-center justify-center ${
                                 checked
                                   ? 'bg-nz-primary border-nz-primary text-nz-on-primary nz-dot-checked-glow nz-check-pop'
-                                  : d.isToday
-                                    ? 'bg-nz-surface border-nz-primary/55 hover:bg-nz-primary/15'
-                                    : 'bg-nz-surface border-nz-outline-variant/70 hover:border-nz-primary/45'
+                                  : !scheduled
+                                    ? 'bg-transparent border-dashed border-nz-outline-variant/55 text-nz-outline/60 opacity-60 hover:opacity-100 hover:border-nz-primary/45'
+                                    : d.isToday
+                                      ? 'bg-nz-surface border-nz-primary/55 hover:bg-nz-primary/15'
+                                      : 'bg-nz-surface border-nz-outline-variant/70 hover:border-nz-primary/45'
                               }`}
                             >
-                              {checked && <Icon name="check" size={12} strokeWidth={2.8} />}
+                              {checked ? (
+                                <Icon name="check" size={12} strokeWidth={2.8} />
+                              ) : !scheduled ? (
+                                <span className="w-1 h-1 rounded-full bg-nz-outline/50" aria-hidden="true" />
+                              ) : null}
                             </button>
                           </div>
                         );
@@ -720,7 +794,7 @@ export function HabitsView() {
 
                       <div className="flex flex-col items-end gap-1">
                         <span className={`font-mono text-[12px] tabular-nums leading-none ${weekPct >= 100 ? 'text-gold font-semibold' : 'text-nz-on-surface'}`}>
-                          {doneWeek}/{habit.targetPerWeek}
+                          {doneWeek}/{target}
                         </span>
                         <div className="w-12 h-[3px] rounded-full bg-nz-surface-highest overflow-hidden">
                           <div

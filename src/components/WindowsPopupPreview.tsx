@@ -166,7 +166,7 @@ export function WindowsPopupPreview() {
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex flex-col items-center justify-center p-4 gap-4"
+      className="fixed inset-0 z-50 bg-black/78 flex flex-col items-center justify-center p-4 gap-4"
       onClick={() => setPopupPreviewKind(null)}
     >
       {/* Variant Switcher */}

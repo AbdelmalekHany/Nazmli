@@ -189,8 +189,8 @@ function resolveCompanionBaseHex(bgHex: string, accentHex: string, isDark: boole
     return isDark ? '#97A3F8' : '#483EC4';
   }
   if (accentHue > 240 && accentHue <= 315) {
-    // Lavender / Violet accents -> crisp Aqua-Teal companion
-    return isDark ? '#54D1BE' : '#0D7064';
+    // Lavender / Violet / Purple accents -> Warm Champagne Gold companion
+    return isDark ? '#E6C37A' : '#8F570A';
   }
   // Coral / Rose / Crimson accents -> Soft Lavender-Orchid companion
   return isDark ? '#C798F7' : '#7C2DC4';
@@ -248,8 +248,8 @@ const CURATED_ACCENTS: CuratedAccentPair[] = [
     dark: '#B297F5',
     light: '#6842C7',
     darkInk: '#1A0F38',
-    darkGold: '#54D1BE',
-    lightGold: '#0D7064',
+    darkGold: '#E6C37A',
+    lightGold: '#8F570A',
     aliases: ['#A78BFA', '#B096F5', '#B297F5'],
   },
 ];
@@ -470,4 +470,37 @@ export function resolveThemeTokens(
     tertiaryContainer: mixHex(gold, surface, isDark ? 0.62 : 0.78),
     iconFilter: computeIconFilter(refinedAccent),
   };
+}
+
+export function applyThemeTokensToRoot(root: HTMLElement, tokens: ResolvedThemeTokens): void {
+  root.classList.toggle('dark', tokens.isDark);
+  root.style.setProperty('--nz-bg', tokens.bg);
+  root.style.setProperty('--nz-surface-lowest', tokens.surfaceLowest);
+  root.style.setProperty('--nz-surface-low', tokens.surfaceLow);
+  root.style.setProperty('--nz-surface', tokens.surface);
+  root.style.setProperty('--nz-surface-high', tokens.surfaceHigh);
+  root.style.setProperty('--nz-surface-highest', tokens.surfaceHighest);
+  root.style.setProperty('--nz-on-surface', tokens.onSurface);
+  root.style.setProperty('--nz-on-surface-variant', tokens.onSurfaceVariant);
+  root.style.setProperty('--nz-outline', tokens.outline);
+  root.style.setProperty('--nz-outline-variant', tokens.outlineVariant);
+
+  root.style.setProperty('--nz-primary', tokens.primary);
+  root.style.setProperty('--nz-on-primary', tokens.onPrimary);
+  root.style.setProperty('--nz-primary-container', tokens.primaryContainer);
+  root.style.setProperty('--nz-on-primary-container', tokens.onPrimaryContainer);
+
+  root.style.setProperty('--nz-secondary', tokens.secondary);
+  root.style.setProperty('--nz-on-secondary', tokens.onSecondary);
+  root.style.setProperty('--nz-secondary-container', tokens.secondaryContainer);
+  root.style.setProperty('--nz-on-secondary-container', tokens.onSecondaryContainer);
+
+  root.style.setProperty('--nz-gold', tokens.gold);
+  root.style.setProperty('--nz-on-gold', tokens.onGold);
+  root.style.setProperty('--nz-gold-rgb', tokens.goldRgb);
+  root.style.setProperty('--nz-tertiary', tokens.tertiary);
+  root.style.setProperty('--nz-tertiary-container', tokens.tertiaryContainer);
+
+  root.style.setProperty('--nz-accent-rgb', tokens.accentRgb);
+  root.style.setProperty('--nz-icon-filter', tokens.iconFilter);
 }

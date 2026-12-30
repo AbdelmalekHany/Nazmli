@@ -32,8 +32,15 @@ export const BG_PRESETS = [
   { name: 'Velvet Forest', nameAr: 'غابة مخملية', hex: '#071310', mode: 'dark' as const },
   { name: 'Midnight Slate', nameAr: 'رمادي ليلي', hex: '#0D121A', mode: 'dark' as const },
   { name: 'Deep Charcoal', nameAr: 'فحمي عميق', hex: '#111113', mode: 'dark' as const },
+  { name: 'Pine Dusk', nameAr: 'صنوبر مسائي', hex: '#0D1A18', mode: 'dark' as const },
+  { name: 'Ocean Abyss', nameAr: 'أزرق أعماق', hex: '#08141E', mode: 'dark' as const },
+  { name: 'Obsidian Plum', nameAr: 'برقوقي داكن', hex: '#15101C', mode: 'dark' as const },
+  { name: 'Warm Espresso', nameAr: 'إسبريسو دافئ', hex: '#18120E', mode: 'dark' as const },
   { name: 'Warm Parchment', nameAr: 'رق دافئ', hex: '#F5F1E8', mode: 'light' as const },
   { name: 'Soft Mint', nameAr: 'نعناع هادئ', hex: '#F2F9F6', mode: 'light' as const },
+  { name: 'Cool Mist', nameAr: 'ضباب بارد', hex: '#F1F5F9', mode: 'light' as const },
+  { name: 'Rose Cloud', nameAr: 'سحابة وردية', hex: '#FBF2F4', mode: 'light' as const },
+  { name: 'Crisp Ivory', nameAr: 'عاجي صافي', hex: '#FAF8F3', mode: 'light' as const },
 ];
 
 export const ACCENT_PRESETS = [
@@ -42,6 +49,13 @@ export const ACCENT_PRESETS = [
   { name: 'Sky Teal', nameAr: 'أزرق سماوي', hex: '#4ABCE8' },
   { name: 'Coral Rose', nameAr: 'وردي مرجاني', hex: '#F08397' },
   { name: 'Soft Lavender', nameAr: 'لافندر هادئ', hex: '#B297F5' },
+  { name: 'Jade Mint', nameAr: 'يشم نعناعي', hex: '#28C0A8' },
+  { name: 'Ocean Blue', nameAr: 'أزرق محيطي', hex: '#4E9AF1' },
+  { name: 'Royal Indigo', nameAr: 'نيلي ملكي', hex: '#7C8CF8' },
+  { name: 'Amber Flame', nameAr: 'كهرمان دافئ', hex: '#F0A854' },
+  { name: 'Sunset Coral', nameAr: 'مرجان غروب', hex: '#F28473' },
+  { name: 'Berry Rose', nameAr: 'توت وردي', hex: '#E86F9A' },
+  { name: 'Olive Sage', nameAr: 'زيتوني هادئ', hex: '#8FBC68' },
 ];
 
 export const SECONDARY_PRESETS = [
@@ -52,6 +66,9 @@ export const SECONDARY_PRESETS = [
   { name: 'Aqua Teal', nameAr: 'فيروزي', hex: '#54D1BE' },
   { name: 'Soft Lavender', nameAr: 'لافندر هادئ', hex: '#B297F5' },
   { name: 'Coral Rose', nameAr: 'وردي مرجاني', hex: '#F08397' },
+  { name: 'Amber Copper', nameAr: 'نحاسي دافئ', hex: '#E29A5C' },
+  { name: 'Sage Mist', nameAr: 'مريمية هادئة', hex: '#7FC3A2' },
+  { name: 'Orchid Dusk', nameAr: 'أوركيد هادئ', hex: '#C798F7' },
 ];
 
 export const CITY_COORDS: Record<
@@ -584,6 +601,7 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
   theme: 'dark',
   language: 'en',
   islamicMode: true,
+  showTasbih: true,
   notificationsEnabled: true,
 
   bgColor: '#071310',
@@ -591,6 +609,7 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
   accentColor: '#36CE8F',
   accentPresetName: 'Emerald',
   secondaryColorMode: 'auto',
+  secondaryColorUserSet: false,
   secondaryColor: '#E6C37A',
   secondaryPresetName: 'Warm Gold',
   bgStyle: 'geometric',
@@ -599,7 +618,7 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
   cornerRoundness: 'rounded',
   sidebarDefault: 'expanded',
 
-  userName: 'Ziad',
+  userName: '',
   weeklyGoal: 25,
   dailyFocusTarget: 120,
   weekStartsOn: 'saturday',
@@ -650,6 +669,7 @@ export const DEFAULT_PREFERENCES: PreferencesState = {
   screenMode: 'windowed',
   closeBehavior: 'tray',
   desktopIslandEnabled: false,
+  desktopIslandDockTop: false,
   desktopIslandCollapsedContent: 'next-prayer',
   launchOnStartup: true,
   showTaskCountOnTaskbar: true,

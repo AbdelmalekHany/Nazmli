@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNazmli } from '../context/NazmliContext';
 import { Icon } from './Icon';
@@ -47,6 +47,8 @@ function ModalFrame({
   subtitle,
   icon,
   isAr,
+  dir,
+  modalStyle,
   onClose,
   children,
 }: {
@@ -54,6 +56,8 @@ function ModalFrame({
   subtitle: string;
   icon: string;
   isAr: boolean;
+  dir?: 'ltr' | 'rtl';
+  modalStyle?: CSSProperties;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -68,6 +72,7 @@ function ModalFrame({
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
+        event.stopImmediatePropagation();
         onCloseRef.current();
       }
     };
@@ -80,6 +85,8 @@ function ModalFrame({
 
   const modal = (
     <div
+      dir={dir}
+      style={modalStyle}
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/72 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -89,7 +96,7 @@ function ModalFrame({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="nz-dropdown-in w-full max-w-[420px] overflow-hidden rounded-[var(--nz-radius-md)] border border-nz-outline-variant bg-nz-surface-low shadow-2xl"
+        className="nz-dropdown-in w-full max-w-[420px] overflow-hidden rounded-[var(--nz-radius-md)] border border-nz-outline-variant bg-nz-surface-low text-nz-on-surface shadow-2xl"
       >
         <header className="flex items-center justify-between gap-3 border-b border-nz-outline-variant px-4 py-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -124,6 +131,8 @@ export function DatePickerField({
   allowClear = true,
   className = '',
   ariaLabel,
+  dir,
+  modalStyle,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -131,6 +140,8 @@ export function DatePickerField({
   allowClear?: boolean;
   className?: string;
   ariaLabel?: string;
+  dir?: 'ltr' | 'rtl';
+  modalStyle?: CSSProperties;
 }) {
   const [open, setOpen] = useState(false);
   const selectedDate = fromISODate(value);
@@ -213,6 +224,8 @@ export function DatePickerField({
           subtitle={draftAsDate ? formatDate(draftAsDate, isAr) : isAr ? 'لا يوجد تاريخ محدد' : 'No date selected'}
           icon="calendar_month"
           isAr={isAr}
+          dir={dir}
+          modalStyle={modalStyle}
           onClose={() => setOpen(false)}
         >
           <div className="flex flex-wrap gap-1 border-b border-nz-outline-variant bg-nz-surface-low px-4 py-2.5">
@@ -350,6 +363,8 @@ export function TimePickerField({
   allowClear = false,
   className = '',
   ariaLabel,
+  dir,
+  modalStyle,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -357,6 +372,8 @@ export function TimePickerField({
   allowClear?: boolean;
   className?: string;
   ariaLabel?: string;
+  dir?: 'ltr' | 'rtl';
+  modalStyle?: CSSProperties;
 }) {
   const [open, setOpen] = useState(false);
   const [draftTime, setDraftTime] = useState(value || '09:00');
@@ -407,6 +424,8 @@ export function TimePickerField({
           subtitle={displayTime(draftTime)}
           icon="clock"
           isAr={isAr}
+          dir={dir}
+          modalStyle={modalStyle}
           onClose={() => setOpen(false)}
         >
           <div className="flex items-center justify-between gap-3 border-b border-nz-outline-variant bg-nz-surface-low px-4 py-4">

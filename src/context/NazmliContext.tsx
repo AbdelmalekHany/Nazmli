@@ -39,6 +39,7 @@ import type {
   WorkingHoursConfig,
 } from '../types/nazmli';
 import { playAlarmTone, playPrayerPreview, playSubtleTick, playVoiceCue } from '../utils/audio';
+import { getHabitWeeklyTarget, isHabitScheduledOnDate, normalizeScheduledDays } from '../utils/habits';
 import {
   clearExternalPopupQueue,
   dispatchExternalPopup,
@@ -54,6 +55,15 @@ import {
   triggerDesktopFullscreenAction,
   triggerDesktopWindowAction,
 } from '../utils/desktopBridge';
+import {
+  addQuickNoteItem,
+  buildTaskFromNoteText,
+  deleteQuickNoteItem,
+  loadQuickNotesStore,
+  subscribeQuickNotes,
+  toggleQuickNotePinItem,
+  type QuickNoteItem,
+} from '../utils/quickNotes';
 import {
   CATCHUP_WINDOW_MS,
   collectTodayScheduledEvents,
@@ -152,6 +162,7 @@ interface NazmliContextValue {
   updatePreferences: (patch: Partial<PreferencesState>) => void;
   resetPreferences: () => void;
   completeOnboarding: (patch: Partial<PreferencesState>) => void;
+  skipOnboarding: () => void;
 
   addTask: (task: Omit<TaskItem, 'id' | 'completed'>) => TaskItem;
   updateTask: (id: string, patch: Partial<TaskItem>) => void;
@@ -172,10 +183,23 @@ interface NazmliContextValue {
   addTaskSubtask: (taskId: string, title: string) => void;
   deleteTaskSubtask: (taskId: string, subtaskId: string) => void;
 
-  addHabit: (name: string, nameAr: string, category: TaskCategory, targetPerWeek: number, listId: string, spiritual?: boolean) => void;
+  addHabit: (
+    name: string,
+    nameAr: string,
+    category: TaskCategory,
+    targetPerWeek: number,
+    listId: string,
+    spiritual?: boolean,
+    scheduledDays?: number[]
+  ) => void;
+  updateHabitSchedule: (
+    id: string,
+    patch: { targetPerWeek?: number; scheduledDays?: number[] | null }
+  ) => void;
   addHabitPresets: (
     presets: Array<{ name: string; nameAr: string; category: TaskCategory; targetPerWeek: number; spiritual?: boolean }>,
-    listId: string
+    listId: string,
+    options?: { silent?: boolean }
   ) => number;
   toggleHabitDate: (id: string, date: string) => void;
   deleteHabit: (id: string) => void;
@@ -210,6 +234,8 @@ interface NazmliContextValue {
 
   shortcutsOpen: boolean;
   setShortcutsOpen: (open: boolean) => void;
+  quickNotesOpen: boolean;
+  setQuickNotesOpen: (open: boolean | ((prev: boolean) => boolean)) => void;
 
   setEveningReviewNote: (note: string) => void;
 
@@ -227,6 +253,7 @@ interface NazmliContextValue {
       actions?: NotificationAction[];
       onAction?: (actionId: string) => void;
       skipIfNativeScheduled?: boolean;
+      force?: boolean;
     }
   ) => Promise<void>;
   triggerAyahNow: () => Promise<void>;
@@ -264,6 +291,7 @@ interface NazmliContextValue {
     undoLabel?: string;
     onUndo?: () => void;
     onAction?: (actionId: string) => void;
+    forceInApp?: boolean;
   }) => void;
   dismissActiveNotification: () => void;
   clearNotificationQueue: () => void;
@@ -287,10 +315,15 @@ function migrateState(parsed: Partial<AppDataState>): AppDataState {
   const habitLists = Array.isArray(parsed.habitLists) && parsed.habitLists.length > 0 ? parsed.habitLists : DEFAULT_HABIT_LISTS.map((l) => ({ ...l }));
   const validListIds = new Set(habitLists.map((l) => l.id));
   const habits = Array.isArray(parsed.habits)
-    ? parsed.habits.map((h) => ({
-        ...h,
-        listId: h.listId && validListIds.has(h.listId) ? h.listId : h.spiritual ? 'islamic' : habitLists[0]?.id ?? 'general',
-      }))
+    ? parsed.habits.map((h) => {
+        const scheduledDays = normalizeScheduledDays(h.scheduledDays);
+        return {
+          ...h,
+          scheduledDays,
+          targetPerWeek: scheduledDays ? scheduledDays.length : Math.max(1, Math.min(7, h.targetPerWeek || 7)),
+          listId: h.listId && validListIds.has(h.listId) ? h.listId : h.spiritual ? 'islamic' : habitLists[0]?.id ?? 'general',
+        };
+      })
     : initial.habits;
 
   return {
@@ -299,6 +332,16 @@ function migrateState(parsed: Partial<AppDataState>): AppDataState {
     preferences: {
       ...DEFAULT_PREFERENCES,
       ...(parsed.preferences ?? {}),
+      secondaryColorMode:
+        parsed.preferences?.secondaryColorUserSet && parsed.preferences?.secondaryColorMode === 'custom'
+          ? 'custom'
+          : 'auto',
+      secondaryColorUserSet: Boolean(parsed.preferences?.secondaryColorUserSet),
+      showTasbih:
+        typeof parsed.preferences?.showTasbih === 'boolean'
+          ? parsed.preferences.showTasbih
+          : DEFAULT_PREFERENCES.showTasbih,
+      desktopIslandDockTop: Boolean(parsed.preferences?.desktopIslandDockTop),
       desktopIslandCollapsedContent: validIslandCollapsedContent
         ? islandCollapsedContent
         : DEFAULT_PREFERENCES.desktopIslandCollapsedContent,
@@ -424,6 +467,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
   const [habitCalendarId, setHabitCalendarId] = useState<string | null>(null);
   const [setupModalOpen, setSetupModalOpen] = useState(() => !data.onboardingCompleted);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [quickNotesOpen, setQuickNotesOpen] = useState(false);
   const [popupPreviewKind, setPopupPreviewKind] = useState<WindowsPopupKind | null>(null);
   const [plannerAssistantFocusTick, setPlannerAssistantFocusTick] = useState(0);
 
@@ -549,6 +593,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       undoLabel?: string;
       onUndo?: () => void;
       onAction?: (actionId: string) => void;
+      forceInApp?: boolean;
     }) => {
       const now = Date.now();
       const id = `notif-q-${now}-${Math.random().toString(36).slice(2, 6)}`;
@@ -573,6 +618,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         undoLabel: input.undoLabel,
         onUndo: input.onUndo,
         onAction: input.onAction,
+        forceInApp: input.forceInApp,
       };
 
       // Priority-sorted FIFO insertion (cap backlog at 12 so it never spirals)
@@ -788,7 +834,13 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     const prefs = data.preferences;
     const root = document.documentElement;
 
-    if (themeTransitionMountedRef.current) {
+    const skipThemeTransition =
+      root.dataset.nzColorDragging === 'true' || root.dataset.nzSkipThemeTransition === 'true';
+    if (root.dataset.nzSkipThemeTransition === 'true') {
+      delete root.dataset.nzSkipThemeTransition;
+    }
+
+    if (themeTransitionMountedRef.current && !skipThemeTransition) {
       root.classList.add('nz-theme-transitioning');
       if (themeTransitionTimerRef.current !== null) {
         window.clearTimeout(themeTransitionTimerRef.current);
@@ -797,6 +849,12 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         root.classList.remove('nz-theme-transitioning');
         themeTransitionTimerRef.current = null;
       }, 240);
+    } else if (skipThemeTransition) {
+      root.classList.remove('nz-theme-transitioning');
+      if (themeTransitionTimerRef.current !== null) {
+        window.clearTimeout(themeTransitionTimerRef.current);
+        themeTransitionTimerRef.current = null;
+      }
     } else {
       themeTransitionMountedRef.current = true;
     }
@@ -836,10 +894,26 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     root.style.setProperty('--nz-accent-rgb', tokens.accentRgb);
     root.style.setProperty('--nz-icon-filter', tokens.iconFilter);
 
+    const isLight = !tokens.isDark;
     const intensityMap = {
-      subtle: { glow: '0.09', gold: '0.048', dot: '0.16', pattern: '0.048' },
-      medium: { glow: '0.16', gold: '0.09', dot: '0.28', pattern: '0.095' },
-      vivid: { glow: '0.25', gold: '0.14', dot: '0.42', pattern: '0.16' },
+      subtle: {
+        glow: isLight ? '0.125' : '0.105',
+        gold: isLight ? '0.085' : '0.068',
+        dot: isLight ? '0.22' : '0.18',
+        pattern: isLight ? '0.085' : '0.062',
+      },
+      medium: {
+        glow: isLight ? '0.195' : '0.165',
+        gold: isLight ? '0.135' : '0.105',
+        dot: isLight ? '0.34' : '0.28',
+        pattern: isLight ? '0.145' : '0.105',
+      },
+      vivid: {
+        glow: isLight ? '0.285' : '0.245',
+        gold: isLight ? '0.195' : '0.155',
+        dot: isLight ? '0.48' : '0.42',
+        pattern: isLight ? '0.22' : '0.165',
+      },
     }[prefs.patternIntensity];
     root.style.setProperty('--nz-glow-alpha', intensityMap.glow);
     root.style.setProperty('--nz-glow-alpha-gold', intensityMap.gold);
@@ -901,15 +975,27 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     [data.customDhikrPhrases]
   );
 
+  const [quickNotes, setQuickNotes] = useState<QuickNoteItem[]>(() => loadQuickNotesStore().items);
+
+  useEffect(() => {
+    return subscribeQuickNotes(() => {
+      setQuickNotes(loadQuickNotesStore().items);
+    });
+  }, []);
+
   useEffect(() => {
     const todayFocusMin = data.sessions
       .filter((s) => s.date === todayISO && s.mode === 'focus')
       .reduce((acc, s) => acc + s.durationMin, 0);
-    const habitsDone = data.habits.filter((h) => h.completedDates.includes(todayISO)).length;
+    const dueHabitsToday = data.habits.filter(
+      (h) => (data.preferences.islamicMode || !h.spiritual) && isHabitScheduledOnDate(h, todayISO)
+    );
+    const habitsDone = dueHabitsToday.filter((h) => h.completedDates.includes(todayISO)).length;
     syncScheduleWithHost({
       preferences: data.preferences,
       prayers,
       tasks: data.tasks,
+      notes: quickNotes,
       ayahItems: allAyat,
       azkarItems: allAzkar,
       duaaItems: allDuaa,
@@ -919,7 +1005,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       prayedToday: data.prayedByDate[todayISO] ?? [],
       todayFocusMin,
       habitsDone,
-      habitsTotal: data.habits.length,
+      habitsTotal: dueHabitsToday.length,
       shortBreakMin: data.pomodoroShortMin ?? 5,
       longBreakMin: data.pomodoroLongMin ?? 15,
     });
@@ -927,6 +1013,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     data.preferences,
     prayers,
     data.tasks,
+    quickNotes,
     data.sessions,
     data.habits,
     data.prayedByDate,
@@ -1003,6 +1090,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         actions?: NotificationAction[];
         onAction?: (actionId: string) => void;
         skipIfNativeScheduled?: boolean;
+        force?: boolean;
       }
     ) => {
       const now = new Date();
@@ -1031,8 +1119,9 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         };
       });
 
-      if (!sendExternal || !data.preferences.notificationsEnabled) return;
-      const paused = data.preferences.pauseDuringFocus && isFocusing;
+      if (!sendExternal) return;
+      if (!opts?.force && !data.preferences.notificationsEnabled) return;
+      const paused = !opts?.force && data.preferences.pauseDuringFocus && isFocusing;
       if (paused) return;
 
       // When wrapped in Go/Wails, Go's authoritative scheduler fires scheduled alerts itself.
@@ -1042,6 +1131,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
 
       const durationMs = getDurationForPopupKind(popupKind, false);
       const priority = getPriorityForPopupKind(popupKind);
+      let fellBackFromNative = false;
 
       if (nativeHost) {
         const res = await dispatchExternalPopup({
@@ -1062,10 +1152,11 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
           secondaryColor: data.preferences.secondaryColor,
         });
         setNotificationPermission(getNotificationPermissionState());
-        if (res !== 'in-app') return;
+        if (res === 'native') return;
+        fellBackFromNative = res === 'failed';
       }
 
-      // Browser / preview mode: render in our single-slot Telegram-style floating popup queue
+      // Browser / preview mode (or native IPC fallback): render in our single-slot floating popup queue
       enqueueNotification({
         eventId,
         title,
@@ -1076,6 +1167,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         priority,
         actions: opts?.actions,
         onAction: opts?.onAction,
+        forceInApp: fellBackFromNative,
       });
     },
     [
@@ -1426,6 +1518,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       const ar = prefs.language === 'ar';
       await pushNotification(ar ? item.refAr || item.ref : item.ref, formatVerseBody(item.arabic, item.translation, prefs.ayahDisplayMode), 'ayah', true, {
         popupKind: 'ayah',
+        force: true,
       });
     },
     [data.preferences, pushNotification]
@@ -1437,6 +1530,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       const ar = prefs.language === 'ar';
       await pushNotification(ar ? item.refAr || item.ref : item.ref, formatVerseBody(item.arabic, item.translation, prefs.azkarDisplayMode), 'ayah', true, {
         popupKind: 'azkar',
+        force: true,
       });
     },
     [data.preferences, pushNotification]
@@ -1448,13 +1542,14 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       const ar = prefs.language === 'ar';
       await pushNotification(ar ? item.refAr || item.ref : item.ref, formatVerseBody(item.arabic, item.translation, prefs.duaaDisplayMode), 'ayah', true, {
         popupKind: 'duaa',
+        force: true,
       });
     },
     [data.preferences, pushNotification]
   );
 
   const sendFormattedReminder = useCallback(
-    async (kind: 'ayah' | 'azkar' | 'duaa', opts?: { eventId?: string; skipIfNativeScheduled?: boolean; timestamp?: string }) => {
+    async (kind: 'ayah' | 'azkar' | 'duaa', opts?: { eventId?: string; skipIfNativeScheduled?: boolean; timestamp?: string; force?: boolean }) => {
       const prefs = data.preferences;
       const ar = prefs.language === 'ar';
       if (kind === 'ayah') {
@@ -1477,6 +1572,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
             popupKind: 'ayah',
             timestamp: opts?.timestamp,
             skipIfNativeScheduled: opts?.skipIfNativeScheduled,
+            force: opts?.force,
           }
         );
       } else if (kind === 'azkar') {
@@ -1503,6 +1599,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
             popupKind: 'azkar',
             timestamp: opts?.timestamp,
             skipIfNativeScheduled: opts?.skipIfNativeScheduled,
+            force: opts?.force,
           }
         );
       } else {
@@ -1529,6 +1626,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
             popupKind: 'duaa',
             timestamp: opts?.timestamp,
             skipIfNativeScheduled: opts?.skipIfNativeScheduled,
+            force: opts?.force,
           }
         );
       }
@@ -1536,9 +1634,9 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     [allAyat, allAzkar, allDuaa, data.preferences, pushNotification]
   );
 
-  const triggerAyahNow = useCallback(() => sendFormattedReminder('ayah'), [sendFormattedReminder]);
-  const triggerAzkarNow = useCallback(() => sendFormattedReminder('azkar'), [sendFormattedReminder]);
-  const triggerDuaaNow = useCallback(() => sendFormattedReminder('duaa'), [sendFormattedReminder]);
+  const triggerAyahNow = useCallback(() => sendFormattedReminder('ayah', { force: true }), [sendFormattedReminder]);
+  const triggerAzkarNow = useCallback(() => sendFormattedReminder('azkar', { force: true }), [sendFormattedReminder]);
+  const triggerDuaaNow = useCallback(() => sendFormattedReminder('duaa', { force: true }), [sendFormattedReminder]);
 
   // Exact timestamp-based scheduler for prayers, tasks, evening review, and Ayah/Azkar/Duaa cadences.
   // Uses setTimeout pinned to the exact next due timestamp + 5-min sleep/wake catch-up + persistent dedupe.
@@ -1557,11 +1655,15 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     const todayFocusMin = data.sessions
       .filter((s) => s.date === todayISO && s.mode === 'focus')
       .reduce((acc, s) => acc + s.durationMin, 0);
-    const habitsDone = data.habits.filter((h) => h.completedDates.includes(todayISO)).length;
+    const dueHabitsToday = data.habits.filter(
+      (h) => (data.preferences.islamicMode || !h.spiritual) && isHabitScheduledOnDate(h, todayISO)
+    );
+    const habitsDone = dueHabitsToday.filter((h) => h.completedDates.includes(todayISO)).length;
     syncScheduleWithHost({
       preferences: data.preferences,
       prayers,
       tasks: data.tasks,
+      notes: quickNotes,
       ayahItems: allAyat,
       azkarItems: allAzkar,
       duaaItems: allDuaa,
@@ -1571,7 +1673,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       prayedToday: data.prayedByDate[todayISO] ?? [],
       todayFocusMin,
       habitsDone,
-      habitsTotal: data.habits.length,
+      habitsTotal: dueHabitsToday.length,
       shortBreakMin: data.pomodoroShortMin ?? 5,
       longBreakMin: data.pomodoroLongMin ?? 15,
     });
@@ -1764,6 +1866,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
               void sendFormattedReminder('duaa', {
                 eventId: evId,
                 timestamp: formatHHMM(now),
+                skipIfNativeScheduled: true,
               });
             }
             while (nextDuaaAtRef.current <= nowMs) {
@@ -1801,6 +1904,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     const viewOrder: ViewId[] = ['home', 'today', 'planner', 'tasks', 'pomodoro', 'habits', 'analytics', 'preferences'];
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        if (setupModalOpen) return;
         e.preventDefault();
         setCommandOpen((prev) => !prev);
         return;
@@ -1808,6 +1912,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       if (e.key === 'Escape') {
         setCommandOpen(false);
         setShortcutsOpen(false);
+        setQuickNotesOpen(false);
         setTaskDetailsId(null);
         setAddTaskModalOpen(false);
         setDailyReviewOpen(false);
@@ -1825,9 +1930,10 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
 
       const anyModalOpen =
-        commandOpen || addTaskModalOpen || Boolean(taskDetailsId) || dailyReviewOpen || Boolean(habitCalendarId) || setupModalOpen || shortcutsOpen;
+        commandOpen || addTaskModalOpen || Boolean(taskDetailsId) || dailyReviewOpen || Boolean(habitCalendarId) || setupModalOpen || shortcutsOpen || quickNotesOpen;
 
       if (e.key === '?') {
+        if (setupModalOpen) return;
         e.preventDefault();
         setShortcutsOpen((prev) => !prev);
         return;
@@ -1841,7 +1947,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       } else if (e.code === 'Space') {
         e.preventDefault();
         toggleTimerRunning();
-      } else if (lower === 't' && data.preferences.islamicMode) {
+      } else if (lower === 't' && data.preferences.islamicMode && data.preferences.showTasbih) {
         e.preventDefault();
         tapTasbihRef.current();
       } else if (e.key >= '1' && e.key <= '8') {
@@ -1859,19 +1965,21 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     habitCalendarId,
     setupModalOpen,
     shortcutsOpen,
+    quickNotesOpen,
     data.preferences.islamicMode,
+    data.preferences.showTasbih,
     openAddTaskModal,
     toggleTimerRunning,
   ]);
 
   const updatePreferences = useCallback((patch: Partial<PreferencesState>) => {
-    setData((prev) => {
-      const nextPrefs = { ...prev.preferences, ...patch };
-      if (patch.sidebarDefault) {
-        setSidebarCollapsed(patch.sidebarDefault === 'collapsed');
-      }
-      return { ...prev, preferences: nextPrefs };
-    });
+    setData((prev) => ({
+      ...prev,
+      preferences: { ...prev.preferences, ...patch },
+    }));
+    if (patch.sidebarDefault) {
+      setSidebarCollapsed(patch.sidebarDefault === 'collapsed');
+    }
   }, []);
 
   const switchThemeMode = useCallback((mode: 'dark' | 'light') => {
@@ -1899,6 +2007,11 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     const nextAr = (patch.language ?? data.preferences.language) === 'ar';
     showToast(nextAr ? 'تم الإعداد بنجاح — أهلاً بك في نظملي' : 'Setup complete — welcome to Nazmli');
   }, [data.preferences.language, showToast]);
+
+  const skipOnboarding = useCallback(() => {
+    setData((prev) => (prev.onboardingCompleted ? prev : { ...prev, onboardingCompleted: true }));
+    setSetupModalOpen(false);
+  }, []);
 
   const resetPreferences = useCallback(() => {
     setData((prev) => ({
@@ -1944,7 +2057,10 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
 
   const toggleTask = useCallback(
     (id: string) => {
+      let pendingEffect: { title: string; subtitle?: string; playCuePrefs?: PreferencesState } | null = null;
+      let queued = false;
       setData((prev) => {
+        pendingEffect = null;
         let xpDelta = 0;
         let completedTitle = '';
         let spawnedTask: TaskItem | null = null;
@@ -2003,20 +2119,28 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         const finalTasks = spawnedTask ? [spawnedTask, ...nextTasks] : nextTasks;
         if (xpDelta > 0 || spawnedTask) {
           const nextDate = spawnedTask ? (spawnedTask as TaskItem).dueDate : '';
-          showToast(
-            xpDelta > 0
-              ? ar ? 'تم إكمال المهمة · +25 XP' : 'Task completed · +25 XP'
-              : ar ? 'تم جدولة التكرار القادم' : 'Next occurrence scheduled',
-            'success',
-            spawnedTask
-              ? {
-                  subtitle: ar
-                    ? `التكرار القادم: ${nextDate}`
-                    : `Next occurrence scheduled for ${nextDate}`,
-                }
-              : undefined
-          );
-          if (xpDelta > 0) playVoiceCue('task-done', prev.preferences);
+          pendingEffect = {
+            title:
+              xpDelta > 0
+                ? ar ? 'تم إكمال المهمة · +25 XP' : 'Task completed · +25 XP'
+                : ar ? 'تم جدولة التكرار القادم' : 'Next occurrence scheduled',
+            subtitle: spawnedTask
+              ? ar
+                ? `التكرار القادم: ${nextDate}`
+                : `Next occurrence scheduled for ${nextDate}`
+              : undefined,
+            playCuePrefs: xpDelta > 0 ? prev.preferences : undefined,
+          };
+          if (!queued) {
+            queued = true;
+            queueMicrotask(() => {
+              const eff = pendingEffect;
+              pendingEffect = null;
+              if (!eff) return;
+              showToast(eff.title, 'success', eff.subtitle ? { subtitle: eff.subtitle } : undefined);
+              if (eff.playCuePrefs) playVoiceCue('task-done', eff.playCuePrefs);
+            });
+          }
         }
         return {
           ...prev,
@@ -2366,25 +2490,25 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     (taskIds?: string[]) => {
       const tomorrow = offsetDateISO(1);
       const today = getTodayISO();
-      let count = 0;
+      const targetIds = new Set(
+        data.tasks
+          .filter((t) => (taskIds ? taskIds.includes(t.id) : !t.completed && !t.failed && t.dueDate <= today))
+          .map((t) => t.id)
+      );
+      if (targetIds.size === 0) return;
       setData((prev) => ({
         ...prev,
-        tasks: prev.tasks.map((t) => {
-          const matches = taskIds ? taskIds.includes(t.id) : !t.completed && t.dueDate <= today;
-          if (!matches) return t;
-          count += 1;
-          return { ...t, dueDate: tomorrow, failed: false };
-        }),
+        tasks: prev.tasks.map((t) =>
+          targetIds.has(t.id) ? { ...t, dueDate: tomorrow, failed: false } : t
+        ),
       }));
-      if (count > 0) {
-        showToast(
-          isAr
-            ? `تم نقل ${count} مهام إلى الغد`
-            : `Moved ${count} task${count === 1 ? '' : 's'} to tomorrow`
-        );
-      }
+      showToast(
+        isAr
+          ? `تم نقل ${targetIds.size} مهام إلى الغد`
+          : `Moved ${targetIds.size} task${targetIds.size === 1 ? '' : 's'} to tomorrow`
+      );
     },
-    [isAr, showToast]
+    [data.tasks, isAr, showToast]
   );
 
   const toggleTaskSubtask = useCallback((taskId: string, subtaskId: string) => {
@@ -2467,7 +2591,19 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addHabit = useCallback(
-    (name: string, nameAr: string, category: TaskCategory, targetPerWeek: number, listId: string, spiritual = false) => {
+    (
+      name: string,
+      nameAr: string,
+      category: TaskCategory,
+      targetPerWeek: number,
+      listId: string,
+      spiritual = false,
+      scheduledDays?: number[]
+    ) => {
+      const normalizedDays = normalizeScheduledDays(scheduledDays);
+      const effectiveTarget = normalizedDays
+        ? normalizedDays.length
+        : Math.max(1, Math.min(7, targetPerWeek || 7));
       const uid = `h-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const habit: HabitItem = {
         id: uid,
@@ -2475,7 +2611,8 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         nameAr: nameAr || name,
         category,
         listId,
-        targetPerWeek,
+        targetPerWeek: effectiveTarget,
+        scheduledDays: normalizedDays,
         completedDates: [],
         spiritual,
       };
@@ -2485,10 +2622,49 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     [isAr, showToast]
   );
 
+  const updateHabitSchedule = useCallback(
+    (id: string, patch: { targetPerWeek?: number; scheduledDays?: number[] | null }) => {
+      setData((prev) => ({
+        ...prev,
+        habits: prev.habits.map((h) => {
+          if (h.id !== id) return h;
+          if (patch.scheduledDays === null) {
+            const nextTarget =
+              typeof patch.targetPerWeek === 'number'
+                ? Math.max(1, Math.min(7, patch.targetPerWeek))
+                : getHabitWeeklyTarget(h);
+            return { ...h, scheduledDays: undefined, targetPerWeek: nextTarget };
+          }
+          if (patch.scheduledDays !== undefined) {
+            const normalized = normalizeScheduledDays(patch.scheduledDays);
+            if (normalized) {
+              return { ...h, scheduledDays: normalized, targetPerWeek: normalized.length };
+            }
+            return {
+              ...h,
+              scheduledDays: undefined,
+              targetPerWeek: Math.max(1, Math.min(7, patch.targetPerWeek ?? h.targetPerWeek)),
+            };
+          }
+          if (typeof patch.targetPerWeek === 'number') {
+            return {
+              ...h,
+              scheduledDays: undefined,
+              targetPerWeek: Math.max(1, Math.min(7, patch.targetPerWeek)),
+            };
+          }
+          return h;
+        }),
+      }));
+    },
+    []
+  );
+
   const addHabitPresets = useCallback(
     (
       presets: Array<{ name: string; nameAr: string; category: TaskCategory; targetPerWeek: number; spiritual?: boolean }>,
-      listId: string
+      listId: string,
+      options?: { silent?: boolean }
     ) => {
       const existingKeys = new Set(
         data.habits.flatMap((h) => [h.name.trim().toLowerCase(), h.nameAr.trim().toLowerCase()])
@@ -2514,11 +2690,13 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
       });
       if (toAdd.length === 0) return 0;
       setData((prev) => ({ ...prev, habits: [...prev.habits, ...toAdd] }));
-      if (toAdd.length === 1) {
-        const one = toAdd[0];
-        showToast(isAr ? `تمت إضافة "${one.nameAr || one.name}"` : `Added "${one.name}"`);
-      } else {
-        showToast(isAr ? `تمت إضافة ${toAdd.length} عادات جاهزة` : `Added ${toAdd.length} preset habits`);
+      if (!options?.silent) {
+        if (toAdd.length === 1) {
+          const one = toAdd[0];
+          showToast(isAr ? `تمت إضافة "${one.nameAr || one.name}"` : `Added "${one.name}"`);
+        } else {
+          showToast(isAr ? `تمت إضافة ${toAdd.length} عادات جاهزة` : `Added ${toAdd.length} preset habits`);
+        }
       }
       return toAdd.length;
     },
@@ -2526,7 +2704,10 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
   );
 
   const toggleHabitDate = useCallback((id: string, date: string) => {
+    let pendingToasts: string[] = [];
+    let queued = false;
     setData((prev) => {
+      pendingToasts = [];
       let xpDelta = 0;
       let checkedHabitName = '';
       let checkedOnDate = false;
@@ -2579,11 +2760,19 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
             title: ar ? `إنجاز أسبوعي: ${m.labelAr}` : `Weekly milestone: ${m.labelEn}`,
             xp: m.xp,
           });
-          showToast(
-            ar ? `إنجاز أسبوعي: ${m.labelAr} · +${m.xp} XP` : `Weekly milestone: ${m.labelEn} · +${m.xp} XP`,
-            'level-up'
+          pendingToasts.push(
+            ar ? `إنجاز أسبوعي: ${m.labelAr} · +${m.xp} XP` : `Weekly milestone: ${m.labelEn} · +${m.xp} XP`
           );
         }
+      }
+
+      if (pendingToasts.length > 0 && !queued) {
+        queued = true;
+        queueMicrotask(() => {
+          const list = pendingToasts;
+          pendingToasts = [];
+          list.forEach((msg) => showToast(msg, 'level-up'));
+        });
       }
 
       return {
@@ -2669,14 +2858,25 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       const today = getTodayISO();
+      let pendingToastMsg: string | null = null;
+      let prayerToastQueued = false;
       setData((prev) => {
+        pendingToastMsg = null;
         const current = prev.prayedByDate[today] ?? [];
         const exists = current.includes(key);
         const nextList = exists ? current.filter((k) => k !== key) : [...current, key];
         const ar = prev.preferences.language === 'ar';
         const label = localizePrayerName(key, ar);
         if (!exists) {
-          showToast(ar ? `تم تسجيل صلاة ${label} · +10 XP` : `${label} prayer logged · +10 XP`);
+          pendingToastMsg = ar ? `تم تسجيل صلاة ${label} · +10 XP` : `${label} prayer logged · +10 XP`;
+          if (!prayerToastQueued) {
+            prayerToastQueued = true;
+            queueMicrotask(() => {
+              const msg = pendingToastMsg;
+              pendingToastMsg = null;
+              if (msg) showToast(msg);
+            });
+          }
         }
         return {
           ...prev,
@@ -2697,7 +2897,10 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
 
   const tapTasbih = useCallback(() => {
     playSubtleTick();
+    let pendingCuePrefs: PreferencesState | null = null;
+    let cueQueued = false;
     setData((prev) => {
+      pendingCuePrefs = null;
       const ar = prev.preferences.language === 'ar';
       const phrases = [...TASBIH_PHRASES, ...(prev.customDhikrPhrases ?? [])];
       const safeIdx = prev.tasbih.phraseIndex % phrases.length;
@@ -2707,7 +2910,15 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
         ? (phrases[safeIdx]?.ar ?? TASBIH_PHRASES[0].ar)
         : (phrases[safeIdx]?.en ?? TASBIH_PHRASES[0].en);
       if (xpBump > 0) {
-        playVoiceCue('tasbih-complete', prev.preferences);
+        pendingCuePrefs = prev.preferences;
+        if (!cueQueued) {
+          cueQueued = true;
+          queueMicrotask(() => {
+            const prefs = pendingCuePrefs;
+            pendingCuePrefs = null;
+            if (prefs) playVoiceCue('tasbih-complete', prefs);
+          });
+        }
       }
       return {
         ...prev,
@@ -3091,6 +3302,40 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
           });
         }
       } else if (
+        parsed.type === 'note-add' &&
+        'text' in parsed &&
+        typeof parsed.text === 'string'
+      ) {
+        addQuickNoteItem(parsed.text);
+      } else if (
+        parsed.type === 'note-toggle-pin' &&
+        'id' in parsed &&
+        typeof parsed.id === 'string'
+      ) {
+        toggleQuickNotePinItem(parsed.id);
+      } else if (
+        parsed.type === 'note-delete' &&
+        'id' in parsed &&
+        typeof parsed.id === 'string'
+      ) {
+        deleteQuickNoteItem(parsed.id);
+      } else if (
+        parsed.type === 'note-to-task' &&
+        'id' in parsed &&
+        typeof parsed.id === 'string'
+      ) {
+        const removed = deleteQuickNoteItem(parsed.id);
+        if (removed) {
+          const taskFields = buildTaskFromNoteText(removed.text);
+          addTask({
+            ...taskFields,
+            dueDate: todayISO,
+            durationMin: 30,
+            priority: 'medium',
+            category: 'personal',
+          });
+        }
+      } else if (
         parsed.type === 'prayer-toggle' &&
         'prayer' in parsed &&
         typeof parsed.prayer === 'string' &&
@@ -3183,6 +3428,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     updatePreferences,
     resetPreferences,
     completeOnboarding,
+    skipOnboarding,
     addTask,
     updateTask,
     toggleTask,
@@ -3202,6 +3448,7 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     addTaskSubtask,
     deleteTaskSubtask,
     addHabit,
+    updateHabitSchedule,
     addHabitPresets,
     toggleHabitDate,
     deleteHabit,
@@ -3230,6 +3477,8 @@ export function NazmliProvider({ children }: { children: React.ReactNode }) {
     deleteCustomDhikr,
     shortcutsOpen,
     setShortcutsOpen,
+    quickNotesOpen,
+    setQuickNotesOpen,
     setEveningReviewNote,
     markAllNotificationsRead,
     clearNotifications,

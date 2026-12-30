@@ -144,7 +144,9 @@ export function Sidebar() {
     { id: 'analytics', label: t.nav.analytics },
   ];
 
-  const tasbihQuickButton = data.preferences.islamicMode ? (
+  const showTasbih = data.preferences.islamicMode && data.preferences.showTasbih;
+
+  const tasbihQuickButton = showTasbih ? (
     <button
       type="button"
       onClick={handleTapTasbih}
@@ -349,8 +351,8 @@ export function Sidebar() {
         {/* Middle: Tasbih counter + Quick Access anchored at bottom of middle space */}
         {!isSidebarCollapsed && !compactContent ? (
           <div className="flex flex-col justify-between gap-2 flex-1 pt-2 border-t border-nz-outline-variant/60">
-            {/* Tasbih Widget (shown when Islamic Mode is enabled) */}
-            {data.preferences.islamicMode ? (
+            {/* Tasbih Widget (shown when Islamic Mode & Show Tasbih are enabled) */}
+            {showTasbih ? (
               <div className="p-2.5 rounded-[var(--nz-radius-md)] bg-nz-surface border border-nz-outline-variant/75 flex flex-col gap-1.5">
                 <div className="flex items-center justify-between gap-1">
                   <span className="font-label text-[11px] font-semibold text-nz-primary tracking-wider uppercase truncate">

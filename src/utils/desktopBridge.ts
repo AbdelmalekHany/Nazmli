@@ -45,15 +45,26 @@ export interface DesktopFocusTimerPayload {
   language: 'en' | 'ar';
 }
 
+export interface SyncedQuickNote {
+  id: string;
+  text: string;
+  createdAt: string;
+  updatedAt?: string;
+  pinned: boolean;
+}
+
 export interface DesktopSchedulePayload {
   enabled: boolean;
   desktopIslandEnabled: boolean;
+  desktopIslandDockTop?: boolean;
   desktopIslandCollapsedContent: PreferencesState['desktopIslandCollapsedContent'];
   islamicMode: boolean;
   language: 'en' | 'ar';
   theme: 'dark' | 'light';
   accentColor: string;
   bgColor: string;
+  secondaryColorMode?: 'auto' | 'custom';
+  secondaryColor?: string;
   quietHours: { enabled: boolean; start: string; end: string };
   prayerReminderMin: number | null;
   prayerSound: PreferencesState['prayerSound'];
@@ -96,6 +107,7 @@ export interface DesktopSchedulePayload {
     completed: boolean;
     failed?: boolean;
   }>;
+  notes?: SyncedQuickNote[];
   updatedAt: string;
 }
 
@@ -103,8 +115,12 @@ export interface DesktopIslandSnapshot {
   language: 'en' | 'ar' | '';
   theme: 'dark' | 'light' | '';
   islamicMode?: boolean;
+  dockTop?: boolean;
   collapsedContent?: PreferencesState['desktopIslandCollapsedContent'];
   accentColor: string;
+  bgColor?: string;
+  secondaryColorMode?: 'auto' | 'custom';
+  secondaryColor?: string;
   updatedAt: string;
   timer: DesktopFocusTimerPayload | null;
   prayers: PrayerSchedule | null;
@@ -125,6 +141,7 @@ export interface DesktopIslandSnapshot {
     completed: boolean;
     failed?: boolean;
   }>;
+  notes?: SyncedQuickNote[];
   notification: DesktopNotificationPayload | null;
   waitingCount: number;
 }
@@ -137,6 +154,10 @@ export type DesktopIslandAction =
   | { type: 'timer-mode'; mode: DesktopFocusTimerPayload['mode'] }
   | { type: 'task-complete'; taskId: string }
   | { type: 'task-add'; title: string }
+  | { type: 'note-add'; text: string }
+  | { type: 'note-toggle-pin'; id: string }
+  | { type: 'note-delete'; id: string }
+  | { type: 'note-to-task'; id: string }
   | { type: 'prayer-toggle'; prayer: PrayerKey }
   | { type: 'notification-dismiss'; id: string }
   | { type: 'notification-action'; id: string; actionId: string }
@@ -170,6 +191,8 @@ declare global {
           GetState?: () => Promise<string>;
           IslandAction?: (payloadJSON: string) => Promise<void>;
           SetIslandExpanded?: (expanded: boolean) => Promise<void>;
+          SetIslandDockTop?: (dockTop: boolean) => Promise<void>;
+          StartIslandDrag?: () => Promise<void>;
           MarkIslandMoved?: () => Promise<void>;
         };
         App?: {
@@ -460,6 +483,7 @@ export function syncScheduleWithHost(params: {
   habitsTotal?: number;
   shortBreakMin?: number;
   longBreakMin?: number;
+  notes?: SyncedQuickNote[];
 }) {
   if (typeof window === 'undefined') return;
   const azkarFiltered =
@@ -477,12 +501,15 @@ export function syncScheduleWithHost(params: {
   const payload: DesktopSchedulePayload = {
     enabled: params.preferences.notificationsEnabled,
     desktopIslandEnabled: params.preferences.desktopIslandEnabled,
+    desktopIslandDockTop: params.preferences.desktopIslandDockTop,
     desktopIslandCollapsedContent: params.preferences.desktopIslandCollapsedContent,
     islamicMode: params.preferences.islamicMode,
     language: params.preferences.language,
     theme: params.preferences.theme,
     accentColor: params.preferences.accentColor,
     bgColor: params.preferences.bgColor,
+    secondaryColorMode: params.preferences.secondaryColorMode,
+    secondaryColor: params.preferences.secondaryColor,
     quietHours: {
       enabled: params.preferences.quietHoursEnabled,
       start: params.preferences.quietHoursStart,
@@ -564,6 +591,7 @@ export function syncScheduleWithHost(params: {
       completed: t.completed,
       failed: t.failed,
     })),
+    notes: params.notes,
     updatedAt: new Date().toISOString(),
   };
 

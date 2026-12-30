@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { timeStringToMinutes, useNazmli } from '../../context/NazmliContext';
 import { CITY_COORDS, offsetDateISO } from '../../data/defaults';
+import { isHabitScheduledOnDate } from '../../utils/habits';
 import { formatCountdown, formatHijriDate } from '../../utils/prayerTimes';
 import { DaylightPrayersCard } from '../DaylightPrayersCard';
 import { Icon } from '../Icon';
@@ -115,10 +116,12 @@ export function HomeView() {
   const dailyFocusTarget = Math.max(1, data.preferences.dailyFocusTarget || 120);
   const focusTargetPct = Math.min(100, Math.round((todayFocusMin / dailyFocusTarget) * 100));
 
-  // Habits metrics
-  const habitsDoneToday = data.habits.filter((h) => h.completedDates.includes(todayISO)).length;
-  const habitsLeft = Math.max(0, data.habits.length - habitsDoneToday);
-  const habitsPct = data.habits.length > 0 ? Math.round((habitsDoneToday / data.habits.length) * 100) : 0;
+  // Habits metrics (count visible habits scheduled for today)
+  const visibleHabits = data.habits.filter((h) => data.preferences.islamicMode || !h.spiritual);
+  const habitsDueToday = visibleHabits.filter((h) => isHabitScheduledOnDate(h, todayISO));
+  const habitsDoneToday = habitsDueToday.filter((h) => h.completedDates.includes(todayISO)).length;
+  const habitsLeft = Math.max(0, habitsDueToday.length - habitsDoneToday);
+  const habitsPct = habitsDueToday.length > 0 ? Math.round((habitsDoneToday / habitsDueToday.length) * 100) : 0;
 
   const handleQuickAddTask = (e: React.FormEvent) => {
     e.preventDefault();
@@ -325,7 +328,7 @@ export function HomeView() {
       )}
 
       {/* Main Bento Layout matching Stitch Home */}
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.42fr)_minmax(350px,1fr)] gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.42fr)_minmax(350px,1fr)] gap-4 items-stretch">
         {/* LEFT COLUMN */}
         <div className="flex flex-col gap-4 min-w-0">
           {/* Unified Daylight & Prayers Card (shortcut to Today) */}
@@ -354,7 +357,7 @@ export function HomeView() {
               }
             }}
             aria-label={isAr ? 'خطة اليوم — فتح عرض اليوم' : "Today's Plan — Open Today view"}
-            className="group nz-card-glow cursor-pointer rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant/80 p-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
+            className="group nz-card-glow flex-1 flex flex-col cursor-pointer rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant/80 p-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
           >
             <div className="flex items-start justify-between gap-2 mb-4">
               <div className="flex items-start gap-3 min-w-0">
@@ -385,9 +388,9 @@ export function HomeView() {
             </div>
 
             {todayTasks.length === 0 ? (
-              <div className="relative overflow-hidden py-8 px-4 text-center flex flex-col items-center gap-3">
+              <div className="relative flex-1 pb-3 py-8 px-4 text-center flex flex-col items-center justify-center gap-3">
                 <div
-                  className="pointer-events-none absolute -top-6 inset-x-0 h-28 bg-[radial-gradient(ellipse_55%_80%_at_50%_0%,rgba(var(--nz-accent-rgb),0.12),transparent_72%)]"
+                  className="pointer-events-none absolute top-1 inset-x-0 h-28 bg-[radial-gradient(ellipse_42%_44%_at_50%_46%,rgba(var(--nz-accent-rgb),0.11)_0%,rgba(var(--nz-accent-rgb),0.035)_52%,transparent_100%)]"
                   aria-hidden="true"
                 />
 
@@ -406,9 +409,10 @@ export function HomeView() {
                 </div>
               </div>
             ) : (
-              <div className="relative flex flex-col ps-7">
-                {/* Vertical connector line with gentle traveling shimmer */}
-                <div className="absolute start-[10.5px] top-3 bottom-3 w-[1.5px] bg-nz-outline-variant/65 nz-spine-flow" aria-hidden="true" />
+              <div className="flex-1 pb-3">
+                <div className="relative flex flex-col ps-7">
+                  {/* Vertical connector line with gentle traveling shimmer */}
+                  <div className="absolute start-[10.5px] top-3 bottom-3 w-[1.5px] bg-nz-outline-variant/65 nz-spine-flow" aria-hidden="true" />
 
                 {todayTasks.map((task, idx) => {
                   const isActive = task.id === firstActiveId && !task.completed;
@@ -471,12 +475,12 @@ export function HomeView() {
                             toggleTask(task.id);
                           }}
                           aria-label={task.completed ? 'Mark task incomplete' : 'Mark task complete'}
-                          className={`nz-dot-glow absolute -start-[26px] w-[18px] h-[18px] rounded-full flex items-center justify-center border ${
+                          className={`nz-dot-glow absolute -start-[26px] w-[18px] h-[18px] rounded-full flex items-center justify-center border transition-all duration-200 hover:scale-115 active:scale-95 ${
                             isActive
                               ? 'top-[13px] bg-nz-primary border-nz-primary text-nz-on-primary nz-active-node-pulse nz-dot-checked-glow'
                               : task.completed
                                 ? 'top-[11px] bg-nz-primary/20 border-nz-primary text-nz-primary nz-dot-checked-glow'
-                                : 'top-[11px] bg-nz-surface border-nz-outline text-transparent hover:border-nz-primary'
+                                : 'top-[11px] bg-nz-surface border-nz-outline text-transparent hover:border-nz-primary hover:bg-nz-primary/12'
                           }`}
                         >
                           {task.completed ? (
@@ -487,12 +491,12 @@ export function HomeView() {
                         </button>
 
                         <div
-                          className={`relative rounded-[var(--nz-radius)] px-3.5 transition-colors ${
+                          className={`relative rounded-[var(--nz-radius)] px-3.5 border transition-all duration-200 ${
                             isActive
-                              ? 'py-3 border border-nz-primary/45 bg-nz-surface/95 shadow-[0_6px_18px_-14px_rgba(var(--nz-accent-rgb),0.55)]'
+                              ? 'py-3 border-nz-primary/45 bg-nz-surface/95 shadow-[0_6px_18px_-14px_rgba(var(--nz-accent-rgb),0.55)] hover:border-nz-primary/70 hover:bg-nz-surface hover:shadow-[inset_0_1px_0_var(--nz-spec-rim-strong),0_10px_24px_-12px_rgba(var(--nz-accent-rgb),0.55)]'
                               : task.completed
-                                ? 'py-2.5 hover:bg-nz-surface/55 opacity-65 hover:opacity-90'
-                                : 'py-2.5 hover:bg-nz-surface/65'
+                                ? 'py-2.5 border-transparent hover:border-nz-outline-variant/65 hover:bg-nz-surface/75 hover:translate-x-0.5 rtl:hover:-translate-x-0.5 opacity-70 hover:opacity-100'
+                                : 'py-2.5 border-transparent hover:border-nz-primary/25 hover:bg-nz-surface/85 hover:translate-x-0.5 rtl:hover:-translate-x-0.5 hover:shadow-[inset_0_1px_0_var(--nz-spec-rim)]'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -578,6 +582,7 @@ export function HomeView() {
                     </div>
                   );
                 })}
+                </div>
               </div>
             )}
 
@@ -586,7 +591,7 @@ export function HomeView() {
               onSubmit={handleQuickAddTask}
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}
-              className="mt-3 pt-3 border-t border-nz-outline-variant/55"
+              className="mt-auto pt-3 border-t border-nz-outline-variant/55"
             >
               <div className="group/quick flex items-center gap-2 rounded-[var(--nz-radius)] border border-transparent bg-nz-surface/40 px-2.5 py-1.5 transition-all duration-150 hover:bg-nz-surface/70 hover:border-nz-outline-variant/65 focus-within:bg-nz-surface focus-within:border-nz-primary/60 focus-within:ring-2 focus-within:ring-nz-primary/20">
                 <Icon
@@ -785,7 +790,7 @@ export function HomeView() {
           {/* Unified 2x2 KPI Summary Block — calm hairline dividers, single surface */}
           <section
             aria-label={isAr ? 'ملخص اليوم' : 'Today at a glance'}
-            className="grid grid-cols-2 rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant/80 overflow-hidden"
+            className="grid grid-cols-2 rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant/80 overflow-hidden transition-all duration-250 hover:border-nz-primary/35 hover:shadow-[0_12px_30px_-16px_rgba(var(--nz-accent-rgb),0.28)]"
           >
             {/* Quadrant 1: Completed -> Tasks */}
             <div
@@ -798,7 +803,7 @@ export function HomeView() {
                   setActiveView('tasks');
                 }
               }}
-              className="group cursor-pointer min-w-0 min-h-[108px] border-b border-e border-nz-outline-variant/55 p-4 flex flex-col justify-between gap-2 transition-all duration-200 hover:bg-nz-surface/85 hover:shadow-[inset_0_0_0_1px_rgba(var(--nz-accent-rgb),0.22)] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-nz-primary"
+              className="group nz-kpi-cell cursor-pointer min-w-0 min-h-[108px] border-b border-e border-nz-outline-variant/55 p-4 flex flex-col justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-nz-primary"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 font-label text-[12px] font-medium text-nz-on-surface-variant group-hover:text-nz-on-surface transition-colors truncate">
@@ -809,10 +814,10 @@ export function HomeView() {
                     className="text-nz-outline group-hover:text-nz-primary shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
                   />
                 </span>
-                <Icon name="check_circle" size={15} className="text-nz-primary/80 group-hover:text-nz-primary shrink-0 transition-colors" />
+                <Icon name="check_circle" size={15} className="text-nz-primary/80 group-hover:text-nz-primary shrink-0 transition-all duration-200 group-hover:scale-110" />
               </div>
               <div className="flex items-baseline justify-between gap-2 min-w-0">
-                <span className="font-display text-[28px] sm:text-[30px] font-bold leading-none text-nz-on-surface tabular-nums">
+                <span className="font-display text-[28px] sm:text-[30px] font-bold leading-none text-nz-on-surface tabular-nums origin-start transition-transform duration-200 group-hover:scale-[1.03]">
                   {completedTodayCount}
                 </span>
                 <span className="font-mono text-[11.5px] text-nz-on-surface-variant tabular-nums shrink-0">
@@ -843,7 +848,7 @@ export function HomeView() {
                   setActiveView('tasks');
                 }
               }}
-              className="group cursor-pointer min-w-0 min-h-[108px] border-b border-nz-outline-variant/55 p-4 flex flex-col justify-between gap-2 transition-all duration-200 hover:bg-nz-surface/85 hover:shadow-[inset_0_0_0_1px_rgba(var(--nz-gold-rgb),0.24)] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold"
+              className="group nz-kpi-cell-gold cursor-pointer min-w-0 min-h-[108px] border-b border-nz-outline-variant/55 p-4 flex flex-col justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 font-label text-[12px] font-medium text-nz-on-surface-variant group-hover:text-nz-on-surface transition-colors truncate">
@@ -854,10 +859,10 @@ export function HomeView() {
                     className="text-nz-outline group-hover:text-gold shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
                   />
                 </span>
-                <Icon name="clock" size={15} className="text-gold/80 group-hover:text-gold shrink-0 transition-colors" />
+                <Icon name="clock" size={15} className="text-gold/80 group-hover:text-gold shrink-0 transition-all duration-200 group-hover:scale-110" />
               </div>
               <div className="flex items-baseline justify-between gap-2 min-w-0">
-                <span className="font-display text-[28px] sm:text-[30px] font-bold leading-none text-nz-on-surface tabular-nums">
+                <span className="font-display text-[28px] sm:text-[30px] font-bold leading-none text-nz-on-surface tabular-nums origin-start transition-transform duration-200 group-hover:scale-[1.03]">
                   {pendingToday.length}
                 </span>
                 {pendingToday.length > 0 && highTodayCount > 0 && (
@@ -888,7 +893,7 @@ export function HomeView() {
                   setActiveView('pomodoro');
                 }
               }}
-              className="group cursor-pointer min-w-0 min-h-[108px] border-e border-nz-outline-variant/55 p-4 flex flex-col justify-between gap-2 transition-all duration-200 hover:bg-nz-surface/85 hover:shadow-[inset_0_0_0_1px_rgba(var(--nz-accent-rgb),0.22)] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-nz-primary"
+              className="group nz-kpi-cell cursor-pointer min-w-0 min-h-[108px] border-e border-nz-outline-variant/55 p-4 flex flex-col justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-nz-primary"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 font-label text-[12px] font-medium text-nz-on-surface-variant group-hover:text-nz-on-surface transition-colors truncate">
@@ -899,10 +904,10 @@ export function HomeView() {
                     className="text-nz-outline group-hover:text-nz-primary shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
                   />
                 </span>
-                <Icon name="timer" size={15} className="text-nz-primary/80 group-hover:text-nz-primary shrink-0 transition-colors" />
+                <Icon name="timer" size={15} className="text-nz-primary/80 group-hover:text-nz-primary shrink-0 transition-all duration-200 group-hover:scale-110" />
               </div>
               <div className="flex items-baseline justify-between gap-2 min-w-0">
-                <span className="font-display text-[28px] sm:text-[30px] font-bold leading-none text-nz-on-surface tabular-nums">
+                <span className="font-display text-[28px] sm:text-[30px] font-bold leading-none text-nz-on-surface tabular-nums origin-start transition-transform duration-200 group-hover:scale-[1.03]">
                   {todayFocusMin}{isAr ? 'د' : 'm'}
                 </span>
                 <span className="font-mono text-[11.5px] text-nz-on-surface-variant tabular-nums shrink-0">
@@ -933,7 +938,7 @@ export function HomeView() {
                   setActiveView('habits');
                 }
               }}
-              className="group cursor-pointer min-w-0 min-h-[108px] p-4 flex flex-col justify-between gap-2 transition-all duration-200 hover:bg-nz-surface/85 hover:shadow-[inset_0_0_0_1px_rgba(var(--nz-gold-rgb),0.24)] focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold"
+              className="group nz-kpi-cell-gold cursor-pointer min-w-0 min-h-[108px] p-4 flex flex-col justify-between gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1 font-label text-[12px] font-medium text-nz-on-surface-variant group-hover:text-nz-on-surface transition-colors truncate">
@@ -944,21 +949,25 @@ export function HomeView() {
                     className="text-nz-outline group-hover:text-gold shrink-0 transition-all duration-200 group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5"
                   />
                 </span>
-                <Icon name="spa" size={15} className="text-gold/80 group-hover:text-gold shrink-0 transition-colors" />
+                <Icon name="spa" size={15} className="text-gold/80 group-hover:text-gold shrink-0 transition-all duration-200 group-hover:scale-110" />
               </div>
               <div className="flex items-baseline justify-between gap-2 min-w-0">
-                <span className="font-display text-[28px] sm:text-[30px] font-bold leading-none text-nz-on-surface tabular-nums">
-                  {data.habits.length === 0 ? '0' : `${habitsDoneToday}/${data.habits.length}`}
+                <span className="font-display text-[28px] sm:text-[30px] font-bold leading-none text-nz-on-surface tabular-nums origin-start transition-transform duration-200 group-hover:scale-[1.03]">
+                  {habitsDueToday.length === 0 ? '0' : `${habitsDoneToday}/${habitsDueToday.length}`}
                 </span>
-                {data.habits.length > 0 && (
+                {habitsDueToday.length > 0 && (
                   <span className="font-label text-[11.5px] text-nz-on-surface-variant tabular-nums shrink-0">
                     {isAr ? `${habitsLeft} متبقية` : `${habitsLeft} left`}
                   </span>
                 )}
               </div>
-              {data.habits.length === 0 ? (
+              {visibleHabits.length === 0 ? (
                 <div className="min-h-[16px] flex items-center font-body text-[11.5px] text-nz-on-surface-variant leading-none truncate">
                   {isAr ? 'ابدأ عادة يومية جديدة' : 'Start a daily habit'}
+                </div>
+              ) : habitsDueToday.length === 0 ? (
+                <div className="min-h-[16px] flex items-center font-body text-[11.5px] text-nz-on-surface-variant leading-none truncate">
+                  {isAr ? 'يوم راحة من العادات' : 'Rest day today'}
                 </div>
               ) : (
                 <div className="min-h-[16px] flex items-center gap-2">
@@ -988,7 +997,7 @@ export function HomeView() {
               }
             }}
             aria-label={isAr ? 'الزخم والتقدم — فتح التحليلات' : 'Momentum — Open Analytics'}
-            className="group nz-card-glow-gold cursor-pointer relative overflow-hidden rounded-[var(--nz-radius-md)] bg-gradient-to-br from-gold/[0.08] via-nz-surface-low to-nz-surface-low border border-gold/28 p-5 flex flex-col gap-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            className="group nz-card-glow-gold flex-1 cursor-pointer relative overflow-hidden rounded-[var(--nz-radius-md)] bg-gradient-to-br from-gold/[0.08] via-nz-surface-low to-nz-surface-low border border-gold/28 p-5 flex flex-col justify-between gap-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
           >
             <RosetteWatermark className="absolute -bottom-10 -end-8 w-36 h-36 text-gold opacity-[0.07] transition-opacity duration-300 group-hover:opacity-[0.13]" />
 
@@ -1028,7 +1037,7 @@ export function HomeView() {
                   <div key={d.iso} className="flex flex-col items-center gap-1">
                     <span className="font-label text-[10.5px] text-nz-on-surface-variant">{d.label}</span>
                     <div
-                      className={`w-6 h-6 rounded-full flex items-center justify-center border transition-all ${
+                      className={`w-6 h-6 rounded-full flex items-center justify-center border transition-transform duration-200 group-hover:scale-[1.04] hover:!scale-115 ${
                         d.done
                           ? 'bg-nz-primary border-nz-primary text-nz-on-primary shadow-[0_0_10px_rgba(var(--nz-accent-rgb),0.25)]'
                           : d.isToday
@@ -1097,7 +1106,7 @@ export function HomeView() {
                       <span
                         key={reward.level}
                         title={`${isAr ? reward.labelAr : reward.label} · ${isAr ? `المستوى ${reward.level}` : `Lv. ${reward.level}`}`}
-                        className={`inline-flex items-center justify-center w-6 h-6 rounded-full border transition-colors ${
+                        className={`inline-flex items-center justify-center w-6 h-6 rounded-full border transition-all duration-200 group-hover:scale-[1.04] hover:!scale-115 ${
                           unlocked
                             ? 'border-gold/45 bg-gold/14 text-gold'
                             : 'border-nz-outline-variant/65 bg-nz-surface/60 text-nz-on-surface-variant/60'
@@ -1116,10 +1125,10 @@ export function HomeView() {
 
       <section
         aria-label={isAr ? 'إعدادات الجزيرة العائمة' : 'Desktop Island settings'}
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[var(--nz-radius-md)] border border-nz-outline-variant/80 bg-nz-surface-low px-3 py-2.5"
+        className="group nz-card-glow flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[var(--nz-radius-md)] border border-nz-outline-variant/80 bg-nz-surface-low px-3 py-2.5"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <span className="w-8 h-8 rounded-[var(--nz-radius-sm)] bg-nz-primary/10 border border-nz-primary/20 flex items-center justify-center text-nz-primary shrink-0">
+          <span className="w-8 h-8 rounded-[var(--nz-radius-sm)] bg-nz-primary/10 border border-nz-primary/20 flex items-center justify-center text-nz-primary shrink-0 transition-colors duration-200 group-hover:bg-nz-primary/18 group-hover:border-nz-primary/40">
             <Icon name="notifications" size={15} />
           </span>
           <div className="min-w-0">
@@ -1127,7 +1136,7 @@ export function HomeView() {
               {isAr ? 'الجزيرة العائمة' : 'Desktop Island'}
             </h2>
             <p className="font-body text-[11px] text-nz-on-surface-variant truncate">
-              {isAr ? 'التركيز والصلوات والمهام عند تمرير المؤشر' : 'Focus, prayers, and tasks on hover'}
+              {isAr ? 'التركيز والصلوات والمهام والملاحظات عند تمرير المؤشر' : 'Focus, prayers, tasks, and notes on hover'}
             </p>
           </div>
         </div>

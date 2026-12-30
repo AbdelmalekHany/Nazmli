@@ -1738,7 +1738,7 @@ export class NazmliAssistantEngine {
       const t = this.referencedTask(m[1]);
       const n = Number(m[2]);
       if (!t) return true;
-      if (t.completed || n < 2 || n > 8) {
+      if (t.completed || t.failed || n < 2 || n > 8) {
         this.say(
           "bot",
           this.sayText(

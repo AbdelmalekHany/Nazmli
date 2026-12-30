@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  ArrowUpRight,
   Bell,
   Check,
   ChevronUp,
@@ -24,17 +25,33 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
+  Star,
+  StickyNote,
   Sun,
   SunMedium,
   Sunset,
+  Trash2,
   X,
 } from 'lucide-react';
 import './DesktopIslandWindow.css';
 import { RosetteWatermark } from './RosetteWatermark';
 import { useNazmli } from '../context/NazmliContext';
 import { DEFAULT_PREFERENCES } from '../data/defaults';
+import { isHabitScheduledOnDate } from '../utils/habits';
 import { calculatePrayerTimes } from '../utils/prayerTimes';
-import { resolveThemeTokens } from '../utils/theme';
+import {
+  addQuickNoteItem,
+  buildTaskFromNoteText,
+  computeTextareaRows,
+  deleteQuickNoteItem,
+  formatNoteTimestamp,
+  loadQuickNotesStore,
+  sortQuickNotes,
+  subscribeQuickNotes,
+  toggleQuickNotePinItem,
+  type QuickNoteItem,
+} from '../utils/quickNotes';
+import { applyThemeTokensToRoot, resolveThemeTokens } from '../utils/theme';
 import type {
   DesktopFocusTimerPayload,
   DesktopIslandAction,
@@ -44,11 +61,13 @@ import type {
 import type { AppDataState, DesktopIslandCollapsedContent, PrayerKey, PrayerSchedule } from '../types/nazmli';
 
 const ANIMATION_MS = 380;
+const HOVER_OPEN_DELAY_MS = 320;
 const HOVER_EXIT_DELAY_MS = 300;
 const COLLAPSE_REOPEN_COOLDOWN_MS = 550;
+const DRAG_REOPEN_COOLDOWN_MS = 500;
 const STORAGE_KEY = 'nazmli_desktop_state_v2';
 
-type IslandTab = 'focus' | 'prayers' | 'tasks' | 'alerts';
+type IslandTab = 'focus' | 'prayers' | 'tasks' | 'notes' | 'alerts';
 type IslandDragState = {
   pointerId: number;
   startScreenX: number;
@@ -157,8 +176,10 @@ function sortedOpenTasks(tasks: DesktopIslandSnapshot['tasks']) {
     .filter((task) => !task.completed && !task.failed)
     .slice()
     .sort((a, b) => {
-      const aTime = Date.parse(`${a.dueDate}T${a.startTime || '23:59'}:00`);
-      const bTime = Date.parse(`${b.dueDate}T${b.startTime || '23:59'}:00`);
+      const aRaw = Date.parse(`${a.dueDate}T${a.startTime || '23:59'}:00`);
+      const bRaw = Date.parse(`${b.dueDate}T${b.startTime || '23:59'}:00`);
+      const aTime = Number.isFinite(aRaw) ? aRaw : Number.MAX_SAFE_INTEGER;
+      const bTime = Number.isFinite(bRaw) ? bRaw : Number.MAX_SAFE_INTEGER;
       return aTime - bTime;
     });
 }
@@ -331,10 +352,12 @@ function DesktopIslandCore({
   const inputFocusedRef = useRef(false);
   const surfaceRef = useRef<HTMLElement | null>(null);
   const islandDragRef = useRef<IslandDragState | null>(null);
+  const nativeDragStartedRef = useRef(false);
   const dragFrameRef = useRef<number | null>(null);
   const pendingDragPosRef = useRef<{ x: number; y: number } | null>(null);
   const collapseCooldownUntilRef = useRef<number>(0);
   const regionTimeoutRef = useRef<number | null>(null);
+  const hoverOpenTimeoutRef = useRef<number | null>(null);
   const hoverCloseTimeoutRef = useRef<number | null>(null);
   const openFrameRef = useRef<number | null>(null);
   const openingRef = useRef(false);
@@ -350,6 +373,15 @@ function DesktopIslandCore({
 
   const isAr = snapshot?.language === 'ar';
   const islamicMode = snapshot?.islamicMode !== false;
+  const dockTop = Boolean(snapshot?.dockTop);
+
+  useEffect(() => {
+    if (mode === 'native') {
+      void window.go?.main?.DesktopIslandBridge?.SetIslandDockTop?.(dockTop);
+    } else if (dockTop) {
+      setOffset((prev) => (prev.y === 0 ? prev : { ...prev, y: 0 }));
+    }
+  }, [dockTop, mode]);
 
   const tabs = useMemo<Array<{ id: IslandTab; label: string; icon: ReactNode }>>(() => {
     const items: Array<{ id: IslandTab; label: string; icon: ReactNode }> = [
@@ -360,6 +392,7 @@ function DesktopIslandCore({
     }
     items.push(
       { id: 'tasks', label: isAr ? 'المهام' : 'Tasks', icon: <ListChecks aria-hidden="true" /> },
+      { id: 'notes', label: isAr ? 'ملاحظات' : 'Notes', icon: <StickyNote aria-hidden="true" /> },
       { id: 'alerts', label: isAr ? 'التنبيهات' : 'Alerts', icon: <Bell aria-hidden="true" /> }
     );
     return items;
@@ -376,9 +409,9 @@ function DesktopIslandCore({
   }, [snapshot?.collapsedContent]);
 
   const rawCollapsedChoice: DesktopIslandCollapsedContent =
-    pillModeOverride ?? snapshot?.collapsedContent ?? (islamicMode ? 'next-prayer' : 'focus');
+    pillModeOverride ?? snapshot?.collapsedContent ?? (islamicMode ? 'next-prayer' : 'clock');
   const effectiveCollapsedChoice: DesktopIslandCollapsedContent =
-    rawCollapsedChoice === 'next-prayer' && !islamicMode ? 'focus' : rawCollapsedChoice;
+    rawCollapsedChoice === 'next-prayer' && !islamicMode ? 'clock' : rawCollapsedChoice;
 
   const lastSyncedModeRef = useRef<DesktopIslandCollapsedContent>(effectiveCollapsedChoice);
   useEffect(() => {
@@ -390,6 +423,10 @@ function DesktopIslandCore({
 
   const selectTabWithDirection = useCallback(
     (nextTab: IslandTab) => {
+      if (nextTab !== 'tasks' && nextTab !== 'notes') {
+        inputFocusedRef.current = false;
+        setInputFocused(false);
+      }
       setActiveTab((prev) => {
         if (prev === nextTab) return prev;
         const prevIdx = tabs.findIndex((t) => t.id === prev);
@@ -472,7 +509,15 @@ function DesktopIslandCore({
     });
   }, []);
 
+  const clearHoverOpen = useCallback(() => {
+    if (hoverOpenTimeoutRef.current !== null) {
+      window.clearTimeout(hoverOpenTimeoutRef.current);
+      hoverOpenTimeoutRef.current = null;
+    }
+  }, []);
+
   const openIsland = useCallback(() => {
+    clearHoverOpen();
     if (hoverCloseTimeoutRef.current !== null) {
       window.clearTimeout(hoverCloseTimeoutRef.current);
       hoverCloseTimeoutRef.current = null;
@@ -488,8 +533,13 @@ function DesktopIslandCore({
       openingRef.current = true;
       void onNativeExpandedChange(true).then((updated) => {
         openingRef.current = false;
-        if (!updated || openAbortRef.current || Date.now() < collapseCooldownUntilRef.current) {
-          if (updated && openAbortRef.current) {
+        if (
+          !updated ||
+          openAbortRef.current ||
+          islandDragRef.current !== null ||
+          Date.now() < collapseCooldownUntilRef.current
+        ) {
+          if (updated) {
             void onNativeExpandedChange(false);
           }
           return;
@@ -499,11 +549,36 @@ function DesktopIslandCore({
       return;
     }
     revealExpanded();
-  }, [mode, onNativeExpandedChange, revealExpanded]);
+  }, [clearHoverOpen, mode, onNativeExpandedChange, revealExpanded]);
+
+  const scheduleHoverOpen = useCallback(() => {
+    if (
+      expandedRef.current ||
+      islandDragRef.current !== null ||
+      openingRef.current ||
+      Date.now() < collapseCooldownUntilRef.current
+    ) {
+      return;
+    }
+    if (hoverOpenTimeoutRef.current !== null) return;
+    hoverOpenTimeoutRef.current = window.setTimeout(() => {
+      hoverOpenTimeoutRef.current = null;
+      if (
+        expandedRef.current ||
+        islandDragRef.current !== null ||
+        !pointerInsideRef.current ||
+        Date.now() < collapseCooldownUntilRef.current
+      ) {
+        return;
+      }
+      openIsland();
+    }, HOVER_OPEN_DELAY_MS);
+  }, [openIsland]);
 
   const collapseIsland = useCallback(
     (force = false) => {
       if (!force && (pinnedRef.current || inputFocusedRef.current)) return;
+      clearHoverOpen();
       openAbortRef.current = true;
       if (openFrameRef.current !== null) {
         window.cancelAnimationFrame(openFrameRef.current);
@@ -512,6 +587,14 @@ function DesktopIslandCore({
       if (force) {
         collapseCooldownUntilRef.current = Date.now() + COLLAPSE_REOPEN_COOLDOWN_MS;
         setPinned(false);
+        inputFocusedRef.current = false;
+        setInputFocused(false);
+        if (
+          document.activeElement instanceof HTMLElement &&
+          surfaceRef.current?.contains(document.activeElement)
+        ) {
+          document.activeElement.blur();
+        }
       }
       expandedRef.current = false;
       setExpanded(false);
@@ -553,9 +636,16 @@ function DesktopIslandCore({
     }, HOVER_EXIT_DELAY_MS);
   }, [collapseIsland, mode, pointerIsOverSurface]);
 
+  useEffect(() => {
+    if (!inputFocused && expandedRef.current && !pinnedRef.current && !pointerInsideRef.current) {
+      scheduleHoverCollapse();
+    }
+  }, [inputFocused, scheduleHoverCollapse]);
+
   useEffect(
     () => () => {
       if (regionTimeoutRef.current !== null) window.clearTimeout(regionTimeoutRef.current);
+      if (hoverOpenTimeoutRef.current !== null) window.clearTimeout(hoverOpenTimeoutRef.current);
       if (hoverCloseTimeoutRef.current !== null) window.clearTimeout(hoverCloseTimeoutRef.current);
       if (openFrameRef.current !== null) window.cancelAnimationFrame(openFrameRef.current);
       if (dragFrameRef.current !== null) window.cancelAnimationFrame(dragFrameRef.current);
@@ -581,47 +671,34 @@ function DesktopIslandCore({
   }, [collapseIsland, expanded, modeMenuOpen]);
 
   const startIslandDrag = useCallback(
-    async (event: ReactPointerEvent<HTMLElement>) => {
+    (event: ReactPointerEvent<HTMLElement>) => {
       if (event.button !== 0 || !event.isPrimary) return;
-      if (event.target instanceof Element && event.target.closest('button, input')) return;
+      if (event.target instanceof Element && event.target.closest('button, input, textarea')) return;
 
+      // Immediately cancel any pending hover-expand so grabbing the minimized pill never pops it open.
+      clearHoverOpen();
+      openAbortRef.current = true;
       event.preventDefault();
-      event.currentTarget.setPointerCapture(event.pointerId);
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // ignore synthetic pointer events without active capture
+      }
 
-      const drag: IslandDragState = {
+      nativeDragStartedRef.current = false;
+      islandDragRef.current = {
         pointerId: event.pointerId,
         startScreenX: event.screenX,
         startScreenY: event.screenY,
         startWindowX: null,
         startWindowY: null,
         startOffsetX: offset.x,
-        startOffsetY: offset.y,
+        startOffsetY: dockTop ? 0 : offset.y,
         moved: false,
       };
-      islandDragRef.current = drag;
       setIsDragging(true);
-
-      if (mode === 'native') {
-        const markMoved = window.go?.main?.DesktopIslandBridge?.MarkIslandMoved;
-        const getPosition = window.runtime?.WindowGetPosition;
-        if (!markMoved || !getPosition || !window.runtime?.WindowSetPosition) {
-          islandDragRef.current = null;
-          setIsDragging(false);
-          return;
-        }
-        try {
-          const [, position] = await Promise.all([markMoved(), getPosition()]);
-          if (islandDragRef.current === drag) {
-            drag.startWindowX = position.x;
-            drag.startWindowY = position.y;
-          }
-        } catch {
-          islandDragRef.current = null;
-          setIsDragging(false);
-        }
-      }
     },
-    [mode, offset.x, offset.y]
+    [clearHoverOpen, dockTop, offset.x, offset.y]
   );
 
   const moveIsland = useCallback(
@@ -636,30 +713,35 @@ function DesktopIslandCore({
       if (!drag.moved) return;
 
       if (mode === 'native') {
-        const setPosition = window.runtime?.WindowSetPosition;
-        if (drag.startWindowX === null || drag.startWindowY === null || !setPosition) return;
-        pendingDragPosRef.current = {
-          x: Math.round(drag.startWindowX + dx),
-          y: Math.round(drag.startWindowY + dy),
-        };
-        if (dragFrameRef.current === null) {
-          dragFrameRef.current = window.requestAnimationFrame(() => {
-            dragFrameRef.current = null;
-            const pos = pendingDragPosRef.current;
-            pendingDragPosRef.current = null;
-            if (pos) window.runtime?.WindowSetPosition?.(pos.x, pos.y);
-          });
+        if (!nativeDragStartedRef.current) {
+          nativeDragStartedRef.current = true;
+          const startNative = window.go?.main?.DesktopIslandBridge?.StartIslandDrag;
+          if (startNative) {
+            void startNative();
+          } else {
+            void window.go?.main?.DesktopIslandBridge?.MarkIslandMoved?.();
+          }
         }
-      } else {
-        const maxX = Math.max(0, (window.innerWidth - 404) / 2);
-        const maxY = Math.max(0, window.innerHeight - 332);
-        setOffset({
-          x: Math.max(-maxX, Math.min(maxX, drag.startOffsetX + dx)),
-          y: Math.max(0, Math.min(maxY, drag.startOffsetY + dy)),
+        return;
+      }
+
+      const maxX = Math.max(0, (window.innerWidth - 404) / 2);
+      const maxY = dockTop ? 0 : Math.max(0, window.innerHeight - 332);
+      const nextX = Math.max(-maxX, Math.min(maxX, drag.startOffsetX + dx));
+      const nextY = dockTop ? 0 : Math.max(0, Math.min(maxY, drag.startOffsetY + dy));
+      pendingDragPosRef.current = { x: nextX, y: nextY };
+      if (dragFrameRef.current === null) {
+        dragFrameRef.current = window.requestAnimationFrame(() => {
+          dragFrameRef.current = null;
+          const pos = pendingDragPosRef.current;
+          if (pos && surfaceRef.current) {
+            surfaceRef.current.style.transform =
+              pos.x !== 0 || pos.y !== 0 ? `translate3d(${pos.x}px, ${pos.y}px, 0)` : '';
+          }
         });
       }
     },
-    [mode]
+    [dockTop, mode]
   );
 
   const stopIslandDrag = useCallback(
@@ -667,22 +749,31 @@ function DesktopIslandCore({
       const drag = islandDragRef.current;
       if (drag?.pointerId !== event.pointerId) return;
       islandDragRef.current = null;
+      nativeDragStartedRef.current = false;
       if (dragFrameRef.current !== null) {
         window.cancelAnimationFrame(dragFrameRef.current);
         dragFrameRef.current = null;
       }
       const pos = pendingDragPosRef.current;
       pendingDragPosRef.current = null;
-      if (pos && mode === 'native') {
-        window.runtime?.WindowSetPosition?.(pos.x, pos.y);
+      if (pos && mode !== 'native') {
+        if (surfaceRef.current) {
+          const finalY = dockTop ? 0 : pos.y;
+          surfaceRef.current.style.transform =
+            pos.x !== 0 || finalY !== 0 ? `translate3d(${pos.x}px, ${finalY}px, 0)` : '';
+        }
+        setOffset(pos);
       }
       setIsDragging(false);
-      if (allowClickToggle && !drag.moved) {
+      if (drag.moved) {
+        clearHoverOpen();
+        collapseCooldownUntilRef.current = Date.now() + DRAG_REOPEN_COOLDOWN_MS;
+      } else if (allowClickToggle) {
         setPinned(true);
         openIsland();
       }
     },
-    [mode, openIsland]
+    [clearHoverOpen, dockTop, mode, openIsland]
   );
 
   const timer = snapshot?.timer ?? null;
@@ -710,6 +801,7 @@ function DesktopIslandCore({
 
   const nextPrayer = snapshot?.prayers?.nextPrayer;
   const tasks = useMemo(() => sortedOpenTasks(snapshot?.tasks ?? []), [snapshot?.tasks]);
+  const notes = useMemo(() => sortQuickNotes(snapshot?.notes ?? []), [snapshot?.notes]);
   const prayedToday = snapshot?.prayedToday ?? [];
   const prayerRemainingMs = useMemo(() => {
     if (!nextPrayer || !snapshot?.updatedAt) {
@@ -789,13 +881,15 @@ function DesktopIslandCore({
     mode === 'native' ? 'is-native' : '',
     mode === 'overlay' ? 'is-overlay' : '',
     mode === 'standalone-browser' ? 'is-standalone-browser' : '',
+    dockTop ? 'is-notch' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
+  const effectiveY = dockTop ? 0 : offset.y;
   const surfaceStyle =
-    mode !== 'native' && (offset.x !== 0 || offset.y !== 0)
-      ? { transform: `translate3d(${offset.x}px, ${offset.y}px, 0)` }
+    mode !== 'native' && (offset.x !== 0 || effectiveY !== 0)
+      ? { transform: `translate3d(${offset.x}px, ${effectiveY}px, 0)` }
       : undefined;
 
   return (
@@ -803,34 +897,71 @@ function DesktopIslandCore({
       <section
         ref={surfaceRef}
         style={surfaceStyle}
-        className={`desktop-island-surface ${expanded ? 'is-expanded' : ''} ${isGoldTone ? 'is-gold-tone' : ''} ${isDragging ? 'is-dragging' : ''}`}
+        className={`desktop-island-surface ${expanded ? 'is-expanded' : ''} ${dockTop ? 'is-notch' : ''} ${isGoldTone ? 'is-gold-tone' : ''} ${isDragging ? 'is-dragging' : ''}`}
         onMouseEnter={(event) => {
           pointerInsideRef.current = true;
           pointerScreenPositionRef.current = { x: event.screenX, y: event.screenY };
           if (!islandDragRef.current && Date.now() >= collapseCooldownUntilRef.current) {
-            openIsland();
+            scheduleHoverOpen();
           }
         }}
         onMouseLeave={(event) => {
           pointerInsideRef.current = false;
           pointerScreenPositionRef.current = { x: event.screenX, y: event.screenY };
+          clearHoverOpen();
           if (!islandDragRef.current) scheduleHoverCollapse();
         }}
         onMouseMove={(event) => {
           pointerInsideRef.current = true;
           pointerScreenPositionRef.current = { x: event.screenX, y: event.screenY };
-          if (!islandDragRef.current && Date.now() >= collapseCooldownUntilRef.current) {
-            openIsland();
+          if (!expandedRef.current && !islandDragRef.current && Date.now() >= collapseCooldownUntilRef.current) {
+            scheduleHoverOpen();
           }
         }}
         dir={isAr ? 'rtl' : 'ltr'}
       >
+        {dockTop && (
+          <>
+            <svg
+              className={`desktop-island-ear is-left ${!expanded && isPillGold ? 'is-ear-gold' : ''}`}
+              viewBox="0 0 20 20"
+              aria-hidden="true"
+              shapeRendering="geometricPrecision"
+            >
+              <path
+                d="M 0 -1 L 23 -1 L 23 20 L 20 20 C 20 9 11 0 0 0 Z"
+                className="desktop-island-ear-fill"
+              />
+              <path
+                d="M 0 0.5 C 11 0.5 20 9 20 20"
+                className="desktop-island-ear-stroke"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+            <svg
+              className={`desktop-island-ear is-right ${!expanded && isPillGold ? 'is-ear-gold' : ''}`}
+              viewBox="0 0 20 20"
+              aria-hidden="true"
+              shapeRendering="geometricPrecision"
+            >
+              <path
+                d="M 0 -1 L 23 -1 L 23 20 L 20 20 C 20 9 11 0 0 0 Z"
+                className="desktop-island-ear-fill"
+              />
+              <path
+                d="M 0 0.5 C 11 0.5 20 9 20 20"
+                className="desktop-island-ear-stroke"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
+          </>
+        )}
         <div
           className={`desktop-island-material is-mode-${effectivePillMode} ${effectivePillMode === 'task' ? (nextTask ? `is-priority-${nextTask.priority}` : 'is-all-clear') : ''} ${isPillGold ? 'is-pill-gold' : ''} ${effectivePillMode === 'next-prayer' && prayerNear ? 'is-prayer-near' : ''}`}
         >
           <RosetteWatermark className="desktop-island-rosette" aria-hidden="true" />
 
-          {/* Collapsed Pill (exact 168 x 52 footprint inside morphing shell) */}
+          {/* Collapsed Pill (exact 224 x 52 footprint inside morphing shell) */}
           <div
             className={`desktop-island-collapsed is-mode-${effectivePillMode} ${effectivePillMode === 'task' ? (nextTask ? `is-priority-${nextTask.priority}` : 'is-all-clear') : ''} ${expanded ? 'is-hidden' : ''} ${isPillGold ? 'is-gold' : ''} ${effectivePillMode === 'next-prayer' && prayerNear ? 'is-prayer-near' : ''}`}
           data-pill-mode={effectivePillMode}
@@ -870,9 +1001,11 @@ function DesktopIslandCore({
                   <span className="desktop-island-clock-meta">
                     {snapshot.notification
                       ? isAr ? 'تنبيه جديد' : 'New alert'
-                      : tasks.length > 0
-                        ? isAr ? `${tasks.length} مهام` : `${tasks.length} open`
-                        : isAr ? 'الوقت المحلي' : 'Local time'}
+                      : islamicMode && nextPrayer
+                        ? `${isAr ? nextPrayer.labelAr : nextPrayer.label} · ${prayerCountdown}`
+                        : tasks.length > 0
+                          ? isAr ? `${tasks.length} مهام` : `${tasks.length} open`
+                          : isAr ? 'الوقت المحلي' : 'Local time'}
                   </span>
                 </span>
                 {snapshot.notification ? (
@@ -889,13 +1022,6 @@ function DesktopIslandCore({
                   >
                     <span className="desktop-island-activity-dot is-alert" />
                   </button>
-                ) : islamicMode && nextPrayer ? (
-                  <span className="desktop-island-clock-side" aria-label={`${isAr ? nextPrayer.labelAr : nextPrayer.label} ${prayerCountdown}`}>
-                    <span className="desktop-island-clock-divider" aria-hidden="true" />
-                    <span className="desktop-island-clock-chip is-gold">
-                      <small>{prayerCountdown}</small>
-                    </span>
-                  </span>
                 ) : (
                   <span className="desktop-island-clock-live" aria-hidden="true" />
                 )}
@@ -918,29 +1044,18 @@ function DesktopIslandCore({
                   )}
                 </span>
                 <span className="desktop-island-collapsed-copy is-task">
-                  <span className="desktop-island-pill-top-row">
-                    <span className="desktop-island-pill-kicker">
-                      {nextTask
+                  <span className="desktop-island-pill-kicker">
+                    {nextTask
+                      ? nextTask.startTime
                         ? nextTask.startTime
-                          ? nextTask.startTime
-                          : nextTask.priority === 'high'
-                            ? isAr ? 'عالية' : 'High'
-                            : nextTask.priority === 'medium'
-                              ? isAr ? 'متوسطة' : 'Medium'
-                              : isAr ? 'التالية' : 'Next'
-                        : isAr ? 'مكتمل' : 'All clear'}
-                    </span>
-                    {nextTask && nextTask.durationMin && nextTask.durationMin > 0 ? (
-                      <span className="desktop-island-pill-subtle-meta">
-                        {nextTask.durationMin}{isAr ? 'د' : 'm'}
-                      </span>
-                    ) : totalTasksCount > 0 ? (
-                      <span className="desktop-island-pill-subtle-meta">
-                        {completedTasksCount}/{totalTasksCount}
-                      </span>
-                    ) : null}
+                        : nextTask.priority === 'high'
+                          ? isAr ? 'عالية' : 'High priority'
+                          : nextTask.priority === 'medium'
+                            ? isAr ? 'متوسطة' : 'Next task'
+                            : isAr ? 'التالية' : 'Next task'
+                      : isAr ? 'مكتمل' : 'All clear'}
                   </span>
-                  <strong>{nextTask ? nextTask.title : isAr ? 'لا توجد مهام متبقية' : 'No open tasks'}</strong>
+                  <strong>{nextTask ? nextTask.title : isAr ? 'لا توجد مهام' : 'No open tasks'}</strong>
                 </span>
                 {nextTask ? (
                   <button
@@ -983,23 +1098,16 @@ function DesktopIslandCore({
                   </span>
                 </span>
                 <span className="desktop-island-collapsed-copy">
-                  <span className="desktop-island-pill-top-row">
-                    <span className="desktop-island-pill-kicker">
-                      {timer?.running
-                        ? timerMode === 'long-break'
-                          ? isAr ? 'راحة' : 'Long'
-                          : timerMode === 'short-break'
-                            ? isAr ? 'استراحة' : 'Break'
-                            : isAr ? 'التركيز' : 'Focus'
-                        : timerActive
-                          ? isAr ? 'متوقف' : 'Paused'
-                          : isAr ? 'التركيز' : 'Focus'}
-                    </span>
-                    <span className="desktop-island-pill-subtle-meta">
-                      {(snapshot.todayFocusMin ?? 0) > 0
-                        ? `${snapshot.todayFocusMin ?? 0}${isAr ? 'د' : 'm'}`
-                        : `/${snapshot.dailyFocusTarget ?? 120}${isAr ? 'د' : 'm'}`}
-                    </span>
+                  <span className="desktop-island-pill-kicker">
+                    {timer?.running
+                      ? timerMode === 'long-break'
+                        ? isAr ? 'راحة طويلة' : 'Long break'
+                        : timerMode === 'short-break'
+                          ? isAr ? 'استراحة' : 'Break'
+                          : isAr ? 'تركيز نشط' : 'Focus'
+                      : timerActive
+                        ? isAr ? 'متوقف مؤقتًا' : 'Paused'
+                        : isAr ? 'التركيز' : 'Focus'}
                   </span>
                   <strong className="desktop-island-focus-time-pill">
                     {formatClock(remainingSeconds, isAr)}
@@ -1045,7 +1153,7 @@ function DesktopIslandCore({
                 <span className="desktop-island-collapsed-copy">
                   <span className="desktop-island-pill-top-row">
                     <span className="desktop-island-pill-kicker">{collapsedInfo.label}</span>
-                    <span className="desktop-island-pill-badge is-gold">
+                    <span className="desktop-island-pill-ratio is-gold">
                       {prayedToday.length}/5
                     </span>
                   </span>
@@ -1221,7 +1329,7 @@ function DesktopIslandCore({
             )}
 
             <nav
-              className="desktop-island-tabs"
+              className={`desktop-island-tabs ${tabs.length >= 5 ? 'is-compact' : ''}`}
               role="tablist"
               aria-label={isAr ? 'أقسام الجزيرة' : 'Island sections'}
               style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
@@ -1253,6 +1361,9 @@ function DesktopIslandCore({
                   )}
                   {tab.id === 'tasks' && tasks.length > 0 && (
                     <span className="desktop-island-tab-count">{tasks.length > 9 ? '9+' : tasks.length}</span>
+                  )}
+                  {tab.id === 'notes' && notes.length > 0 && (
+                    <span className="desktop-island-tab-count">{notes.length > 9 ? '9+' : notes.length}</span>
                   )}
                   {tab.id === 'alerts' && snapshot?.notification && (
                     <span className="desktop-island-tab-dot is-alert" aria-label={isAr ? 'تنبيه جديد' : 'New alert'} />
@@ -1303,6 +1414,17 @@ function DesktopIslandCore({
                       onAction({ type: 'timer-start', taskId });
                       handleSelectTab('focus');
                     }}
+                  />
+                )}
+                {activeTab === 'notes' && (
+                  <NotesPanel
+                    notes={notes}
+                    isAr={isAr}
+                    onInputFocusChange={setInputFocused}
+                    onAddNote={(text) => onAction({ type: 'note-add', text })}
+                    onTogglePin={(id) => onAction({ type: 'note-toggle-pin', id })}
+                    onToTask={(id) => onAction({ type: 'note-to-task', id })}
+                    onDeleteNote={(id) => onAction({ type: 'note-delete', id })}
                   />
                 )}
                 {activeTab === 'alerts' && (
@@ -1435,7 +1557,8 @@ function FocusPanel({
             {progressPct > 1 && (
               <g
                 style={{
-                  transformOrigin: '50px 50px',
+                  transformBox: 'view-box',
+                  transformOrigin: '50% 50%',
                   transform: `rotate(${tipDeg}deg)`,
                   transition: 'transform 450ms cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
@@ -1603,6 +1726,7 @@ function TaskPanel({
   onFocusTask: (taskId: string) => void;
 }) {
   const [draft, setDraft] = useState('');
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -1610,6 +1734,8 @@ function TaskPanel({
     if (!clean) return;
     onAddTask(clean);
     setDraft('');
+    inputRef.current?.blur();
+    onInputFocusChange(false);
   };
 
   return (
@@ -1617,6 +1743,7 @@ function TaskPanel({
       <form className="desktop-island-quick-add" onSubmit={handleSubmit}>
         <Plus aria-hidden="true" />
         <input
+          ref={inputRef}
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -1671,6 +1798,145 @@ function TaskPanel({
           {tasks.length > 5 && (
             <span className="desktop-island-more">
               {isAr ? `و ${tasks.length - 5} مهام أخرى` : `And ${tasks.length - 5} more`}
+            </span>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NotesPanel({
+  notes,
+  isAr,
+  onInputFocusChange,
+  onAddNote,
+  onTogglePin,
+  onToTask,
+  onDeleteNote,
+}: {
+  notes: QuickNoteItem[];
+  isAr: boolean;
+  onInputFocusChange: (focused: boolean) => void;
+  onAddNote: (text: string) => void;
+  onTogglePin: (id: string) => void;
+  onToTask: (id: string) => void;
+  onDeleteNote: (id: string) => void;
+}) {
+  const [draft, setDraft] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  const submitNote = () => {
+    const clean = draft.trim();
+    if (!clean) return;
+    onAddNote(clean);
+    setDraft('');
+    textareaRef.current?.blur();
+    onInputFocusChange(false);
+  };
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    submitNote();
+  };
+
+  const rows = computeTextareaRows(draft, 1, 3, 38);
+
+  return (
+    <div className="desktop-island-notes-panel">
+      <form className="desktop-island-note-composer" onSubmit={handleSubmit}>
+        <StickyNote aria-hidden="true" className="desktop-island-note-composer-icon" />
+        <textarea
+          ref={textareaRef}
+          rows={rows}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onFocus={() => onInputFocusChange(true)}
+          onBlur={() => onInputFocusChange(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              submitNote();
+            }
+          }}
+          placeholder={
+            isAr
+              ? 'اكتب ملاحظة سريعة... (Enter للحفظ)'
+              : 'Write a quick note... (Enter to save)'
+          }
+          aria-label={isAr ? 'كتابة ملاحظة سريعة' : 'Write a quick note'}
+        />
+        {draft.trim() && (
+          <button type="submit" className="desktop-island-quick-add-btn">
+            {isAr ? 'حفظ' : 'Save'}
+          </button>
+        )}
+      </form>
+
+      {notes.length === 0 ? (
+        <EmptyState
+          message={
+            isAr
+              ? 'لا توجد ملاحظات بعد — اكتب واحدة أعلاه بدون فتح التطبيق'
+              : 'No notes yet — write one above anytime'
+          }
+        />
+      ) : (
+        <div className="desktop-island-note-list">
+          {notes.slice(0, 6).map((note) => {
+            const timeInfo = formatNoteTimestamp(note.createdAt, isAr);
+            return (
+              <div
+                key={note.id}
+                className={`desktop-island-note-row ${note.pinned ? 'is-pinned' : ''}`}
+              >
+                <div className="desktop-island-note-copy">
+                  <p title={note.text}>{note.text}</p>
+                  <div className="desktop-island-note-meta">
+                    {note.pinned && (
+                      <span className="desktop-island-note-pin-badge">
+                        <Star aria-hidden="true" />
+                        {isAr ? 'مثبتة' : 'Pinned'}
+                      </span>
+                    )}
+                    <span title={timeInfo.full}>{timeInfo.short}</span>
+                  </div>
+                </div>
+                <div className="desktop-island-note-actions">
+                  <button
+                    type="button"
+                    className={`desktop-island-note-btn is-gold ${note.pinned ? 'is-active' : ''}`}
+                    onClick={() => onTogglePin(note.id)}
+                    title={note.pinned ? (isAr ? 'إلغاء التثبيت' : 'Unpin note') : (isAr ? 'تثبيت' : 'Pin note')}
+                    aria-label={note.pinned ? (isAr ? 'إلغاء التثبيت' : 'Unpin note') : (isAr ? 'تثبيت الملاحظة' : 'Pin note')}
+                  >
+                    <Star aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="desktop-island-note-btn is-primary"
+                    onClick={() => onToTask(note.id)}
+                    title={isAr ? 'تحويل إلى مهمة اليوم' : 'Move to today’s tasks'}
+                    aria-label={isAr ? 'تحويل الملاحظة إلى مهمة اليوم' : 'Move note to today’s tasks'}
+                  >
+                    <ArrowUpRight aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="desktop-island-note-btn is-danger"
+                    onClick={() => onDeleteNote(note.id)}
+                    title={isAr ? 'حذف الملاحظة' : 'Delete note'}
+                    aria-label={isAr ? 'حذف الملاحظة' : 'Delete note'}
+                  >
+                    <Trash2 aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+          {notes.length > 6 && (
+            <span className="desktop-island-more">
+              {isAr ? `و ${notes.length - 6} ملاحظات أخرى` : `And ${notes.length - 6} more`}
             </span>
           )}
         </div>
@@ -1820,9 +2086,13 @@ export function InAppIslandOverlay() {
   } = useNazmli();
 
   const [nowMs, setNowMs] = useState(Date.now());
+  const [quickNotes, setQuickNotes] = useState<QuickNoteItem[]>(() => loadQuickNotesStore().items);
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
+  }, []);
+  useEffect(() => {
+    return subscribeQuickNotes(() => setQuickNotes(loadQuickNotesStore().items));
   }, []);
 
   const linkedTask = data.tasks.find((t) => t.id === timerTaskId);
@@ -1839,8 +2109,12 @@ export function InAppIslandOverlay() {
       language: data.preferences.language,
       theme: data.preferences.theme,
       islamicMode: data.preferences.islamicMode,
+      dockTop: data.preferences.desktopIslandDockTop,
       collapsedContent: data.preferences.desktopIslandCollapsedContent,
       accentColor: data.preferences.accentColor,
+      bgColor: data.preferences.bgColor,
+      secondaryColorMode: data.preferences.secondaryColorMode,
+      secondaryColor: data.preferences.secondaryColor,
       updatedAt: new Date(nowMs).toISOString(),
       timer: {
         running: timerRunning,
@@ -1858,8 +2132,12 @@ export function InAppIslandOverlay() {
       prayedToday: data.prayedByDate[todayISO] ?? [],
       todayFocusMin,
       dailyFocusTarget: data.preferences.dailyFocusTarget,
-      habitsDone: data.habits.filter((h) => h.completedDates.includes(todayISO)).length,
-      habitsTotal: data.habits.length,
+      habitsDone: data.habits.filter(
+        (h) => (data.preferences.islamicMode || !h.spiritual) && isHabitScheduledOnDate(h, todayISO) && h.completedDates.includes(todayISO)
+      ).length,
+      habitsTotal: data.habits.filter(
+        (h) => (data.preferences.islamicMode || !h.spiritual) && isHabitScheduledOnDate(h, todayISO)
+      ).length,
       shortBreakMin: data.pomodoroShortMin ?? 5,
       longBreakMin: data.pomodoroLongMin ?? 15,
       tasks: data.tasks.map((t) => ({
@@ -1872,6 +2150,7 @@ export function InAppIslandOverlay() {
         completed: t.completed,
         failed: t.failed,
       })),
+      notes: quickNotes,
       notification: activeNotification
         ? {
             id: activeNotification.id,
@@ -1900,6 +2179,7 @@ export function InAppIslandOverlay() {
       nowMs,
       prayers,
       queuedNotificationCount,
+      quickNotes,
       timerDurationMin,
       timerMode,
       timerRunning,
@@ -1935,6 +2215,24 @@ export function InAppIslandOverlay() {
         if (clean) {
           addTask({
             title: clean,
+            dueDate: todayISO,
+            durationMin: 30,
+            priority: 'medium',
+            category: 'personal',
+          });
+        }
+      } else if (action.type === 'note-add') {
+        addQuickNoteItem(action.text);
+      } else if (action.type === 'note-toggle-pin') {
+        toggleQuickNotePinItem(action.id);
+      } else if (action.type === 'note-delete') {
+        deleteQuickNoteItem(action.id);
+      } else if (action.type === 'note-to-task') {
+        const removed = deleteQuickNoteItem(action.id);
+        if (removed) {
+          const taskFields = buildTaskFromNoteText(removed.text);
+          addTask({
+            ...taskFields,
             dueDate: todayISO,
             durationMin: 30,
             priority: 'medium',
@@ -2011,6 +2309,8 @@ export function DesktopIslandWindow() {
   });
   const [localPrayed, setLocalPrayed] = useState<PrayerKey[]>([]);
   const [localTasks, setLocalTasks] = useState<DesktopIslandSnapshot['tasks']>([]);
+  const [localNotes, setLocalNotes] = useState<QuickNoteItem[]>(() => loadQuickNotesStore().items);
+  const hasLoadedStorageRef = useRef(false);
 
   const reportError = useCallback((nextError: string | null) => {
     setError(nextError);
@@ -2018,7 +2318,7 @@ export function DesktopIslandWindow() {
     errorRef.current = nextError ?? '';
   }, []);
 
-  // Load real Nazmli state from localStorage in standalone browser mode
+  // Load real Nazmli state from localStorage in standalone browser mode and live-sync on storage updates
   useEffect(() => {
     if (isNative) return;
     const today = getTodayISO();
@@ -2037,29 +2337,37 @@ export function DesktopIslandWindow() {
         });
         const tasks = Array.isArray(parsed?.tasks) ? parsed.tasks : [];
         const prayed = parsed?.prayedByDate?.[today] ?? [];
-        setLocalTasks(
-          tasks.map((t) => ({
-            id: t.id,
-            title: t.title,
-            dueDate: t.dueDate,
-            startTime: t.startTime,
-            durationMin: t.durationMin,
-            priority: t.priority,
-            completed: t.completed,
-            failed: t.failed,
-          }))
-        );
+        const mappedTasks = tasks.map((t) => ({
+          id: t.id,
+          title: t.title,
+          dueDate: t.dueDate,
+          startTime: t.startTime,
+          durationMin: t.durationMin,
+          priority: t.priority,
+          completed: t.completed,
+          failed: t.failed,
+        }));
+        const loadedNotes = loadQuickNotesStore().items;
+        hasLoadedStorageRef.current = true;
+        setLocalTasks(mappedTasks);
         setLocalPrayed(prayed);
+        setLocalNotes(loadedNotes);
         const todayFocusMin = Array.isArray(parsed?.sessions)
           ? parsed.sessions.filter((s) => s.date === today && s.mode === 'focus').reduce((acc, s) => acc + s.durationMin, 0)
           : 0;
-        const habits = Array.isArray(parsed?.habits) ? parsed.habits : [];
+        const habits = Array.isArray(parsed?.habits)
+          ? parsed.habits.filter((h) => (prefs.islamicMode || !h.spiritual) && isHabitScheduledOnDate(h, today))
+          : [];
         setSnapshot((prev) => ({
           language: prefs.language,
           theme: prefs.theme,
           islamicMode: prefs.islamicMode,
+          dockTop: prefs.desktopIslandDockTop,
           collapsedContent: prefs.desktopIslandCollapsedContent,
           accentColor: prefs.accentColor,
+          bgColor: prefs.bgColor,
+          secondaryColorMode: prefs.secondaryColorMode,
+          secondaryColor: prefs.secondaryColor,
           updatedAt: new Date().toISOString(),
           timer: prev?.timer ?? {
             running: false,
@@ -2081,16 +2389,8 @@ export function DesktopIslandWindow() {
           habitsTotal: habits.length,
           shortBreakMin: parsed?.pomodoroShortMin ?? 5,
           longBreakMin: parsed?.pomodoroLongMin ?? 15,
-          tasks: tasks.map((t) => ({
-            id: t.id,
-            title: t.title,
-            dueDate: t.dueDate,
-            startTime: t.startTime,
-            durationMin: t.durationMin,
-            priority: t.priority,
-            completed: t.completed,
-            failed: t.failed,
-          })),
+          tasks: mappedTasks,
+          notes: loadedNotes,
           notification: null,
           waitingCount: 0,
         }));
@@ -2100,24 +2400,38 @@ export function DesktopIslandWindow() {
       }
     };
     loadFromStorage();
+    const unsubNotes = subscribeQuickNotes(() => {
+      setLocalNotes(loadQuickNotesStore().items);
+    });
+    const handleStorage = (event: StorageEvent) => {
+      if (!event.key || event.key === STORAGE_KEY) {
+        loadFromStorage();
+      }
+    };
+    window.addEventListener('storage', handleStorage);
     const tick = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(tick);
+    return () => {
+      unsubNotes();
+      window.removeEventListener('storage', handleStorage);
+      window.clearInterval(tick);
+    };
   }, [isNative, reportError]);
 
   // Keep standalone browser snapshot synced with interactive local edits
   useEffect(() => {
-    if (isNative) return;
+    if (isNative || !hasLoadedStorageRef.current) return;
     setSnapshot((prev) =>
       prev
         ? {
             ...prev,
             timer: localTimer,
             tasks: localTasks,
+            notes: localNotes,
             prayedToday: localPrayed,
           }
         : prev
     );
-  }, [isNative, localPrayed, localTasks, localTimer]);
+  }, [isNative, localNotes, localPrayed, localTasks, localTimer]);
 
   const nativeRefreshFnRef = useRef<(() => Promise<void>) | null>(null);
 
@@ -2156,53 +2470,69 @@ export function DesktopIslandWindow() {
 
   // Apply transparent window background only when inside native host
   useEffect(() => {
+    if (!isNative) return;
     const root = document.documentElement;
     const body = document.body;
-    const previous = {
-      rootBackground: root.style.background,
-      bodyBackground: body.style.background,
-      direction: root.dir,
-      language: root.lang,
-      primary: root.style.getPropertyValue('--nz-primary'),
-      dark: root.classList.contains('dark'),
-    };
-    if (isNative) {
-      root.style.background = 'transparent';
-      body.style.background = 'transparent';
-    }
+    const previousRootBackground = root.style.background;
+    const previousBodyBackground = body.style.background;
+    root.style.background = 'transparent';
+    body.style.background = 'transparent';
     return () => {
-      root.style.background = previous.rootBackground;
-      body.style.background = previous.bodyBackground;
-      root.dir = previous.direction;
-      root.lang = previous.language;
-      root.classList.toggle('dark', previous.dark);
-      if (previous.primary) root.style.setProperty('--nz-primary', previous.primary);
-      else root.style.removeProperty('--nz-primary');
+      root.style.background = previousRootBackground;
+      body.style.background = previousBodyBackground;
     };
   }, [isNative]);
 
+  // Always apply the full resolved theme palette to the island root document
   useEffect(() => {
-    if (!snapshot) return;
     const root = document.documentElement;
-    const isAr = snapshot.language === 'ar';
-    const isLight = snapshot.theme === 'light';
+    let isAr = false;
+    let theme: 'dark' | 'light' = 'dark';
+    let bgColor = '';
+    let accentColor = '';
+    let secondaryColorMode: 'auto' | 'custom' = 'auto';
+    let secondaryColor: string | undefined;
+
+    if (snapshot && (snapshot.theme || snapshot.bgColor || snapshot.accentColor)) {
+      isAr = snapshot.language === 'ar';
+      theme = snapshot.theme === 'light' ? 'light' : 'dark';
+      bgColor = snapshot.bgColor ?? '';
+      accentColor = snapshot.accentColor ?? '';
+      secondaryColorMode = snapshot.secondaryColorMode === 'custom' ? 'custom' : 'auto';
+      secondaryColor = snapshot.secondaryColor;
+    } else {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? (JSON.parse(raw) as Partial<AppDataState>) : null;
+        if (parsed?.preferences) {
+          isAr = parsed.preferences.language === 'ar';
+          theme = parsed.preferences.theme === 'light' ? 'light' : 'dark';
+          bgColor = parsed.preferences.bgColor ?? '';
+          accentColor = parsed.preferences.accentColor ?? '';
+          secondaryColorMode =
+            parsed.preferences.secondaryColorMode === 'custom' ? 'custom' : 'auto';
+          secondaryColor = parsed.preferences.secondaryColor;
+        }
+      } catch {
+        // use dark fallback before first IPC snapshot arrives
+      }
+      if (snapshot?.language) {
+        isAr = snapshot.language === 'ar';
+      }
+    }
+
+    const isLight = theme === 'light';
     root.dir = isAr ? 'rtl' : 'ltr';
     root.lang = isAr ? 'ar' : 'en';
-    root.classList.toggle('dark', !isLight);
-    if (snapshot.accentColor) {
-      const tokens = resolveThemeTokens({
-        theme: isLight ? 'light' : 'dark',
-        bgColor: isLight ? '#F2F9F6' : '#071310',
-        accentColor: snapshot.accentColor,
-        secondaryColorMode: 'auto',
-      });
-      root.style.setProperty('--nz-primary', tokens.primary);
-      root.style.setProperty('--nz-on-primary', tokens.onPrimary);
-      root.style.setProperty('--nz-gold', tokens.gold);
-      root.style.setProperty('--nz-on-gold', tokens.onGold);
-      root.style.setProperty('--nz-accent-rgb', tokens.accentRgb);
-      root.style.setProperty('--nz-gold-rgb', tokens.goldRgb);
-    }
+
+    const tokens = resolveThemeTokens({
+      theme,
+      bgColor: bgColor || (isLight ? '#F2F9F6' : '#071310'),
+      accentColor: accentColor || (isLight ? '#0B724E' : '#36CE8F'),
+      secondaryColorMode,
+      secondaryColor,
+    });
+    applyThemeTokensToRoot(root, tokens);
   }, [snapshot]);
 
   const setNativeExpanded = useCallback(
@@ -2312,6 +2642,28 @@ export function DesktopIslandWindow() {
             {
               id: `preview-${Date.now()}`,
               title: clean,
+              dueDate: getTodayISO(),
+              durationMin: 30,
+              priority: 'medium',
+              completed: false,
+            },
+            ...prev,
+          ]);
+        }
+      } else if (action.type === 'note-add') {
+        addQuickNoteItem(action.text);
+      } else if (action.type === 'note-toggle-pin') {
+        toggleQuickNotePinItem(action.id);
+      } else if (action.type === 'note-delete') {
+        deleteQuickNoteItem(action.id);
+      } else if (action.type === 'note-to-task') {
+        const removed = deleteQuickNoteItem(action.id);
+        if (removed) {
+          const taskFields = buildTaskFromNoteText(removed.text);
+          setLocalTasks((prev) => [
+            {
+              id: `preview-${Date.now()}`,
+              title: taskFields.title,
               dueDate: getTodayISO(),
               durationMin: 30,
               priority: 'medium',

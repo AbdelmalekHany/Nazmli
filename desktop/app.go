@@ -65,6 +65,22 @@ type SyncedAzkarItem struct {
 	Category    string `json:"category"`
 }
 
+type SyncedDuaaItem struct {
+	Ref         string `json:"ref"`
+	RefAr       string `json:"refAr"`
+	Arabic      string `json:"arabic"`
+	Translation string `json:"translation"`
+	Category    string `json:"category"`
+}
+
+type SyncedQuickNote struct {
+	ID        string `json:"id"`
+	Text      string `json:"text"`
+	CreatedAt string `json:"createdAt"`
+	UpdatedAt string `json:"updatedAt,omitempty"`
+	Pinned    bool   `json:"pinned"`
+}
+
 type PopupActionItem struct {
 	ID      string `json:"id"`
 	Label   string `json:"label"`
@@ -83,10 +99,12 @@ type DesktopPopupPayload struct {
 	DurationMs  int               `json:"durationMs"`
 	Priority    int               `json:"priority"`
 	Actions     []PopupActionItem `json:"actions,omitempty"`
-	Language    string            `json:"language,omitempty"`
-	Theme       string            `json:"theme,omitempty"`
-	AccentColor string            `json:"accentColor,omitempty"`
-	BgColor     string            `json:"bgColor,omitempty"`
+	Language           string            `json:"language,omitempty"`
+	Theme              string            `json:"theme,omitempty"`
+	AccentColor        string            `json:"accentColor,omitempty"`
+	BgColor            string            `json:"bgColor,omitempty"`
+	SecondaryColorMode string            `json:"secondaryColorMode,omitempty"`
+	SecondaryColor     string            `json:"secondaryColor,omitempty"`
 }
 
 // DesktopFocusTimerPayload mirrors src/utils/desktopBridge.ts DesktopFocusTimerPayload.
@@ -107,12 +125,15 @@ type DesktopFocusTimerPayload struct {
 type DesktopSchedulePayload struct {
 	Enabled                bool   `json:"enabled"`
 	IslandEnabled          bool   `json:"desktopIslandEnabled"`
+	IslandDockTop          bool   `json:"desktopIslandDockTop,omitempty"`
 	IslandCollapsedContent string `json:"desktopIslandCollapsedContent"`
 	IslamicMode            bool   `json:"islamicMode"`
 	Language               string `json:"language"`
 	Theme                  string `json:"theme"`
 	AccentColor            string `json:"accentColor"`
 	BgColor                string `json:"bgColor"`
+	SecondaryColorMode     string `json:"secondaryColorMode,omitempty"`
+	SecondaryColor         string `json:"secondaryColor,omitempty"`
 	QuietHours             struct {
 		Enabled bool   `json:"enabled"`
 		Start   string `json:"start"`
@@ -133,6 +154,12 @@ type DesktopSchedulePayload struct {
 	NextAzkarAtMs     *int64            `json:"nextAzkarAtMs"`
 	AzkarItems        []SyncedAzkarItem `json:"azkarItems"`
 	AzkarAfterPrayers bool              `json:"azkarAfterPrayers"`
+	DuaaEvery         string            `json:"duaaEvery,omitempty"`
+	DuaaIntervalMin   *int              `json:"duaaIntervalMin,omitempty"`
+	DuaaDisplayMode   string            `json:"duaaDisplayMode,omitempty"`
+	DuaaOrder         string            `json:"duaaOrder,omitempty"`
+	NextDuaaAtMs      *int64            `json:"nextDuaaAtMs,omitempty"`
+	DuaaItems         []SyncedDuaaItem  `json:"duaaItems,omitempty"`
 	EveningReview     struct {
 		Enabled bool   `json:"enabled"`
 		Time    string `json:"time"`
@@ -147,10 +174,11 @@ type DesktopSchedulePayload struct {
 	DailyFocusTarget int             `json:"dailyFocusTarget,omitempty"`
 	HabitsDone       int             `json:"habitsDone,omitempty"`
 	HabitsTotal      int             `json:"habitsTotal,omitempty"`
-	ShortBreakMin    int             `json:"shortBreakMin,omitempty"`
-	LongBreakMin     int             `json:"longBreakMin,omitempty"`
-	Tasks            []ScheduledTask `json:"tasks"`
-	UpdatedAt        string          `json:"updatedAt"`
+	ShortBreakMin    int               `json:"shortBreakMin,omitempty"`
+	LongBreakMin     int               `json:"longBreakMin,omitempty"`
+	Tasks            []ScheduledTask   `json:"tasks"`
+	Notes            []SyncedQuickNote `json:"notes,omitempty"`
+	UpdatedAt        string            `json:"updatedAt"`
 }
 
 type popupEnvelope struct {
@@ -159,30 +187,36 @@ type popupEnvelope struct {
 }
 
 type DesktopIslandSnapshot struct {
-	Language         string                    `json:"language"`
-	Theme            string                    `json:"theme"`
-	IslamicMode      bool                      `json:"islamicMode"`
-	CollapsedContent string                    `json:"collapsedContent"`
-	AccentColor      string                    `json:"accentColor"`
-	UpdatedAt        string                    `json:"updatedAt"`
-	Timer            *DesktopFocusTimerPayload `json:"timer"`
-	Prayers          *PrayerSchedule           `json:"prayers"`
-	PrayedToday      []string                  `json:"prayedToday,omitempty"`
-	TodayFocusMin    int                       `json:"todayFocusMin,omitempty"`
-	DailyFocusTarget int                       `json:"dailyFocusTarget,omitempty"`
-	HabitsDone       int                       `json:"habitsDone,omitempty"`
-	HabitsTotal      int                       `json:"habitsTotal,omitempty"`
-	ShortBreakMin    int                       `json:"shortBreakMin,omitempty"`
-	LongBreakMin     int                       `json:"longBreakMin,omitempty"`
-	Tasks            []ScheduledTask           `json:"tasks"`
-	Notification     *DesktopPopupPayload      `json:"notification"`
-	WaitingCount     int                       `json:"waitingCount"`
+	Language           string                    `json:"language"`
+	Theme              string                    `json:"theme"`
+	IslamicMode        bool                      `json:"islamicMode"`
+	DockTop            bool                      `json:"dockTop,omitempty"`
+	CollapsedContent   string                    `json:"collapsedContent"`
+	AccentColor        string                    `json:"accentColor"`
+	BgColor            string                    `json:"bgColor,omitempty"`
+	SecondaryColorMode string                    `json:"secondaryColorMode,omitempty"`
+	SecondaryColor     string                    `json:"secondaryColor,omitempty"`
+	UpdatedAt          string                    `json:"updatedAt"`
+	Timer              *DesktopFocusTimerPayload `json:"timer"`
+	Prayers            *PrayerSchedule           `json:"prayers"`
+	PrayedToday        []string                  `json:"prayedToday,omitempty"`
+	TodayFocusMin      int                       `json:"todayFocusMin,omitempty"`
+	DailyFocusTarget   int                       `json:"dailyFocusTarget,omitempty"`
+	HabitsDone         int                       `json:"habitsDone,omitempty"`
+	HabitsTotal        int                       `json:"habitsTotal,omitempty"`
+	ShortBreakMin      int                       `json:"shortBreakMin,omitempty"`
+	LongBreakMin       int                       `json:"longBreakMin,omitempty"`
+	Tasks              []ScheduledTask           `json:"tasks"`
+	Notes              []SyncedQuickNote         `json:"notes,omitempty"`
+	Notification       *DesktopPopupPayload      `json:"notification"`
+	WaitingCount       int                       `json:"waitingCount"`
 }
 
 type DesktopIslandAction struct {
 	Type     string `json:"type"`
 	TaskID   string `json:"taskId,omitempty"`
 	Title    string `json:"title,omitempty"`
+	Text     string `json:"text,omitempty"`
 	Prayer   string `json:"prayer,omitempty"`
 	Mode     string `json:"mode,omitempty"`
 	Content  string `json:"content,omitempty"`
@@ -209,16 +243,26 @@ type App struct {
 	firedEvents map[string]int64 // eventId -> unix ms fired
 	firedPath   string
 
-	ayahIndex   int
-	azkarIndex  int
-	nextAyahAt  time.Time
-	nextAzkarAt time.Time
+	ayahIndex              int
+	azkarIndex             int
+	duaaIndex              int
+	nextAyahAt             time.Time
+	nextAzkarAt            time.Time
+	nextDuaaAt             time.Time
+	syncedAyahIntervalMin  int
+	syncedAzkarIntervalMin int
+	syncedDuaaIntervalMin  int
+	syncedNextAyahMs       int64
+	syncedNextAzkarMs      int64
+	syncedNextDuaaMs       int64
 
 	// Single-slot priority FIFO popup queue
-	activePopup  *DesktopPopupPayload
-	popupQueue   []DesktopPopupPayload
-	popupTimer   *time.Timer
-	advanceTimer *time.Timer
+	activePopup     *DesktopPopupPayload
+	popupQueue      []DesktopPopupPayload
+	popupTimer      *time.Timer
+	advanceTimer    *time.Timer
+	popupGen        uint64
+	popupShownAcked bool
 
 	// Exact next-event wakeup channel for the scheduler goroutine
 	wakeCh chan struct{}
@@ -266,6 +310,9 @@ func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	startSystemTray(ctx)
 	a.startLoopbackIPC()
+	if a.popupHost != nil && a.ipcAddr != "" && a.ipcToken != "" {
+		a.popupHost.Warm(a.ipcAddr, a.ipcToken, uint32(os.Getpid()))
+	}
 	go a.runScheduler()
 }
 
@@ -376,6 +423,19 @@ func (a *App) startLoopbackIPC() {
 		w.WriteHeader(http.StatusNoContent)
 	})
 
+	mux.HandleFunc("/popup/shown", func(w http.ResponseWriter, r *http.Request) {
+		if !authOK(r) || r.Method != http.MethodPost {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		var req struct {
+			ID string `json:"id"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		a.PopupShown(req.ID)
+		w.WriteHeader(http.StatusNoContent)
+	})
+
 	mux.HandleFunc("/popup/clear", func(w http.ResponseWriter, r *http.Request) {
 		if !authOK(r) || r.Method != http.MethodPost {
 			http.Error(w, "forbidden", http.StatusForbidden)
@@ -406,7 +466,7 @@ func (a *App) startLoopbackIPC() {
 			return
 		}
 		var action DesktopIslandAction
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&action); err != nil {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32768)).Decode(&action); err != nil {
 			http.Error(w, "invalid island action", http.StatusBadRequest)
 			return
 		}
@@ -431,14 +491,19 @@ func (a *App) islandSnapshot() DesktopIslandSnapshot {
 
 	snapshot := DesktopIslandSnapshot{
 		Tasks:        []ScheduledTask{},
+		Notes:        []SyncedQuickNote{},
 		WaitingCount: len(a.popupQueue),
 	}
 	if a.schedule != nil {
 		snapshot.Language = a.schedule.Language
 		snapshot.Theme = a.schedule.Theme
 		snapshot.IslamicMode = a.schedule.IslamicMode
+		snapshot.DockTop = a.schedule.IslandDockTop
 		snapshot.CollapsedContent = a.schedule.IslandCollapsedContent
 		snapshot.AccentColor = a.schedule.AccentColor
+		snapshot.BgColor = a.schedule.BgColor
+		snapshot.SecondaryColorMode = a.schedule.SecondaryColorMode
+		snapshot.SecondaryColor = a.schedule.SecondaryColor
 		snapshot.UpdatedAt = a.schedule.UpdatedAt
 		snapshot.Prayers = &a.schedule.Prayers
 		if len(a.schedule.PrayedToday) > 0 {
@@ -451,6 +516,9 @@ func (a *App) islandSnapshot() DesktopIslandSnapshot {
 		snapshot.ShortBreakMin = a.schedule.ShortBreakMin
 		snapshot.LongBreakMin = a.schedule.LongBreakMin
 		snapshot.Tasks = append(snapshot.Tasks, a.schedule.Tasks...)
+		if len(a.schedule.Notes) > 0 {
+			snapshot.Notes = append(snapshot.Notes, a.schedule.Notes...)
+		}
 	}
 	if a.focusTimer != nil {
 		timer := *a.focusTimer
@@ -510,6 +578,30 @@ func (a *App) handleIslandAction(action DesktopIslandAction) error {
 		payload, err := json.Marshal(map[string]string{"type": action.Type, "title": action.Title})
 		if err != nil {
 			return fmt.Errorf("failed to encode task action: %w", err)
+		}
+		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", string(payload))
+	case "note-add":
+		if strings.TrimSpace(action.Text) == "" {
+			return fmt.Errorf("note text is required")
+		}
+		if a.ctx == nil {
+			return fmt.Errorf("Nazmli is not ready to save notes")
+		}
+		payload, err := json.Marshal(map[string]string{"type": action.Type, "text": action.Text})
+		if err != nil {
+			return fmt.Errorf("failed to encode note action: %w", err)
+		}
+		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", string(payload))
+	case "note-toggle-pin", "note-delete", "note-to-task":
+		if action.ID == "" {
+			return fmt.Errorf("note id is required")
+		}
+		if a.ctx == nil {
+			return fmt.Errorf("Nazmli is not ready to update notes")
+		}
+		payload, err := json.Marshal(map[string]string{"type": action.Type, "id": action.ID})
+		if err != nil {
+			return fmt.Errorf("failed to encode note action: %w", err)
 		}
 		wailsRuntime.EventsEmit(a.ctx, "nazmli:island:action", string(payload))
 	case "prayer-toggle":
@@ -602,6 +694,24 @@ func (a *App) GetActivePopup() string {
 	return string(b)
 }
 
+func (a *App) PopupShown(id string) {
+	a.mu.Lock()
+	if a.activePopup == nil || a.popupShownAcked || (id != "" && a.activePopup.ID != id) {
+		a.mu.Unlock()
+		return
+	}
+	a.popupShownAcked = true
+	dur := time.Duration(a.activePopup.DurationMs) * time.Millisecond
+	curID := a.activePopup.ID
+	if a.popupTimer != nil {
+		a.popupTimer.Stop()
+	}
+	a.popupTimer = time.AfterFunc(dur, func() {
+		a.PopupDismissed(curID)
+	})
+	a.mu.Unlock()
+}
+
 func (a *App) PopupDismissed(id string) {
 	a.mu.Lock()
 	if a.activePopup == nil || (id != "" && a.activePopup.ID != id) {
@@ -677,6 +787,12 @@ func (a *App) enqueuePopupInternal(p DesktopPopupPayload, emitRecorded bool) {
 		if p.BgColor == "" {
 			p.BgColor = a.schedule.BgColor
 		}
+		if p.SecondaryColorMode == "" {
+			p.SecondaryColorMode = a.schedule.SecondaryColorMode
+		}
+		if p.SecondaryColor == "" {
+			p.SecondaryColor = a.schedule.SecondaryColor
+		}
 	}
 
 	// Strictly deduplicate active + queued items by EventID
@@ -716,13 +832,21 @@ func (a *App) enqueuePopupInternal(p DesktopPopupPayload, emitRecorded bool) {
 func (a *App) activateNextLocked() (*DesktopPopupPayload, int) {
 	if len(a.popupQueue) == 0 {
 		a.activePopup = nil
+		a.popupShownAcked = false
 		return nil, 0
 	}
 	next := a.popupQueue[0]
 	a.popupQueue = a.popupQueue[1:]
 	a.activePopup = &next
+	a.popupGen++
+	a.popupShownAcked = false
 
 	dur := time.Duration(next.DurationMs) * time.Millisecond
+	// Give a cold-starting popup helper extra grace before auto-dismissing; once
+	// `/popup/shown` arrives, PopupShown resets the timer to the exact durationMs.
+	if a.popupHost != nil && !a.popupHost.Running() {
+		dur += 6 * time.Second
+	}
 	if a.popupTimer != nil {
 		a.popupTimer.Stop()
 	}
@@ -740,6 +864,9 @@ func (a *App) finishActiveLocked() {
 		a.popupTimer = nil
 	}
 	a.activePopup = nil
+	a.popupShownAcked = false
+	a.popupGen++
+	hideGen := a.popupGen
 
 	hasMore := len(a.popupQueue) > 0
 	if a.advanceTimer != nil {
@@ -749,7 +876,14 @@ func (a *App) finishActiveLocked() {
 
 	if !hasMore {
 		if a.popupHost != nil {
-			go a.popupHost.Hide()
+			go func(gen uint64) {
+				a.mu.Lock()
+				stillEmpty := a.popupGen == gen && a.activePopup == nil
+				a.mu.Unlock()
+				if stillEmpty {
+					a.popupHost.Hide()
+				}
+			}(hideGen)
 		}
 		return
 	}
@@ -767,17 +901,8 @@ func (a *App) finishActiveLocked() {
 }
 
 func (a *App) presentPopup(item *DesktopPopupPayload, waiting int) {
-	a.mu.Lock()
-	islandEnabled := a.islandEnabled
-	a.mu.Unlock()
-	if islandEnabled && a.islandHost != nil && a.islandHost.Running() {
-		if a.popupHost != nil {
-			a.popupHost.Hide()
-		}
-		return
-	}
-	if a.popupHost != nil {
-		a.popupHost.Show(a.ipcAddr, a.ipcToken, item, waiting)
+	if a.popupHost != nil && a.ipcAddr != "" && a.ipcToken != "" {
+		a.popupHost.Show(a.ipcAddr, a.ipcToken, uint32(os.Getpid()), item, waiting)
 	}
 }
 
@@ -848,16 +973,42 @@ func (a *App) SyncSchedule(payloadJSON string) {
 	wasIslandEnabled := a.islandEnabled
 	a.schedule = &parsed
 	a.islandEnabled = parsed.IslandEnabled
-	if parsed.NextAyahAtMs != nil && *parsed.NextAyahAtMs > 0 {
-		a.nextAyahAt = time.UnixMilli(*parsed.NextAyahAtMs)
-	} else {
-		a.nextAyahAt = time.Time{}
+	syncCadence := func(
+		enabled bool,
+		intervalPtr *int,
+		nextMsPtr *int64,
+		syncedInterval *int,
+		syncedMs *int64,
+		nextAt *time.Time,
+	) {
+		intervalMin := 0
+		if intervalPtr != nil {
+			intervalMin = *intervalPtr
+		}
+		if !enabled || intervalMin < 5 || nextMsPtr == nil || *nextMsPtr <= 0 {
+			*syncedInterval = 0
+			*syncedMs = 0
+			*nextAt = time.Time{}
+			return
+		}
+		incomingMs := *nextMsPtr
+		if intervalMin != *syncedInterval || nextAt.IsZero() {
+			*syncedInterval = intervalMin
+			*syncedMs = incomingMs
+			*nextAt = time.UnixMilli(incomingMs)
+			return
+		}
+		if incomingMs != *syncedMs {
+			*syncedMs = incomingMs
+			incomingTime := time.UnixMilli(incomingMs)
+			if incomingTime.After(*nextAt) {
+				*nextAt = incomingTime
+			}
+		}
 	}
-	if parsed.NextAzkarAtMs != nil && *parsed.NextAzkarAtMs > 0 {
-		a.nextAzkarAt = time.UnixMilli(*parsed.NextAzkarAtMs)
-	} else {
-		a.nextAzkarAt = time.Time{}
-	}
+	syncCadence(parsed.IslamicMode, parsed.AyahIntervalMin, parsed.NextAyahAtMs, &a.syncedAyahIntervalMin, &a.syncedNextAyahMs, &a.nextAyahAt)
+	syncCadence(parsed.IslamicMode, parsed.AzkarIntervalMin, parsed.NextAzkarAtMs, &a.syncedAzkarIntervalMin, &a.syncedNextAzkarMs, &a.nextAzkarAt)
+	syncCadence(parsed.IslamicMode, parsed.DuaaIntervalMin, parsed.NextDuaaAtMs, &a.syncedDuaaIntervalMin, &a.syncedNextDuaaMs, &a.nextDuaaAt)
 	a.mu.Unlock()
 	a.configureIsland(parsed.IslandEnabled, wasIslandEnabled)
 	a.wakeScheduler()
@@ -865,11 +1016,8 @@ func (a *App) SyncSchedule(payloadJSON string) {
 
 func (a *App) configureIsland(enabled bool, wasEnabled bool) {
 	if enabled {
-		if a.islandHost != nil {
+		if a.islandHost != nil && a.ipcAddr != "" && a.ipcToken != "" {
 			a.islandHost.Start(a.ipcAddr, a.ipcToken, uint32(os.Getpid()))
-			if a.islandHost.Running() && a.popupHost != nil {
-				a.popupHost.Hide()
-			}
 		}
 		return
 	}
@@ -891,7 +1039,7 @@ func (a *App) configureIsland(enabled bool, wasEnabled bool) {
 	waiting := len(a.popupQueue)
 	a.mu.Unlock()
 	if active != nil {
-		a.popupHost.Show(a.ipcAddr, a.ipcToken, active, waiting)
+		a.popupHost.Show(a.ipcAddr, a.ipcToken, uint32(os.Getpid()), active, waiting)
 	}
 }
 
@@ -916,7 +1064,7 @@ func priorityForKind(kind string) int {
 		return 4
 	case "evening-review", "level-up":
 		return 3
-	case "ayah", "azkar":
+	case "ayah", "azkar", "duaa":
 		return 2
 	default:
 		return 1
@@ -927,7 +1075,7 @@ func defaultDurationMs(kind string) int {
 	switch kind {
 	case "prayer", "focus-complete", "break-over", "task":
 		return 8000
-	case "ayah", "azkar":
+	case "ayah", "azkar", "duaa":
 		return 7500
 	case "evening-review":
 		return 7000
@@ -1275,13 +1423,42 @@ func (a *App) evaluateTimestampEvents(now time.Time) time.Duration {
 			}
 			trackNext(a.nextAzkarAt)
 		}
+
+		// Periodic Duaa cadence
+		if !quiet && sched.DuaaIntervalMin != nil && *sched.DuaaIntervalMin >= 5 && !a.nextDuaaAt.IsZero() {
+			interval := time.Duration(*sched.DuaaIntervalMin) * time.Minute
+			if !a.nextDuaaAt.After(now) {
+				target := a.nextDuaaAt
+				evID := fmt.Sprintf("duaa:%d", target.UnixMilli())
+				if a.firedEvents[evID] == 0 {
+					a.firedEvents[evID] = nowMs
+					dirtyFired = true
+					title, body := a.pickDuaaTextLocked(sched)
+					alerts = append(alerts, DesktopPopupPayload{
+						ID:         fmt.Sprintf("popup-%d-duaa", now.UnixNano()),
+						EventID:    evID,
+						Title:      title,
+						Body:       body,
+						Kind:       "duaa",
+						Timestamp:  now.Format("15:04"),
+						DurationMs: 7500,
+						Priority:   2,
+						Language:   sched.Language,
+					})
+				}
+				for !a.nextDuaaAt.After(now) {
+					a.nextDuaaAt = a.nextDuaaAt.Add(interval)
+				}
+			}
+			trackNext(a.nextDuaaAt)
+		}
 	}
 
 	// 3. Task start reminders
 	if sched.TaskStartReminder.Enabled {
 		lead := sched.TaskStartReminder.LeadMin
 		for _, t := range sched.Tasks {
-			if t.Completed || t.DueDate != today || t.StartTime == "" {
+			if t.Completed || t.Failed || t.DueDate != today || t.StartTime == "" {
 				continue
 			}
 			startTime, ok := parseTodayHHMM(t.StartTime, now)
@@ -1402,6 +1579,30 @@ func (a *App) pickAzkarTextLocked(sched *DesktopSchedulePayload) (string, string
 		title = item.RefAr
 	}
 	switch sched.AzkarDisplayMode {
+	case "arabic":
+		return title, item.Arabic
+	case "translation":
+		return title, item.Translation
+	default:
+		return title, item.Arabic + "\n" + item.Translation
+	}
+}
+
+func (a *App) pickDuaaTextLocked(sched *DesktopSchedulePayload) (string, string) {
+	isAr := sched.Language == "ar"
+	if len(sched.DuaaItems) == 0 {
+		if isAr {
+			return "تذكير دعاء", "خذ لحظة هادئة للدعاء."
+		}
+		return "Supplication Reminder", "Take a calm moment for supplication."
+	}
+	item := sched.DuaaItems[a.duaaIndex%len(sched.DuaaItems)]
+	a.duaaIndex = (a.duaaIndex + 1) % len(sched.DuaaItems)
+	title := item.Ref
+	if isAr && item.RefAr != "" {
+		title = item.RefAr
+	}
+	switch sched.DuaaDisplayMode {
 	case "arabic":
 		return title, item.Arabic
 	case "translation":

@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 	"unsafe"
@@ -20,6 +21,7 @@ var (
 	islandUser32                 = syscall.NewLazyDLL("user32.dll")
 	islandGdi32                  = syscall.NewLazyDLL("gdi32.dll")
 	islandDwmapi                 = syscall.NewLazyDLL("dwmapi.dll")
+	islandKernel32               = syscall.NewLazyDLL("kernel32.dll")
 	islandProcEnumWindows        = islandUser32.NewProc("EnumWindows")
 	islandProcGetWindowRect      = islandUser32.NewProc("GetWindowRect")
 	islandProcGetWindowLongPtr   = islandUser32.NewProc("GetWindowLongPtrW")
@@ -28,16 +30,25 @@ var (
 	islandProcShowWindow         = islandUser32.NewProc("ShowWindow")
 	islandProcGetWindowThreadPID = islandUser32.NewProc("GetWindowThreadProcessId")
 	islandProcIsWindowVisible    = islandUser32.NewProc("IsWindowVisible")
+	islandProcIsWindow           = islandUser32.NewProc("IsWindow")
 	islandProcIsIconic           = islandUser32.NewProc("IsIconic")
 	islandProcGetForeground      = islandUser32.NewProc("GetForegroundWindow")
+	islandProcGetClassNameW      = islandUser32.NewProc("GetClassNameW")
 	islandProcMonitorFromWindow  = islandUser32.NewProc("MonitorFromWindow")
+	islandProcMonitorFromRect    = islandUser32.NewProc("MonitorFromRect")
 	islandProcGetMonitorInfo     = islandUser32.NewProc("GetMonitorInfoW")
 	islandProcGetDPIForWindow    = islandUser32.NewProc("GetDpiForWindow")
+	islandProcGetCursorPos       = islandUser32.NewProc("GetCursorPos")
+	islandProcGetAsyncKeyState   = islandUser32.NewProc("GetAsyncKeyState")
+	islandProcCreateRectRgn      = islandGdi32.NewProc("CreateRectRgn")
 	islandProcCreateRoundRectRgn = islandGdi32.NewProc("CreateRoundRectRgn")
 	islandProcDeleteObject       = islandGdi32.NewProc("DeleteObject")
 	islandProcSetWindowRgn       = islandUser32.NewProc("SetWindowRgn")
 	islandProcSetWinCompAttr     = islandUser32.NewProc("SetWindowCompositionAttribute")
 	islandProcDwmSetWindowAttr   = islandDwmapi.NewProc("DwmSetWindowAttribute")
+	islandProcOpenProcess        = islandKernel32.NewProc("OpenProcess")
+	islandProcWaitForSingleObj   = islandKernel32.NewProc("WaitForSingleObject")
+	islandProcCloseHandle        = islandKernel32.NewProc("CloseHandle")
 )
 
 var islandWindowState struct {
@@ -47,10 +58,22 @@ var islandWindowState struct {
 	height   int32
 	dpi      uintptr
 	expanded bool
+	dockTop  bool
 	monitor  uintptr
 	backdrop uintptr
 	moved    bool
 }
+
+var islandDragging atomic.Bool
+
+// Reusable EnumWindows callback state to avoid exhausting Go's fixed Windows callback table.
+var (
+	islandEnumMu       sync.Mutex
+	islandEnumOnce     sync.Once
+	islandEnumCallback uintptr
+	islandEnumTarget   uint32
+	islandEnumFound    uintptr
+)
 
 const (
 	islandWindowTitle = "Nazmli Desktop Island"
@@ -60,35 +83,57 @@ const (
 	islandWSExNoActivate = 0x08000000
 	islandWSExAppWindow  = 0x00040000
 	islandWSThickFrame   = 0x00040000
+	islandWSCaption      = 0x00C00000
 	islandGWLExStyle     = ^uintptr(19)
 	islandGWLStyle       = ^uintptr(15)
 	islandHWNDTopMost    = ^uintptr(0)
 
 	islandSWHide          = 0
 	islandSWShowNoAct     = 8
+	islandSWPNoSize       = 0x0001
+	islandSWPNoMove       = 0x0002
+	islandSWPNoZOrder     = 0x0004
 	islandSWPNoActivate   = 0x0010
 	islandSWPFrameChanged = 0x0020
 	islandSWPShowWindow   = 0x0040
+	islandVKLeftButton    = 0x01
 
-	islandDWMANCRenderingPolicy  = 2
-	islandDWMNCRPDisabled        = 1
-	islandDWMWAWindowCornerPref  = 33
-	islandDWMWCPDoNotRound       = 1
+	islandDWMANCRenderingPolicy   = 2
+	islandDWMNCRPDisabled         = 1
+	islandDWMWAWindowCornerPref   = 33
+	islandDWMWCPDoNotRound        = 1
 	islandDWMWASystemBackdropType = 38
 	islandDWMSBTNone              = 1
 
+	islandMonitorDefaultToNull    = 0
 	islandMonitorDefaultToPrimary = 1
 	islandMonitorDefaultToNearest = 2
 	islandPositionMarginDIP       = 6
+
+	islandProcessSynchronize = 0x00100000
+	islandWaitTimeout        = 0x00000102
+
+	islandRestartWindow     = 60 * time.Second
+	islandMaxRestartsPerWin = 5
+	islandRestartDelay      = 1500 * time.Millisecond
 )
 
 type islandWindowHost struct {
-	mu  sync.Mutex
-	cmd *exec.Cmd
+	mu           sync.Mutex
+	cmd          *exec.Cmd
+	addr         string
+	token        string
+	parentPID    uint32
+	closing      bool
+	restartTimes []time.Time
 }
 
 type islandRect struct {
 	Left, Top, Right, Bottom int32
+}
+
+type islandPoint struct {
+	X, Y int32
 }
 
 type islandMonitorInfo struct {
@@ -104,15 +149,25 @@ func newIslandWindowHost() *islandWindowHost {
 
 func (h *islandWindowHost) Start(addr, token string, parentPID uint32) {
 	h.mu.Lock()
-	if h.cmd != nil {
+	h.addr = addr
+	h.token = token
+	h.parentPID = parentPID
+	h.closing = false
+	if h.cmd != nil || addr == "" || token == "" {
 		h.mu.Unlock()
 		return
 	}
+	err := h.spawnLocked(addr, token, parentPID)
+	h.mu.Unlock()
+	if err != nil {
+		log.Printf("[nazmli] island helper start error: %v", err)
+	}
+}
+
+func (h *islandWindowHost) spawnLocked(addr, token string, parentPID uint32) error {
 	exe, err := os.Executable()
 	if err != nil {
-		h.mu.Unlock()
-		log.Printf("[nazmli] island helper exe error: %v", err)
-		return
+		return fmt.Errorf("exe lookup failed: %w", err)
 	}
 	cmd := exec.Command(exe, "--island")
 	cmd.Env = append(
@@ -122,24 +177,57 @@ func (h *islandWindowHost) Start(addr, token string, parentPID uint32) {
 		fmt.Sprintf("NAZMLI_MAIN_PID=%d", parentPID),
 	)
 	if err := cmd.Start(); err != nil {
-		h.mu.Unlock()
-		log.Printf("[nazmli] island helper start error: %v", err)
-		return
+		return err
 	}
 	h.cmd = cmd
-	h.mu.Unlock()
 
 	go func() {
 		err := cmd.Wait()
 		h.mu.Lock()
-		if h.cmd == cmd {
-			h.cmd = nil
-			if err != nil && !errors.Is(err, os.ErrProcessDone) {
-				log.Printf("[nazmli] island helper stopped: %v", err)
+		if h.cmd != cmd {
+			h.mu.Unlock()
+			return
+		}
+		h.cmd = nil
+		shouldRestart := !h.closing && h.addr != "" && h.token != ""
+		if err != nil && !errors.Is(err, os.ErrProcessDone) {
+			log.Printf("[nazmli] island helper stopped: %v", err)
+		}
+		if !shouldRestart {
+			h.mu.Unlock()
+			return
+		}
+		now := time.Now()
+		cutoff := now.Add(-islandRestartWindow)
+		recent := h.restartTimes[:0]
+		for _, ts := range h.restartTimes {
+			if ts.After(cutoff) {
+				recent = append(recent, ts)
+			}
+		}
+		if len(recent) >= islandMaxRestartsPerWin {
+			h.restartTimes = recent
+			h.mu.Unlock()
+			log.Printf("[nazmli] island helper exceeded restart limit; waiting for next schedule sync")
+			return
+		}
+		h.restartTimes = append(recent, now)
+		nextAddr := h.addr
+		nextToken := h.token
+		nextParent := h.parentPID
+		h.mu.Unlock()
+
+		time.Sleep(islandRestartDelay)
+
+		h.mu.Lock()
+		if !h.closing && h.cmd == nil && h.addr != "" && h.token != "" {
+			if startErr := h.spawnLocked(nextAddr, nextToken, nextParent); startErr != nil {
+				log.Printf("[nazmli] island helper restart failed: %v", startErr)
 			}
 		}
 		h.mu.Unlock()
 	}()
+	return nil
 }
 
 func (h *islandWindowHost) Running() bool {
@@ -150,6 +238,7 @@ func (h *islandWindowHost) Running() bool {
 
 func (h *islandWindowHost) Close() {
 	h.mu.Lock()
+	h.closing = true
 	cmd := h.cmd
 	h.cmd = nil
 	h.mu.Unlock()
@@ -160,6 +249,19 @@ func (h *islandWindowHost) Close() {
 	}
 }
 
+func isParentProcessAlive(pid uint32) bool {
+	if pid == 0 {
+		return true
+	}
+	handle, _, err := islandProcOpenProcess.Call(islandProcessSynchronize, 0, uintptr(pid))
+	if handle == 0 {
+		return errors.Is(err, syscall.ERROR_ACCESS_DENIED)
+	}
+	defer islandProcCloseHandle.Call(handle)
+	result, _, _ := islandProcWaitForSingleObj.Call(handle, 0)
+	return result == islandWaitTimeout
+}
+
 func startIslandWindowWatcher(ctx context.Context, parentPID uint32) {
 	go func() {
 		ticker := time.NewTicker(500 * time.Millisecond)
@@ -167,25 +269,35 @@ func startIslandWindowWatcher(ctx context.Context, parentPID uint32) {
 
 		parentHWND := uintptr(0)
 		hidden := false
+		lastForeground := uintptr(0)
 		for {
+			if parentHWND != 0 {
+				valid, _, _ := islandProcIsWindow.Call(parentHWND)
+				if valid == 0 {
+					parentHWND = 0
+				}
+			}
 			if parentHWND == 0 && parentPID != 0 {
 				parentHWND = findWindowForPID(parentPID)
 			}
+
 			hwnd := findIslandWindow()
-			if hwnd != 0 {
+			if hwnd != 0 && !islandDragging.Load() {
+				foreground, _, _ := islandProcGetForeground.Call()
+				foregroundChanged := foreground != lastForeground
+				lastForeground = foreground
+
 				monitor := islandTargetMonitor(hwnd, parentHWND, parentPID)
-				if islandFullscreenWindow(hwnd, monitor) {
+				if islandFullscreenWindow(hwnd, monitor, parentPID) {
 					if !hidden {
 						_, _, _ = islandProcShowWindow.Call(hwnd, islandSWHide)
 						hidden = true
 					}
 				} else {
 					if islandWindowWasMoved() {
-						if hidden {
-							_, _, _ = islandProcShowWindow.Call(hwnd, islandSWShowNoAct)
-						}
+						ensureIslandMovedWindowVisible(hwnd, hidden, foregroundChanged)
 					} else {
-						applyIslandWindowPlacementForParent(parentHWND, parentPID)
+						applyIslandWindowPlacementForParent(parentHWND, parentPID, hidden || foregroundChanged)
 					}
 					hidden = false
 				}
@@ -200,36 +312,148 @@ func startIslandWindowWatcher(ctx context.Context, parentPID uint32) {
 	}()
 }
 
-func applyIslandWindowPlacement(parentPID uint32) {
-	parentHWND := findWindowForPID(parentPID)
-	applyIslandWindowPlacementForParent(parentHWND, parentPID)
+func ensureIslandStylesAndBackdrop(hwnd uintptr) (styleChanged bool, resizeStyleChanged bool) {
+	exStyle, _, _ := islandProcGetWindowLongPtr.Call(hwnd, islandGWLExStyle)
+	requiredStyle := uintptr(islandWSExTopMost | islandWSExToolWindow | islandWSExNoActivate)
+	desiredStyle := (exStyle | requiredStyle) &^ uintptr(islandWSExAppWindow)
+	styleChanged = exStyle != desiredStyle
+	if styleChanged {
+		_, _, _ = islandProcSetWindowLongPtr.Call(hwnd, islandGWLExStyle, desiredStyle)
+	}
+	windowStyle, _, _ := islandProcGetWindowLongPtr.Call(hwnd, islandGWLStyle)
+	resizeStyleChanged = windowStyle&islandWSThickFrame != 0
+	if resizeStyleChanged {
+		_, _, _ = islandProcSetWindowLongPtr.Call(hwnd, islandGWLStyle, windowStyle&^islandWSThickFrame)
+	}
+	ensureIslandWindowBackdrop(hwnd)
+	return styleChanged, resizeStyleChanged
 }
 
-func applyIslandWindowPlacementForParent(parentHWND uintptr, parentPID uint32) {
+func ensureIslandMovedWindowVisible(hwnd uintptr, wasHidden bool, forceTopMost bool) {
+	styleChanged, resizeStyleChanged := ensureIslandStylesAndBackdrop(hwnd)
+
+	var windowRect islandRect
+	ret, _, _ := islandProcGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&windowRect)))
+	positionChanged := false
+	x := windowRect.Left
+	y := windowRect.Top
+	width := windowRect.Right - windowRect.Left
+	height := windowRect.Bottom - windowRect.Top
+
+	if ret != 0 && width > 0 && height > 0 {
+		if islandWindowDockTop() {
+			monitor, _, _ := islandProcMonitorFromWindow.Call(hwnd, islandMonitorDefaultToNearest)
+			if monitor != 0 {
+				info := islandMonitorInfo{Size: uint32(unsafe.Sizeof(islandMonitorInfo{}))}
+				infoRet, _, _ := islandProcGetMonitorInfo.Call(monitor, uintptr(unsafe.Pointer(&info)))
+				if infoRet != 0 {
+					clampedX := clampHorizontalIntoMonitor(x, width, info.Monitor)
+					targetY := info.Monitor.Top
+					if clampedX != x || targetY != y {
+						x = clampedX
+						y = targetY
+						positionChanged = true
+					}
+				}
+			}
+		} else {
+			onScreen, _, _ := islandProcMonitorFromRect.Call(
+				uintptr(unsafe.Pointer(&windowRect)),
+				islandMonitorDefaultToNull,
+			)
+			if onScreen == 0 {
+				monitor, _, _ := islandProcMonitorFromRect.Call(
+					uintptr(unsafe.Pointer(&windowRect)),
+					islandMonitorDefaultToNearest,
+				)
+				if monitor != 0 {
+					info := islandMonitorInfo{Size: uint32(unsafe.Sizeof(islandMonitorInfo{}))}
+					infoRet, _, _ := islandProcGetMonitorInfo.Call(monitor, uintptr(unsafe.Pointer(&info)))
+					if infoRet != 0 {
+						clampedX, clampedY := clampRectIntoWorkArea(x, y, width, height, info.Work)
+						if clampedX != x || clampedY != y {
+							x = clampedX
+							y = clampedY
+							positionChanged = true
+						}
+					}
+				}
+			}
+		}
+	}
+
+	visible, _, _ := islandProcIsWindowVisible.Call(hwnd)
+	needsShow := wasHidden || visible == 0
+	if needsShow || positionChanged || styleChanged || resizeStyleChanged || forceTopMost {
+		flags := uintptr(islandSWPNoActivate)
+		if !positionChanged {
+			flags |= islandSWPNoMove | islandSWPNoSize
+		}
+		if styleChanged || resizeStyleChanged {
+			flags |= islandSWPFrameChanged
+		}
+		if needsShow {
+			flags |= islandSWPShowWindow
+		}
+		_, _, _ = islandProcSetWindowPos.Call(
+			hwnd,
+			islandHWNDTopMost,
+			uintptr(x),
+			uintptr(y),
+			uintptr(width),
+			uintptr(height),
+			flags,
+		)
+	}
+	if needsShow {
+		_, _, _ = islandProcShowWindow.Call(hwnd, islandSWShowNoAct)
+	}
+}
+
+func clampHorizontalIntoMonitor(x, width int32, mon islandRect) int32 {
+	if x+width > mon.Right {
+		x = mon.Right - width
+	}
+	if x < mon.Left {
+		x = mon.Left
+	}
+	return x
+}
+
+func clampRectIntoWorkArea(x, y, width, height int32, work islandRect) (int32, int32) {
+	if x+width > work.Right {
+		x = work.Right - width
+	}
+	if x < work.Left {
+		x = work.Left
+	}
+	if y+height > work.Bottom {
+		y = work.Bottom - height
+	}
+	if y < work.Top {
+		y = work.Top
+	}
+	return x, y
+}
+
+func applyIslandWindowPlacement(parentPID uint32) {
+	parentHWND := findWindowForPID(parentPID)
+	applyIslandWindowPlacementForParent(parentHWND, parentPID, true)
+}
+
+func applyIslandWindowPlacementForParent(parentHWND uintptr, parentPID uint32, forceTopMost bool) {
 	hwnd := findIslandWindow()
 	if hwnd == 0 {
 		return
 	}
 
-	exStyle, _, _ := islandProcGetWindowLongPtr.Call(hwnd, islandGWLExStyle)
-	requiredStyle := uintptr(islandWSExTopMost | islandWSExToolWindow | islandWSExNoActivate)
-	desiredStyle := (exStyle | requiredStyle) &^ uintptr(islandWSExAppWindow)
-	styleChanged := exStyle != desiredStyle
-	if styleChanged {
-		_, _, _ = islandProcSetWindowLongPtr.Call(hwnd, islandGWLExStyle, desiredStyle)
-	}
-	windowStyle, _, _ := islandProcGetWindowLongPtr.Call(hwnd, islandGWLStyle)
-	resizeStyleChanged := windowStyle&islandWSThickFrame != 0
-	if resizeStyleChanged {
-		_, _, _ = islandProcSetWindowLongPtr.Call(hwnd, islandGWLStyle, windowStyle&^islandWSThickFrame)
-	}
-	ensureIslandWindowBackdrop(hwnd)
+	styleChanged, resizeStyleChanged := ensureIslandStylesAndBackdrop(hwnd)
 
 	monitor := islandTargetMonitor(hwnd, parentHWND, parentPID)
 	if monitor == 0 {
 		return
 	}
-	if islandFullscreenWindow(hwnd, monitor) {
+	if islandFullscreenWindow(hwnd, monitor, parentPID) {
 		_, _, _ = islandProcShowWindow.Call(hwnd, islandSWHide)
 		return
 	}
@@ -254,14 +478,20 @@ func applyIslandWindowPlacementForParent(parentHWND uintptr, parentPID uint32) {
 	if dpi == 0 {
 		dpi = 96
 	}
-	margin := int32(islandPositionMarginDIP) * int32(dpi) / 96
 	x := info.Monitor.Left + (info.Monitor.Right-info.Monitor.Left-width)/2
-	y := info.Monitor.Top + margin
+	y := info.Monitor.Top
+	if !islandWindowDockTop() {
+		margin := int32(islandPositionMarginDIP) * int32(dpi) / 96
+		y = info.Monitor.Top + margin
+	}
 
 	visible, _, _ := islandProcIsWindowVisible.Call(hwnd)
 	positionChanged := windowRect.Left != x || windowRect.Top != y
-	if positionChanged || visible == 0 || styleChanged {
+	if positionChanged || visible == 0 || styleChanged || resizeStyleChanged || forceTopMost {
 		flags := uintptr(islandSWPNoActivate)
+		if !positionChanged {
+			flags |= islandSWPNoMove | islandSWPNoSize
+		}
 		if styleChanged || resizeStyleChanged {
 			flags |= islandSWPFrameChanged
 		}
@@ -414,7 +644,151 @@ func setIslandWindowExpanded(expanded bool) error {
 	if dpi == 0 {
 		dpi = 96
 	}
-	return updateIslandWindowRegion(hwnd, width, height, dpi, &expanded)
+	return updateIslandWindowRegion(hwnd, width, height, dpi, &expanded, nil)
+}
+
+func setIslandWindowDockTop(dockTop bool) error {
+	hwnd := findIslandWindow()
+	if hwnd == 0 {
+		islandWindowState.regionMu.Lock()
+		islandWindowState.dockTop = dockTop
+		islandWindowState.regionMu.Unlock()
+		return nil
+	}
+
+	var windowRect islandRect
+	ret, _, _ := islandProcGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&windowRect)))
+	if ret != 0 {
+		width := windowRect.Right - windowRect.Left
+		height := windowRect.Bottom - windowRect.Top
+		if width > 0 && height > 0 {
+			dpi, _, _ := islandProcGetDPIForWindow.Call(hwnd)
+			if dpi == 0 {
+				dpi = 96
+			}
+			_ = updateIslandWindowRegion(hwnd, width, height, dpi, nil, &dockTop)
+
+			// Immediately align Y flush to the monitor top edge (or restore floating margin).
+			monitor, _, _ := islandProcMonitorFromWindow.Call(hwnd, islandMonitorDefaultToNearest)
+			if monitor != 0 {
+				info := islandMonitorInfo{Size: uint32(unsafe.Sizeof(islandMonitorInfo{}))}
+				if infoRet, _, _ := islandProcGetMonitorInfo.Call(monitor, uintptr(unsafe.Pointer(&info))); infoRet != 0 {
+					targetX := windowRect.Left
+					targetY := info.Monitor.Top
+					if dockTop {
+						targetX = clampHorizontalIntoMonitor(targetX, width, info.Monitor)
+					} else {
+						margin := int32(islandPositionMarginDIP) * int32(dpi) / 96
+						if windowRect.Top < info.Monitor.Top+margin || !islandWindowWasMoved() {
+							targetY = info.Monitor.Top + margin
+						} else {
+							targetY = windowRect.Top
+						}
+					}
+					if targetX != windowRect.Left || targetY != windowRect.Top {
+						_, _, _ = islandProcSetWindowPos.Call(
+							hwnd,
+							islandHWNDTopMost,
+							uintptr(targetX),
+							uintptr(targetY),
+							0,
+							0,
+							islandSWPNoSize|islandSWPNoActivate,
+						)
+					}
+				}
+			}
+			return nil
+		}
+	}
+
+	islandWindowState.regionMu.Lock()
+	islandWindowState.dockTop = dockTop
+	islandWindowState.regionMu.Unlock()
+	return nil
+}
+
+func islandWindowDockTop() bool {
+	islandWindowState.regionMu.Lock()
+	defer islandWindowState.regionMu.Unlock()
+	return islandWindowState.dockTop
+}
+
+// startIslandNativeDrag tracks the OS cursor directly on Win32 (~125Hz) so dragging
+// feels completely native and jitter-free without JS->Go IPC round-trips per frame.
+func startIslandNativeDrag() {
+	if !islandDragging.CompareAndSwap(false, true) {
+		return
+	}
+	hwnd := findIslandWindow()
+	if hwnd == 0 {
+		islandDragging.Store(false)
+		return
+	}
+	var startCursor islandPoint
+	var startRect islandRect
+	ret1, _, _ := islandProcGetCursorPos.Call(uintptr(unsafe.Pointer(&startCursor)))
+	ret2, _, _ := islandProcGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&startRect)))
+	if ret1 == 0 || ret2 == 0 {
+		islandDragging.Store(false)
+		return
+	}
+	markIslandWindowMoved()
+	width := startRect.Right - startRect.Left
+	height := startRect.Bottom - startRect.Top
+
+	go func() {
+		defer islandDragging.Store(false)
+		lastX := startRect.Left
+		lastY := startRect.Top
+		ticker := time.NewTicker(8 * time.Millisecond)
+		defer ticker.Stop()
+
+		for range ticker.C {
+			state, _, _ := islandProcGetAsyncKeyState.Call(islandVKLeftButton)
+			if state&0x8000 == 0 {
+				return
+			}
+			var cur islandPoint
+			if r, _, _ := islandProcGetCursorPos.Call(uintptr(unsafe.Pointer(&cur))); r == 0 {
+				return
+			}
+			newX := startRect.Left + (cur.X - startCursor.X)
+			newY := startRect.Top + (cur.Y - startCursor.Y)
+
+			probe := islandRect{Left: newX, Top: newY, Right: newX + width, Bottom: newY + height}
+			monitor, _, _ := islandProcMonitorFromRect.Call(
+				uintptr(unsafe.Pointer(&probe)),
+				islandMonitorDefaultToNearest,
+			)
+			if monitor != 0 {
+				info := islandMonitorInfo{Size: uint32(unsafe.Sizeof(islandMonitorInfo{}))}
+				if r, _, _ := islandProcGetMonitorInfo.Call(monitor, uintptr(unsafe.Pointer(&info))); r != 0 {
+					if islandWindowDockTop() {
+						// Slide strictly along the top bezel flush to y = monitor.Top.
+						newX = clampHorizontalIntoMonitor(newX, width, info.Monitor)
+						newY = info.Monitor.Top
+					} else {
+						newX, newY = clampRectIntoWorkArea(newX, newY, width, height, info.Work)
+					}
+				}
+			}
+
+			if newX != lastX || newY != lastY {
+				lastX = newX
+				lastY = newY
+				_, _, _ = islandProcSetWindowPos.Call(
+					hwnd,
+					0,
+					uintptr(newX),
+					uintptr(newY),
+					0,
+					0,
+					islandSWPNoSize|islandSWPNoZOrder|islandSWPNoActivate,
+				)
+			}
+		}
+	}()
 }
 
 func findIslandWindow() uintptr {
@@ -464,38 +838,78 @@ func islandWindowWasMoved() bool {
 }
 
 func ensureIslandWindowRegion(hwnd uintptr, width, height int32, dpi uintptr) {
-	if err := updateIslandWindowRegion(hwnd, width, height, dpi, nil); err != nil {
+	if err := updateIslandWindowRegion(hwnd, width, height, dpi, nil, nil); err != nil {
 		log.Printf("[nazmli] %v", err)
 	}
 }
 
-func updateIslandWindowRegion(hwnd uintptr, width, height int32, dpi uintptr, expanded *bool) error {
+func updateIslandWindowRegion(hwnd uintptr, width, height int32, dpi uintptr, expanded *bool, dockTop *bool) error {
 	islandWindowState.regionMu.Lock()
 	defer islandWindowState.regionMu.Unlock()
 	isExpanded := islandWindowState.expanded
 	if expanded != nil {
 		isExpanded = *expanded
 	}
+	isDockTop := islandWindowState.dockTop
+	if dockTop != nil {
+		isDockTop = *dockTop
+	}
 	if islandWindowState.hwnd == hwnd &&
 		islandWindowState.width == width &&
 		islandWindowState.height == height &&
 		islandWindowState.dpi == dpi &&
-		islandWindowState.expanded == isExpanded {
+		islandWindowState.expanded == isExpanded &&
+		islandWindowState.dockTop == isDockTop {
 		return nil
 	}
 
 	if isExpanded {
 		// Clear the GDI region while expanded so DirectComposition composites
-		// all 20px rounded corners and soft shadows without 1-bit edge clipping.
+		// all rounded corners, concave top ears, and soft shadows cleanly.
 		_, _, _ = islandProcSetWindowRgn.Call(hwnd, 0, 1)
+	} else if isDockTop {
+		// Collapsed notch mode: flat top edge flush at y=0 with room on both sides
+		// for concave top ears and soft bottom shadow (clicks outside pass through).
+		pillWidth := roundIslandDIP(224, dpi)
+		pillHeight := roundIslandDIP(52, dpi)
+		earPadX := roundIslandDIP(36, dpi)
+		padBottom := roundIslandDIP(30, dpi)
+
+		regionW := pillWidth + earPadX*2
+		left := (width - regionW) / 2
+		if left < 0 {
+			left = 0
+		}
+		right := left + regionW
+		if right > width {
+			right = width
+		}
+		bottom := pillHeight + padBottom
+		if bottom > height {
+			bottom = height
+		}
+		region, _, _ := islandProcCreateRectRgn.Call(
+			uintptr(left),
+			0,
+			uintptr(right),
+			uintptr(bottom),
+		)
+		if region == 0 {
+			return fmt.Errorf("failed to create Desktop Island notch region")
+		}
+		result, _, _ := islandProcSetWindowRgn.Call(hwnd, region, 1)
+		if result == 0 {
+			_, _, _ = islandProcDeleteObject.Call(region)
+			return fmt.Errorf("failed to set Desktop Island notch region")
+		}
 	} else {
-		pillWidth := roundIslandDIP(168, dpi)
+		pillWidth := roundIslandDIP(224, dpi)
 		pillHeight := roundIslandDIP(52, dpi)
 		// Keep generous transparent clearance outside the pill's shadow and glow
 		// so zero visible or semi-transparent pixels ever touch the 1-bit GDI boundary.
-		padX := roundIslandDIP(24, dpi)
+		padX := roundIslandDIP(28, dpi)
 		padTop := roundIslandDIP(16, dpi)
-		padBottom := roundIslandDIP(26, dpi)
+		padBottom := roundIslandDIP(30, dpi)
 		viewportTop := roundIslandDIP(16, dpi)
 
 		regionW := pillWidth + padX*2
@@ -539,32 +953,101 @@ func updateIslandWindowRegion(hwnd uintptr, width, height int32, dpi uintptr, ex
 	islandWindowState.height = height
 	islandWindowState.dpi = dpi
 	islandWindowState.expanded = isExpanded
+	islandWindowState.dockTop = isDockTop
 	return nil
 }
 
 func findWindowForPID(pid uint32) uintptr {
-	var found uintptr
-	callback := syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
-		var windowPID uint32
-		islandProcGetWindowThreadPID.Call(hwnd, uintptr(unsafe.Pointer(&windowPID)))
-		if windowPID == pid {
-			visible, _, _ := islandProcIsWindowVisible.Call(hwnd)
-			if visible != 0 {
-				found = hwnd
-				return 0
+	if pid == 0 {
+		return 0
+	}
+	islandEnumOnce.Do(func() {
+		islandEnumCallback = syscall.NewCallback(func(hwnd uintptr, _ uintptr) uintptr {
+			var windowPID uint32
+			islandProcGetWindowThreadPID.Call(hwnd, uintptr(unsafe.Pointer(&windowPID)))
+			if windowPID == islandEnumTarget {
+				visible, _, _ := islandProcIsWindowVisible.Call(hwnd)
+				if visible != 0 {
+					islandEnumFound = hwnd
+					return 0
+				}
 			}
-		}
-		return 1
+			return 1
+		})
 	})
-	_, _, _ = islandProcEnumWindows.Call(callback, 0)
-	return found
+
+	islandEnumMu.Lock()
+	defer islandEnumMu.Unlock()
+	islandEnumTarget = pid
+	islandEnumFound = 0
+	_, _, _ = islandProcEnumWindows.Call(islandEnumCallback, 0)
+	return islandEnumFound
 }
 
-func islandFullscreenWindow(islandHWND, monitor uintptr) bool {
+func islandWindowClassName(hwnd uintptr) string {
+	var buf [128]uint16
+	n, _, _ := islandProcGetClassNameW.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	if n == 0 {
+		return ""
+	}
+	return syscall.UTF16ToString(buf[:n])
+}
+
+func isIslandIgnoredShellClass(className string) bool {
+	switch className {
+	case "Progman",
+		"WorkerW",
+		"Shell_TrayWnd",
+		"Shell_SecondaryTrayWnd",
+		"DV2ControlHost",
+		"Windows.UI.Core.CoreWindow",
+		"ForegroundStaging",
+		"MultitaskingViewFrame",
+		"XamlExplorerHostIslandWindow",
+		"Shell_Dim":
+		return true
+	default:
+		return false
+	}
+}
+
+func islandFullscreenWindow(islandHWND, monitor uintptr, parentPID uint32) bool {
 	foreground, _, _ := islandProcGetForeground.Call()
 	if foreground == 0 || foreground == islandHWND {
 		return false
 	}
+	visible, _, _ := islandProcIsWindowVisible.Call(foreground)
+	if visible == 0 {
+		return false
+	}
+	iconic, _, _ := islandProcIsIconic.Call(foreground)
+	if iconic != 0 {
+		return false
+	}
+
+	// Never hide the island when Nazmli itself is focused.
+	var foregroundPID uint32
+	islandProcGetWindowThreadPID.Call(foreground, uintptr(unsafe.Pointer(&foregroundPID)))
+	if parentPID != 0 && foregroundPID == parentPID {
+		return false
+	}
+
+	// Never hide on desktop (Win+D / clicking wallpaper), taskbar, Start Menu, Search, or Alt+Tab.
+	if isIslandIgnoredShellClass(islandWindowClassName(foreground)) {
+		return false
+	}
+
+	// Ignore normal titled/maximized windows (e.g., when taskbar is set to auto-hide)
+	// and tool overlays that happen to span the monitor.
+	exStyle, _, _ := islandProcGetWindowLongPtr.Call(foreground, islandGWLExStyle)
+	if exStyle&islandWSExToolWindow != 0 {
+		return false
+	}
+	style, _, _ := islandProcGetWindowLongPtr.Call(foreground, islandGWLStyle)
+	if style&islandWSCaption == islandWSCaption {
+		return false
+	}
+
 	foregroundMonitor, _, _ := islandProcMonitorFromWindow.Call(foreground, islandMonitorDefaultToNearest)
 	if foregroundMonitor != monitor {
 		return false

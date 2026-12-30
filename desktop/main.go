@@ -11,6 +11,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/wailsapp/wails/v2"
@@ -26,17 +29,27 @@ var assets embed.FS
 // PopupBridge serves the lightweight standalone `--popup` Wails window over
 // authenticated 127.0.0.1 loopback IPC connected to the main Nazmli process.
 type PopupBridge struct {
-	ctx   context.Context
-	addr  string
-	token string
-	hc    *http.Client
+	ctx        context.Context
+	addr       string
+	token      string
+	parentPID  uint32
+	hc         *http.Client
+	hasActive  atomic.Bool
+	mu         sync.Mutex
+	lastHeight int
+	activeID   string
+	ackedID    string
+	failures   int
 }
 
 func NewPopupBridge() *PopupBridge {
+	parentPID, _ := strconv.ParseUint(os.Getenv("NAZMLI_MAIN_PID"), 10, 32)
 	return &PopupBridge{
-		addr:  os.Getenv("NAZMLI_POPUP_ADDR"),
-		token: os.Getenv("NAZMLI_POPUP_TOKEN"),
-		hc:    &http.Client{Timeout: 2 * time.Second},
+		addr:       os.Getenv("NAZMLI_POPUP_ADDR"),
+		token:      os.Getenv("NAZMLI_POPUP_TOKEN"),
+		parentPID:  uint32(parentPID),
+		hc:         &http.Client{Timeout: 2 * time.Second},
+		lastHeight: 132,
 	}
 }
 
@@ -56,11 +69,45 @@ func (p *PopupBridge) GetActivePopup() string {
 	req.Header.Set("X-Nazmli-Token", p.token)
 	resp, err := p.hc.Do(req)
 	if err != nil {
+		p.recordIPCFailure()
 		return `{"active":null,"waitingCount":0}`
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	return string(body)
+	if resp.StatusCode != http.StatusOK {
+		p.recordIPCFailure()
+		return `{"active":null,"waitingCount":0}`
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		p.recordIPCFailure()
+		return `{"active":null,"waitingCount":0}`
+	}
+	raw := string(body)
+	var env popupEnvelope
+	if err := json.Unmarshal(body, &env); err == nil {
+		p.mu.Lock()
+		p.failures = 0
+		if env.Active != nil {
+			p.activeID = env.Active.ID
+		} else {
+			p.activeID = ""
+		}
+		p.mu.Unlock()
+		p.hasActive.Store(env.Active != nil)
+	}
+	return raw
+}
+
+func (p *PopupBridge) recordIPCFailure() {
+	parentGone := p.parentPID != 0 && !isParentProcessAlive(p.parentPID)
+	p.mu.Lock()
+	p.failures++
+	shouldQuit := parentGone || (p.parentPID == 0 && p.failures >= 15)
+	ctx := p.ctx
+	p.mu.Unlock()
+	if shouldQuit && ctx != nil {
+		go wailsRuntime.Quit(ctx)
+	}
 }
 
 func (p *PopupBridge) postIPC(path string, payload any) {
@@ -93,7 +140,7 @@ func (p *PopupBridge) ClearNotificationQueue() {
 }
 
 func (p *PopupBridge) ResizePopup(height int) {
-	if p.ctx == nil {
+	if p.ctx == nil || !p.hasActive.Load() {
 		return
 	}
 	if height < 80 {
@@ -102,23 +149,98 @@ func (p *PopupBridge) ResizePopup(height int) {
 	if height > 480 {
 		height = 480
 	}
-	wailsRuntime.WindowSetSize(p.ctx, 396, height)
-	time.AfterFunc(100*time.Millisecond, func() {
-		applyPopupWindowPlacement("Nazmli Notification")
-	})
+	p.mu.Lock()
+	p.lastHeight = height
+	curID := p.activeID
+	p.mu.Unlock()
+
+	placed := applyPopupWindowPlacement("Nazmli Notification", height)
+	if !placed {
+		return
+	}
+	p.mu.Lock()
+	needAck := curID != "" && p.ackedID != curID
+	if needAck {
+		p.ackedID = curID
+	}
+	p.mu.Unlock()
+	if needAck {
+		go p.postIPC("/popup/shown", map[string]string{"id": curID})
+	}
 }
 
 func (p *PopupBridge) pollState() {
-	ticker := time.NewTicker(120 * time.Millisecond)
+	ticker := time.NewTicker(80 * time.Millisecond)
 	defer ticker.Stop()
 	last := ""
+	lastActiveID := ""
 	for range ticker.C {
+		if p.parentPID != 0 && !isParentProcessAlive(p.parentPID) {
+			if p.ctx != nil {
+				wailsRuntime.Quit(p.ctx)
+			}
+			return
+		}
 		cur := p.GetActivePopup()
 		if cur == last {
+			if lastActiveID == "" && p.hasActive.Load() {
+				p.mu.Lock()
+				pendingID := p.activeID
+				h := p.lastHeight
+				p.mu.Unlock()
+				if pendingID != "" && applyPopupWindowPlacement("Nazmli Notification", h) {
+					lastActiveID = pendingID
+					p.mu.Lock()
+					needAck := p.ackedID != pendingID
+					if needAck {
+						p.ackedID = pendingID
+					}
+					p.mu.Unlock()
+					if needAck {
+						go p.postIPC("/popup/shown", map[string]string{"id": pendingID})
+					}
+				}
+			}
 			continue
 		}
 		last = cur
-		if p.ctx != nil {
+		var env popupEnvelope
+		if err := json.Unmarshal([]byte(cur), &env); err == nil {
+			isActive := env.Active != nil
+			p.hasActive.Store(isActive)
+			if p.ctx != nil {
+				wailsRuntime.EventsEmit(p.ctx, "nazmli:popup:state", cur)
+			}
+			if isActive {
+				if env.Active.ID != lastActiveID {
+					p.mu.Lock()
+					h := p.lastHeight
+					p.activeID = env.Active.ID
+					p.mu.Unlock()
+					if applyPopupWindowPlacement("Nazmli Notification", h) {
+						lastActiveID = env.Active.ID
+						p.mu.Lock()
+						needAck := p.ackedID != env.Active.ID
+						if needAck {
+							p.ackedID = env.Active.ID
+						}
+						p.mu.Unlock()
+						if needAck {
+							go p.postIPC("/popup/shown", map[string]string{"id": env.Active.ID})
+						}
+					} else {
+						lastActiveID = ""
+					}
+				}
+			} else if lastActiveID != "" {
+				lastActiveID = ""
+				p.mu.Lock()
+				p.activeID = ""
+				p.lastHeight = 132
+				p.mu.Unlock()
+				hidePopupWindow("Nazmli Notification")
+			}
+		} else if p.ctx != nil {
 			wailsRuntime.EventsEmit(p.ctx, "nazmli:popup:state", cur)
 		}
 	}
@@ -150,12 +272,12 @@ func main() {
 			bridge := NewDesktopIslandBridge()
 			err := wails.Run(&options.App{
 				Title:       "Nazmli Desktop Island",
-				Width:       444,
-				Height:      332,
-				MinWidth:    444,
-				MinHeight:   332,
-				MaxWidth:    444,
-				MaxHeight:   332,
+				Width:       488,
+				Height:      340,
+				MinWidth:    488,
+				MinHeight:   340,
+				MaxWidth:    488,
+				MaxHeight:   340,
 				Frameless:   true,
 				AlwaysOnTop: true,
 				StartHidden: true,

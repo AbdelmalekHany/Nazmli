@@ -291,7 +291,7 @@ export function PlannerView() {
     }
 
     return { monthLabel, orderedHeaders, cells };
-  }, [monthOffset, data.preferences.weekStartsOn, isAr]);
+  }, [monthOffset, data.preferences.weekStartsOn, isAr, todayISO]);
 
   const tasksByDate = useMemo(() => {
     const map = new Map<string, { openCount: number; doneCount: number; hasHigh: boolean }>();
@@ -299,7 +299,7 @@ export function PlannerView() {
       const current = map.get(task.dueDate) ?? { openCount: 0, doneCount: 0, hasHigh: false };
       if (task.completed) {
         current.doneCount += 1;
-      } else {
+      } else if (!task.failed) {
         current.openCount += 1;
         if (task.priority === 'high') current.hasHigh = true;
       }
@@ -317,7 +317,7 @@ export function PlannerView() {
   );
 
   const unscheduledTasks = useMemo(() => {
-    const openUnscheduled = data.tasks.filter((t) => !t.completed && !t.startTime);
+    const openUnscheduled = data.tasks.filter((t) => !t.completed && !t.failed && !t.startTime);
     const onSelected = openUnscheduled.filter((t) => t.dueDate === selectedDate);
     const others = openUnscheduled
       .filter((t) => t.dueDate !== selectedDate)
@@ -1445,7 +1445,7 @@ export function PlannerView() {
                             {isAr ? 'إزاحة' : 'Shift'}
                           </button>
                         )}
-                        {!t.completed && (
+                        {!t.completed && !t.failed && (
                           <button
                             type="button"
                             onClick={() => {
@@ -1459,7 +1459,7 @@ export function PlannerView() {
                             <Icon name="play_arrow" size={12} />
                           </button>
                         )}
-                        {t.priority === 'high' && !t.completed && (
+                        {t.priority === 'high' && !t.completed && !t.failed && (
                           <span className="w-1.5 h-1.5 rounded-full bg-nz-secondary shrink-0" title={isAr ? 'أولوية عالية' : 'High priority'} />
                         )}
                         <span>{t.durationMin}{isAr ? 'د' : 'm'}</span>

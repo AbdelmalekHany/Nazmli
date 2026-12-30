@@ -121,12 +121,15 @@ function formatClock(isAr: boolean): string {
 }
 
 export function FirstRunSetupModal() {
-  const { data, setupModalOpen, setSetupModalOpen, completeOnboarding, addHabitPresets } = useNazmli();
+  const { data, setupModalOpen, completeOnboarding, skipOnboarding, addHabitPresets } = useNazmli();
 
   const [step, setStep] = useState<SetupStep>(1);
   const [direction, setDirection] = useState<'next' | 'prev'>('next');
   const [finishing, setFinishing] = useState(false);
   const finishTimerRef = useRef<number | null>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const latestPrefsRef = useRef(data.preferences);
+  latestPrefsRef.current = data.preferences;
 
   const [lang, setLang] = useState<Language>(data.preferences.language);
   const [name, setName] = useState(data.preferences.userName);
@@ -148,6 +151,9 @@ export function FirstRunSetupModal() {
 
   const [islamic, setIslamic] = useState(data.preferences.islamicMode);
   const [city, setCity] = useState<CityPreset>(data.preferences.city);
+  const [customLat, setCustomLat] = useState(data.preferences.customLat);
+  const [customLng, setCustomLng] = useState(data.preferences.customLng);
+  const [customTimezone, setCustomTimezone] = useState(data.preferences.customTimezone);
   const [method, setMethod] = useState<CalculationMethod>(data.preferences.calculationMethod);
   const [asrMethod, setAsrMethod] = useState<AsrMethod>(data.preferences.asrMethod);
   const [gentleReminders, setGentleReminders] = useState(
@@ -158,6 +164,7 @@ export function FirstRunSetupModal() {
 
   useEffect(() => {
     if (!setupModalOpen) return;
+    const p = latestPrefsRef.current;
     if (finishTimerRef.current) {
       window.clearTimeout(finishTimerRef.current);
       finishTimerRef.current = null;
@@ -165,28 +172,44 @@ export function FirstRunSetupModal() {
     setFinishing(false);
     setStep(1);
     setDirection('next');
-    setLang(data.preferences.language);
-    setName(data.preferences.userName);
-    setBgPresetName(data.preferences.bgPresetName);
-    setBgColor(data.preferences.bgColor);
-    setTheme(data.preferences.theme);
-    setAccentPresetName(data.preferences.accentPresetName);
-    setAccentColor(data.preferences.accentColor);
-    setWeeklyGoal(data.preferences.weeklyGoal);
-    setDailyFocusTarget(data.preferences.dailyFocusTarget);
-    setWeekStartsOn(data.preferences.weekStartsOn);
-    setEveningReviewEnabled(data.preferences.eveningReviewEnabled);
-    setEveningReviewTime(data.preferences.eveningReviewTime);
-    setNotificationsEnabled(data.preferences.notificationsEnabled);
-    setDesktopIslandEnabled(data.preferences.desktopIslandEnabled);
-    setDesktopIslandCollapsedContent(data.preferences.desktopIslandCollapsedContent);
-    setIslamic(data.preferences.islamicMode);
-    setCity(data.preferences.city);
-    setMethod(data.preferences.calculationMethod);
-    setAsrMethod(data.preferences.asrMethod);
-    setGentleReminders(data.preferences.ayahEvery !== 'off' || data.preferences.azkarEvery !== 'off');
+    setLang(p.language);
+    setName(p.userName);
+    setBgPresetName(p.bgPresetName);
+    setBgColor(p.bgColor);
+    setTheme(p.theme);
+    setAccentPresetName(p.accentPresetName);
+    setAccentColor(p.accentColor);
+    setWeeklyGoal(p.weeklyGoal);
+    setDailyFocusTarget(p.dailyFocusTarget);
+    setWeekStartsOn(p.weekStartsOn);
+    setEveningReviewEnabled(p.eveningReviewEnabled);
+    setEveningReviewTime(p.eveningReviewTime);
+    setNotificationsEnabled(p.notificationsEnabled);
+    setDesktopIslandEnabled(p.desktopIslandEnabled);
+    setDesktopIslandCollapsedContent(
+      !p.islamicMode && p.desktopIslandCollapsedContent === 'next-prayer'
+        ? 'clock'
+        : p.desktopIslandCollapsedContent
+    );
+    setIslamic(p.islamicMode);
+    setCity(p.city);
+    setCustomLat(p.customLat);
+    setCustomLng(p.customLng);
+    setCustomTimezone(p.customTimezone);
+    setMethod(p.calculationMethod);
+    setAsrMethod(p.asrMethod);
+    setGentleReminders(p.ayahEvery !== 'off' || p.azkarEvery !== 'off');
     setSelectedPacks(new Set());
-  }, [setupModalOpen, data.preferences]);
+  }, [setupModalOpen]);
+
+  useEffect(() => {
+    if (!setupModalOpen) return;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    window.requestAnimationFrame(() => dialogRef.current?.focus());
+    return () => {
+      previouslyFocused?.focus();
+    };
+  }, [setupModalOpen]);
 
   useEffect(() => {
     return () => {
@@ -197,27 +220,30 @@ export function FirstRunSetupModal() {
   useEffect(() => {
     if (!setupModalOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !finishing) setSetupModalOpen(false);
+      if (e.key === 'Escape' && !finishing) skipOnboarding();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [setupModalOpen, finishing, setSetupModalOpen]);
+  }, [setupModalOpen, finishing, skipOnboarding]);
 
   const previewPrayers = useMemo(() => {
     return calculatePrayerTimes({
       city,
-      customLat: data.preferences.customLat,
-      customLng: data.preferences.customLng,
-      customTimezone: data.preferences.customTimezone,
+      customLat,
+      customLng,
+      customTimezone,
       method,
       asrMethod,
     });
-  }, [city, data.preferences.customLat, data.preferences.customLng, data.preferences.customTimezone, method, asrMethod]);
+  }, [city, customLat, customLng, customTimezone, method, asrMethod]);
 
   if (!setupModalOpen) return null;
 
   const isAr = lang === 'ar';
-  const displayName = name.trim() || (isAr ? 'زياد' : 'Ziad');
+  const trimmedName = name.trim();
+  const previewName = trimmedName || (isAr ? 'صديق' : 'Friend');
+  const resolvedIslandCollapsedContent: DesktopIslandCollapsedContent =
+    !islamic && desktopIslandCollapsedContent === 'next-prayer' ? 'clock' : desktopIslandCollapsedContent;
 
   const goToStep = (next: SetupStep) => {
     if (next === step || finishing) return;
@@ -253,27 +279,33 @@ export function FirstRunSetupModal() {
 
   const cityLabel =
     city === 'custom'
-      ? isAr ? 'مخصص' : 'Custom'
+      ? isAr
+        ? `مخصص (${customLat.toFixed(1)}, ${customLng.toFixed(1)})`
+        : `Custom (${customLat.toFixed(1)}, ${customLng.toFixed(1)})`
       : isAr
         ? CITY_COORDS[city].labelAr
         : CITY_COORDS[city].shortLabel;
 
   const activeBgLabel = isAr
-    ? BG_PRESETS.find((b) => b.name === bgPresetName)?.nameAr ?? bgPresetName
+    ? bgPresetName === 'Custom'
+      ? 'مخصص'
+      : BG_PRESETS.find((b) => b.name === bgPresetName)?.nameAr ?? bgPresetName
     : bgPresetName;
   const activeAccentLabel = isAr
     ? ACCENT_PRESETS.find((a) => a.name === accentPresetName)?.nameAr ?? accentPresetName
     : accentPresetName;
 
   const commitFinish = () => {
+    const isFirstOnboarding = !data.onboardingCompleted;
     completeOnboarding({
       language: lang,
-      userName: displayName,
+      userName: trimmedName,
       bgColor,
       bgPresetName,
       theme,
       accentColor,
       accentPresetName,
+      ...(isFirstOnboarding ? { secondaryColorMode: 'auto' as const, secondaryColorUserSet: false } : {}),
       weeklyGoal,
       dailyFocusTarget,
       weekStartsOn,
@@ -281,15 +313,24 @@ export function FirstRunSetupModal() {
       eveningReviewTime,
       notificationsEnabled,
       desktopIslandEnabled,
-      desktopIslandCollapsedContent,
+      desktopIslandCollapsedContent: resolvedIslandCollapsedContent,
       islamicMode: islamic,
       city,
+      customLat,
+      customLng,
+      customTimezone,
       calculationMethod: method,
       asrMethod,
       ...(islamic && gentleReminders
         ? {
-            ayahEvery: data.preferences.ayahEvery === 'off' ? '1h' : data.preferences.ayahEvery,
-            azkarEvery: data.preferences.azkarEvery === 'off' ? '1h' : data.preferences.azkarEvery,
+            ayahEvery:
+              isFirstOnboarding || data.preferences.ayahEvery === 'off'
+                ? '1h'
+                : data.preferences.ayahEvery,
+            azkarEvery:
+              isFirstOnboarding || data.preferences.azkarEvery === 'off'
+                ? '1h'
+                : data.preferences.azkarEvery,
           }
         : !gentleReminders
           ? { ayahEvery: 'off', azkarEvery: 'off' }
@@ -297,6 +338,7 @@ export function FirstRunSetupModal() {
     });
 
     const generalListId = data.habitLists.find((l) => !l.spiritual)?.id ?? data.habitLists[0]?.id ?? 'general';
+    const morningListId = data.habitLists.find((l) => l.id === 'morning')?.id ?? generalListId;
     const islamicListId = data.habitLists.find((l) => l.spiritual)?.id ?? 'islamic';
 
     for (const pack of availablePacks) {
@@ -305,7 +347,9 @@ export function FirstRunSetupModal() {
         .map((id) => HABIT_PRESETS.find((p) => p.id === id))
         .filter((x): x is NonNullable<typeof x> => Boolean(x));
       if (items.length > 0) {
-        addHabitPresets(items, pack.islamicOnly ? islamicListId : generalListId);
+        const targetListId =
+          pack.id === 'islamic' ? islamicListId : pack.id === 'morning' ? morningListId : generalListId;
+        addHabitPresets(items, targetListId, { silent: true });
       }
     }
   };
@@ -415,16 +459,18 @@ export function FirstRunSetupModal() {
     <div
       className="fixed inset-0 z-[95] flex items-center justify-center bg-black/74 p-3 sm:p-5"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget && !finishing) setSetupModalOpen(false);
+        if (e.target === e.currentTarget && !finishing) skipOnboarding();
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={isAr ? 'إعداد نظملي' : 'Nazmli Setup'}
         dir={isAr ? 'rtl' : 'ltr'}
         style={modalThemeVars}
-        className="nz-dropdown-in relative w-full max-w-[920px] max-h-[92vh] flex flex-col lg:flex-row overflow-hidden rounded-[20px] border border-nz-outline-variant/85 bg-nz-surface-low text-nz-on-surface shadow-[0_32px_84px_rgba(0,0,0,0.62)] transition-colors duration-250"
+        className="nz-dropdown-in relative w-full max-w-[920px] max-h-[92vh] flex flex-col lg:flex-row overflow-hidden rounded-[20px] border border-nz-outline-variant/85 bg-nz-surface-low text-nz-on-surface shadow-[0_32px_84px_rgba(0,0,0,0.62)] transition-colors duration-250 focus:outline-none"
       >
         {/* LIVE REACTIVE SANCTUARY PREVIEW PANEL (Desktop) */}
         <aside
@@ -489,7 +535,7 @@ export function FirstRunSetupModal() {
               >
                 {getGreeting(isAr)},
                 <br />
-                <span>{displayName}</span>
+                <span>{previewName}</span>
               </h3>
             </div>
 
@@ -687,8 +733,8 @@ export function FirstRunSetupModal() {
           className="relative flex-1 min-w-0 flex flex-col max-h-[92vh] bg-nz-surface-low transition-colors duration-250"
           style={{
             backgroundImage: isModalDark
-              ? `radial-gradient(ellipse 80% 45% at 50% 0%, rgba(${acR}, ${acG}, ${acB}, 0.14), transparent 70%)`
-              : `radial-gradient(ellipse 80% 45% at 50% 0%, rgba(${acR}, ${acG}, ${acB}, 0.11), transparent 70%)`,
+              ? `radial-gradient(ellipse 60% 52% at 50% 0%, rgba(${acR}, ${acG}, ${acB}, 0.14) 0%, rgba(${acR}, ${acG}, ${acB}, 0.045) 48%, transparent 78%)`
+              : `radial-gradient(ellipse 60% 52% at 50% 0%, rgba(${acR}, ${acG}, ${acB}, 0.11) 0%, rgba(${acR}, ${acG}, ${acB}, 0.035) 48%, transparent 78%)`,
           }}
         >
           {/* Clean Top Bar (No static pill clutter) */}
@@ -712,7 +758,7 @@ export function FirstRunSetupModal() {
                 <button
                   type="button"
                   disabled={finishing}
-                  onClick={() => setSetupModalOpen(false)}
+                  onClick={skipOnboarding}
                   className="nz-btn-ghost font-label text-[12px] text-nz-on-surface-variant px-2.5 py-1.5 rounded-[var(--nz-radius-sm)] whitespace-nowrap"
                 >
                   {isAr ? 'تخطي الإعداد' : 'Skip setup'}
@@ -720,7 +766,7 @@ export function FirstRunSetupModal() {
                 <button
                   type="button"
                   disabled={finishing}
-                  onClick={() => setSetupModalOpen(false)}
+                  onClick={skipOnboarding}
                   aria-label={isAr ? 'إغلاق' : 'Close'}
                   className="nz-icon-btn nz-icon-spin w-8 h-8 rounded-[var(--nz-radius)] border border-transparent flex items-center justify-center text-nz-on-surface-variant"
                 >
@@ -796,7 +842,13 @@ export function FirstRunSetupModal() {
                 </div>
                 <div className="nz-setup-celebrate-in flex flex-col gap-1">
                   <h2 className={`${isAr ? 'font-arabic text-[28px]' : 'font-display text-[24px]'} text-nz-on-surface`}>
-                    {isAr ? `أهلاً بك يا ${displayName}` : `Welcome home, ${displayName}`}
+                    {trimmedName
+                      ? isAr
+                        ? `أهلاً بك يا ${trimmedName}`
+                        : `Welcome home, ${trimmedName}`
+                      : isAr
+                        ? 'أهلاً بك في نظملي'
+                        : 'Welcome to Nazmli'}
                   </h2>
                   <p className="font-body text-[13px] text-nz-on-surface-variant">
                     {isAr ? 'مساحتك الهادئة جاهزة الآن.' : 'Your workspace is ready.'}
@@ -1091,6 +1143,8 @@ export function FirstRunSetupModal() {
                               value={eveningReviewTime}
                               onChange={setEveningReviewTime}
                               isAr={isAr}
+                              dir={isAr ? 'rtl' : 'ltr'}
+                              modalStyle={modalThemeVars}
                               className="px-2.5 py-1 rounded-[var(--nz-radius)] bg-nz-surface-lowest border border-nz-outline-variant/80 font-mono text-[11.5px] text-nz-on-surface"
                             />
                           )}
@@ -1148,7 +1202,15 @@ export function FirstRunSetupModal() {
                       type="button"
                       role="switch"
                       aria-checked={islamic}
-                      onClick={() => setIslamic((v) => !v)}
+                      onClick={() => {
+                        setIslamic((prev) => {
+                          const next = !prev;
+                          if (!next && desktopIslandCollapsedContent === 'next-prayer') {
+                            setDesktopIslandCollapsedContent('clock');
+                          }
+                          return next;
+                        });
+                      }}
                       className={`nz-glow-chip rounded-[var(--nz-radius-md)] border px-3.5 py-3 flex items-center justify-between gap-3 text-start ${
                         islamic
                           ? 'bg-nz-primary/[0.08] border-nz-primary/45'
@@ -1191,11 +1253,18 @@ export function FirstRunSetupModal() {
                               searchable
                               searchPlaceholder={isAr ? 'ابحث عن مدينة…' : 'Search city…'}
                               className="w-full"
-                              options={Object.entries(CITY_COORDS).map(([k, v]) => ({
-                                value: k as CityPreset,
-                                label: isAr ? v.labelAr : v.label,
-                                icon: 'location',
-                              }))}
+                              options={[
+                                ...Object.entries(CITY_COORDS).map(([k, v]) => ({
+                                  value: k as CityPreset,
+                                  label: isAr ? v.labelAr : v.label,
+                                  icon: 'location',
+                                })),
+                                {
+                                  value: 'custom' as CityPreset,
+                                  label: isAr ? 'إحداثيات مخصصة' : 'Custom coordinates',
+                                  icon: 'tune',
+                                },
+                              ]}
                             />
                           </div>
                           <div className="flex flex-col gap-1">
@@ -1216,6 +1285,62 @@ export function FirstRunSetupModal() {
                             />
                           </div>
                         </div>
+
+                        {city === 'custom' && (
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div className="flex flex-col gap-1">
+                              <span className="font-label text-[11px] text-nz-on-surface-variant">
+                                {isAr ? 'خط العرض' : 'Latitude'}
+                              </span>
+                              <NumberStepper
+                                size="sm"
+                                min={-90}
+                                max={90}
+                                step={0.5}
+                                allowDecimal
+                                allowNegative
+                                value={customLat}
+                                onChange={setCustomLat}
+                                ariaLabel={isAr ? 'خط العرض' : 'Latitude'}
+                                className="w-full"
+                              />
+                            </div>
+                            <div className="flex flex-col gap-1">
+                              <span className="font-label text-[11px] text-nz-on-surface-variant">
+                                {isAr ? 'خط الطول' : 'Longitude'}
+                              </span>
+                              <NumberStepper
+                                size="sm"
+                                min={-180}
+                                max={180}
+                                step={0.5}
+                                allowDecimal
+                                allowNegative
+                                value={customLng}
+                                onChange={setCustomLng}
+                                ariaLabel={isAr ? 'خط الطول' : 'Longitude'}
+                                className="w-full"
+                              />
+                            </div>
+                            <div className="flex flex-col gap-1">
+                              <span className="font-label text-[11px] text-nz-on-surface-variant">
+                                {isAr ? 'فرق التوقيت (UTC)' : 'UTC offset (hrs)'}
+                              </span>
+                              <NumberStepper
+                                size="sm"
+                                min={-12}
+                                max={14}
+                                step={0.5}
+                                allowDecimal
+                                allowNegative
+                                value={customTimezone}
+                                onChange={setCustomTimezone}
+                                ariaLabel={isAr ? 'فرق التوقيت' : 'UTC offset'}
+                                className="w-full"
+                              />
+                            </div>
+                          </div>
+                        )}
 
                         <div className="flex flex-wrap items-center justify-between gap-2.5">
                           <span className="font-label text-[11.5px] text-nz-on-surface-variant">
@@ -1329,7 +1454,9 @@ export function FirstRunSetupModal() {
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-3 border-y border-nz-outline-variant/60">
                       <div className="min-w-0">
                         <div className="font-label text-[10.5px] text-nz-on-surface-variant">{isAr ? 'الاسم' : 'Name'}</div>
-                        <div className="font-body text-[13px] font-semibold text-nz-on-surface truncate">{displayName}</div>
+                        <div className="font-body text-[13px] font-semibold text-nz-on-surface truncate">
+                          {trimmedName || (isAr ? 'غير محدد' : 'Not set')}
+                        </div>
                       </div>
                       <div className="min-w-0">
                         <div className="font-label text-[10.5px] text-nz-on-surface-variant">{isAr ? 'المظهر' : 'Theme'}</div>
@@ -1381,23 +1508,27 @@ export function FirstRunSetupModal() {
                           <span className="nz-switch-knob w-4 h-4" />
                         </button>
                       </div>
-                      <label className="flex flex-col gap-1">
+                      <div className="flex flex-col gap-1">
                         <span className="font-label text-[11.5px] text-nz-on-surface-variant">
                           {isAr ? 'المحتوى عند التصغير' : 'Minimized pill shows'}
                         </span>
                         <CustomSelect<DesktopIslandCollapsedContent>
-                          value={desktopIslandCollapsedContent}
+                          value={resolvedIslandCollapsedContent}
                           onChange={setDesktopIslandCollapsedContent}
                           ariaLabel={isAr ? 'محتوى الجزيرة عند تصغيرها' : 'Minimized pill content'}
                           dir={isAr ? 'rtl' : 'ltr'}
                           menuStyle={modalThemeVars}
                           className="w-full"
                           options={[
-                            {
-                              value: 'next-prayer',
-                              label: isAr ? 'الصلاة التالية' : 'Next prayer',
-                              icon: 'dark_mode',
-                            },
+                            ...(islamic
+                              ? [
+                                  {
+                                    value: 'next-prayer' as DesktopIslandCollapsedContent,
+                                    label: isAr ? 'الصلاة التالية' : 'Next prayer',
+                                    icon: 'dark_mode',
+                                  },
+                                ]
+                              : []),
                             {
                               value: 'clock',
                               label: isAr ? 'الوقت المحلي' : 'Local time',
@@ -1415,7 +1546,7 @@ export function FirstRunSetupModal() {
                             },
                           ]}
                         />
-                      </label>
+                      </div>
                     </section>
 
                     {/* Optional 1-Click Starter Habit Packs */}

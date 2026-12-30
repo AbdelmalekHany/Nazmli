@@ -35,16 +35,16 @@ export function EmptyState({
     tone === 'gold'
       ? {
           backgroundImage:
-            'radial-gradient(ellipse 72% 58% at 50% 0%, rgba(var(--nz-gold-rgb), 0.12), transparent 72%)',
+            'radial-gradient(ellipse 56% 58% at 50% 0%, rgba(var(--nz-gold-rgb), 0.12) 0%, rgba(var(--nz-gold-rgb), 0.038) 48%, transparent 80%)',
         }
       : tone === 'neutral'
         ? {
             backgroundImage:
-              'radial-gradient(ellipse 72% 58% at 50% 0%, rgba(var(--nz-accent-rgb), 0.05), transparent 72%)',
+              'radial-gradient(ellipse 56% 58% at 50% 0%, rgba(var(--nz-accent-rgb), 0.05) 0%, rgba(var(--nz-accent-rgb), 0.016) 48%, transparent 80%)',
           }
         : {
             backgroundImage:
-              'radial-gradient(ellipse 72% 58% at 50% 0%, rgba(var(--nz-accent-rgb), 0.11), transparent 72%)',
+              'radial-gradient(ellipse 56% 58% at 50% 0%, rgba(var(--nz-accent-rgb), 0.11) 0%, rgba(var(--nz-accent-rgb), 0.035) 48%, transparent 80%)',
           };
 
   const medallionClass =

@@ -3,8 +3,9 @@ import { useNazmli } from '../context/NazmliContext';
 import { getT } from '../utils/i18n';
 import { buildSearchItems } from '../utils/searchItems';
 import { Icon } from './Icon';
-import { getQuickNotesCount, QuickNotesDrawer } from './QuickNotesDrawer';
+import { QuickNotesDrawer } from './QuickNotesDrawer';
 import { RosetteWatermark } from './RosetteWatermark';
+import { getQuickNotesCount, subscribeQuickNotes } from '../utils/quickNotes';
 
 type FullscreenDragState = {
   pointerId: number;
@@ -28,6 +29,8 @@ export function Titlebar() {
     openAddTaskModal,
     setDailyReviewOpen,
     setShortcutsOpen,
+    quickNotesOpen,
+    setQuickNotesOpen,
     addTask,
     todayISO,
     prayers,
@@ -58,8 +61,11 @@ export function Titlebar() {
   const isAr = data.preferences.language === 'ar';
   const t = getT(data.preferences.language);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notesOpen, setNotesOpen] = useState(false);
   const [notesCount, setNotesCount] = useState<number>(() => getQuickNotesCount());
+
+  useEffect(() => {
+    return subscribeQuickNotes(() => setNotesCount(getQuickNotesCount()));
+  }, []);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchActiveIndex, setSearchActiveIndex] = useState(0);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -87,6 +93,7 @@ export function Titlebar() {
           openAddTaskModal,
           setDailyReviewOpen,
           setShortcutsOpen,
+          setQuickNotesOpen,
           toggleTimerRunning,
           toggleFullscreen,
           switchThemeMode,
@@ -118,6 +125,7 @@ export function Titlebar() {
       openAddTaskModal,
       setDailyReviewOpen,
       setShortcutsOpen,
+      setQuickNotesOpen,
       toggleTimerRunning,
       toggleFullscreen,
       switchThemeMode,
@@ -449,13 +457,13 @@ export function Titlebar() {
           type="button"
           onClick={() => {
             setNotifOpen(false);
-            setNotesOpen((prev) => !prev);
+            setQuickNotesOpen((prev) => !prev);
           }}
-          aria-pressed={notesOpen}
+          aria-pressed={quickNotesOpen}
           aria-label={isAr ? 'الملاحظات السريعة' : 'Quick notes'}
           title={isAr ? 'الملاحظات السريعة' : 'Quick notes'}
           className={`nz-icon-btn relative inline-flex items-center justify-center w-8 h-8 rounded-[var(--nz-radius)] border ${
-            notesOpen
+            quickNotesOpen
               ? 'bg-nz-primary/14 border-nz-primary/50 text-nz-primary'
               : 'bg-nz-surface border-nz-outline-variant text-nz-on-surface'
           }`}
@@ -487,7 +495,7 @@ export function Titlebar() {
           </button>
 
           {notifOpen && (
-            <div className="nz-dropdown-in nz-notif-card absolute end-0 mt-2 w-[348px] max-w-[calc(100vw-2rem)] rounded-[var(--nz-radius-md)] bg-nz-surface-low/96 backdrop-blur-xl border border-nz-outline-variant overflow-hidden z-50">
+            <div className="nz-dropdown-in nz-notif-card absolute end-0 mt-2 w-[348px] max-w-[calc(100vw-2rem)] rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant overflow-hidden z-50">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-x-4 top-0 h-px bg-gradient-to-r from-transparent via-nz-primary/45 to-transparent z-20"
@@ -640,7 +648,11 @@ export function Titlebar() {
           <button
             type="button"
             onClick={() => handleWindowControl('close')}
-            aria-label={isAr ? 'إغلاق إلى شريط النظام' : 'Close to tray'}
+            aria-label={
+              data.preferences.closeBehavior === 'tray'
+                ? isAr ? 'إغلاق إلى شريط النظام' : 'Close to tray'
+                : isAr ? 'إنهاء نظملي' : 'Exit Nazmli'
+            }
             title={
               data.preferences.closeBehavior === 'tray'
                 ? isAr ? 'إغلاق إلى شريط النظام' : 'Close to tray'
@@ -653,8 +665,8 @@ export function Titlebar() {
         </div>
       </div>
       <QuickNotesDrawer
-        open={notesOpen}
-        onClose={() => setNotesOpen(false)}
+        open={quickNotesOpen}
+        onClose={() => setQuickNotesOpen(false)}
         onCountChange={setNotesCount}
       />
     </header>

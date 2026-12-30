@@ -119,7 +119,7 @@ export function NotificationPopupCard({
 
   const surfaceClasses = desktopSurface
     ? 'bg-nz-surface-low is-desktop-surface'
-    : 'bg-nz-surface-low/95 backdrop-blur-xl';
+    : 'bg-nz-surface-low';
 
   return (
     <div

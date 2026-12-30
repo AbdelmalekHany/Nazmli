@@ -355,7 +355,7 @@ export function CustomSelect<T extends string = string>({
               maxWidth: coords.maxWidth,
               zIndex: 120,
             }}
-            className={`rounded-[var(--nz-radius-md)] border border-nz-outline-variant bg-nz-surface-low/96 backdrop-blur-xl shadow-[0_18px_46px_rgba(0,0,0,0.28)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.58),0_0_0_1px_rgba(var(--nz-accent-rgb),0.10)] overflow-hidden ${
+            className={`rounded-[var(--nz-radius-md)] border border-nz-outline-variant bg-nz-surface-low shadow-[0_18px_46px_rgba(0,0,0,0.28)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.58),0_0_0_1px_rgba(var(--nz-accent-rgb),0.10)] overflow-hidden ${
               coords.placement === 'top' ? 'nz-dropdown-in-up' : 'nz-dropdown-in'
             } ${menuClassName}`}
           >

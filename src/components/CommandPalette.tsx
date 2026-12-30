@@ -10,6 +10,7 @@ export function CommandPalette() {
     commandOpen,
     setCommandOpen,
     setShortcutsOpen,
+    setQuickNotesOpen,
     searchQuery,
     setSearchQuery,
     setActiveView,
@@ -64,6 +65,7 @@ export function CommandPalette() {
           openAddTaskModal,
           setDailyReviewOpen,
           setShortcutsOpen,
+          setQuickNotesOpen,
           toggleTimerRunning,
           toggleFullscreen,
           switchThemeMode,
@@ -95,6 +97,7 @@ export function CommandPalette() {
       openAddTaskModal,
       setDailyReviewOpen,
       setShortcutsOpen,
+      setQuickNotesOpen,
       toggleTimerRunning,
       toggleFullscreen,
       switchThemeMode,
@@ -178,7 +181,7 @@ export function CommandPalette() {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex items-start justify-center pt-[12vh] px-4" onClick={close}>
+    <div className="fixed inset-0 z-50 bg-black/68 flex items-start justify-center pt-[12vh] px-4" onClick={close}>
       <div
         ref={dialogRef}
         className="w-full max-w-xl rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant shadow-2xl overflow-hidden"

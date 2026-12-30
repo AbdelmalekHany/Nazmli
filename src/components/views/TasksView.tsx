@@ -164,8 +164,10 @@ export function TasksView() {
 
   const activeCount = data.tasks.filter((t) => !t.completed && !t.failed).length;
   const completedCount = data.tasks.filter((t) => t.completed).length;
-  const highCount = data.tasks.filter((t) => !t.completed && t.priority === 'high').length;
-  const totalEstMin = data.tasks.filter((t) => !t.completed).reduce((acc, t) => acc + t.durationMin, 0);
+  const highCount = data.tasks.filter((t) => !t.completed && !t.failed && t.priority === 'high').length;
+  const totalEstMin = data.tasks
+    .filter((t) => !t.completed && !t.failed)
+    .reduce((acc, t) => acc + t.durationMin, 0);
 
   const resetAllFilters = () => {
     setFilterText('');
@@ -555,7 +557,7 @@ export function TasksView() {
                 const subDone = task.subtasks?.filter((s) => s.done).length ?? 0;
                 const isExpanded = expandedTaskIds.has(task.id);
                 const isSelected = selectedIds.has(task.id);
-                const isOverdue = !task.completed && task.dueDate < todayISO;
+                const isOverdue = !task.completed && !task.failed && task.dueDate < todayISO;
 
                 return (
                   <div
@@ -671,7 +673,7 @@ export function TasksView() {
                         >
                           {isAr ? 'التفاصيل' : 'Details'}
                         </button>
-                        {!task.completed && (
+                        {!task.completed && !task.failed && (
                           <button
                             type="button"
                             onClick={() => {
@@ -752,10 +754,10 @@ export function TasksView() {
         {/* RIGHT: Repeating Tasks Manager & Workload Summary */}
         <aside className="lg:col-span-4 lg:ps-6 py-4 flex flex-col divide-y divide-nz-outline-variant/75">
           {/* Workload Summary */}
-          <section className="relative overflow-hidden pb-5 flex flex-col gap-3.5">
+          <section className="relative pb-5 flex flex-col gap-3.5">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -top-8 -inset-x-4 h-28 bg-[radial-gradient(ellipse_70%_80%_at_50%_0%,rgba(var(--nz-accent-rgb),0.1),transparent_72%)]"
+              className="pointer-events-none absolute -top-1 inset-x-0 h-24 bg-[radial-gradient(ellipse_46%_42%_at_50%_48%,rgba(var(--nz-accent-rgb),0.095)_0%,rgba(var(--nz-accent-rgb),0.03)_55%,transparent_100%)]"
             />
             <h2 className="relative font-label text-[12.5px] font-semibold text-nz-on-surface-variant">
               {isAr ? 'نظرة عامة' : 'Overview'}

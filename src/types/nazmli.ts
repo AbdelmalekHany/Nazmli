@@ -71,6 +71,7 @@ export interface PreferencesState {
   theme: ThemeMode;
   language: Language;
   islamicMode: boolean;
+  showTasbih: boolean;
   notificationsEnabled: boolean;
 
   bgColor: string;
@@ -78,6 +79,7 @@ export interface PreferencesState {
   accentColor: string;
   accentPresetName: string;
   secondaryColorMode: 'auto' | 'custom';
+  secondaryColorUserSet?: boolean;
   secondaryColor: string;
   secondaryPresetName: string;
   bgStyle: BackgroundStyle;
@@ -137,6 +139,7 @@ export interface PreferencesState {
   screenMode: ScreenMode;
   closeBehavior: CloseBehavior;
   desktopIslandEnabled: boolean;
+  desktopIslandDockTop: boolean;
   desktopIslandCollapsedContent: DesktopIslandCollapsedContent;
   launchOnStartup: boolean;
   showTaskCountOnTaskbar: boolean;
@@ -187,6 +190,7 @@ export interface HabitItem {
   category: TaskCategory;
   listId: string;
   targetPerWeek: number;
+  scheduledDays?: number[]; // 0=Sun..6=Sat when scheduled on specific days of the week
   completedDates: string[]; // YYYY-MM-DD[]
   spiritual?: boolean;
 }
@@ -268,6 +272,7 @@ export interface QueuedNotification {
   undoLabel?: string;
   onUndo?: () => void;
   onAction?: (actionId: string) => void;
+  forceInApp?: boolean;
 }
 
 export type PrayerKey = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
