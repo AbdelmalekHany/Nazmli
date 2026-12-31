@@ -260,7 +260,7 @@ export function HomeView() {
 
       {/* First-Run "A fresh start" Banner */}
       {isBrandNewUser && (
-        <div className="rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-primary/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-[var(--nz-radius-md)] bg-nz-surface-low/65 border border-nz-primary/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-[17px] text-nz-on-surface">
               {isAr ? 'بداية جديدة' : 'A fresh start'}
@@ -292,7 +292,7 @@ export function HomeView() {
 
       {/* Overdue Task Action Strip */}
       {overdueTasks.length > 0 && (
-        <div className="rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-secondary/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="rounded-[var(--nz-radius-md)] bg-nz-surface-low/65 border border-nz-secondary/40 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0">
             <Icon name="warning" size={16} className="text-nz-secondary shrink-0" />
             <span className="font-body text-[13px] text-nz-on-surface truncate">
@@ -357,7 +357,7 @@ export function HomeView() {
               }
             }}
             aria-label={isAr ? 'خطة اليوم — فتح عرض اليوم' : "Today's Plan — Open Today view"}
-            className="group nz-card-glow flex-1 flex flex-col cursor-pointer rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant/80 p-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
+            className="group nz-card-glow flex-1 flex flex-col cursor-pointer rounded-[var(--nz-radius-md)] bg-nz-surface-low/65 border border-nz-outline-variant/80 p-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
           >
             <div className="flex items-start justify-between gap-2 mb-4">
               <div className="flex items-start gap-3 min-w-0">
@@ -642,7 +642,7 @@ export function HomeView() {
               }
             }}
             aria-label={isAr ? 'المؤقت — فتح صفحة التركيز' : 'Timer — Open Focus view'}
-            className="group nz-card-glow cursor-pointer relative overflow-hidden rounded-[var(--nz-radius-md)] bg-gradient-to-br from-nz-primary/[0.08] via-nz-surface-low to-nz-surface-low border border-nz-primary/30 p-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
+            className="group nz-card-glow cursor-pointer relative overflow-hidden rounded-[var(--nz-radius-md)] bg-gradient-to-br from-nz-primary/[0.08] via-nz-surface-low/65 to-nz-surface-low/65 border border-nz-primary/30 p-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
           >
             <div className="flex items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2 min-w-0">
@@ -790,7 +790,7 @@ export function HomeView() {
           {/* Unified 2x2 KPI Summary Block — calm hairline dividers, single surface */}
           <section
             aria-label={isAr ? 'ملخص اليوم' : 'Today at a glance'}
-            className="grid grid-cols-2 rounded-[var(--nz-radius-md)] bg-nz-surface-low border border-nz-outline-variant/80 overflow-hidden transition-all duration-250 hover:border-nz-primary/35 hover:shadow-[0_12px_30px_-16px_rgba(var(--nz-accent-rgb),0.28)]"
+            className="grid grid-cols-2 rounded-[var(--nz-radius-md)] bg-nz-surface-low/65 border border-nz-outline-variant/80 overflow-hidden transition-all duration-250 hover:border-nz-primary/35 hover:shadow-[0_12px_30px_-16px_rgba(var(--nz-accent-rgb),0.28)]"
           >
             {/* Quadrant 1: Completed -> Tasks */}
             <div
@@ -997,7 +997,7 @@ export function HomeView() {
               }
             }}
             aria-label={isAr ? 'الزخم والتقدم — فتح التحليلات' : 'Momentum — Open Analytics'}
-            className="group nz-card-glow-gold flex-1 cursor-pointer relative overflow-hidden rounded-[var(--nz-radius-md)] bg-gradient-to-br from-gold/[0.08] via-nz-surface-low to-nz-surface-low border border-gold/28 p-5 flex flex-col justify-between gap-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            className="group nz-card-glow-gold flex-1 cursor-pointer relative overflow-hidden rounded-[var(--nz-radius-md)] bg-gradient-to-br from-gold/[0.08] via-nz-surface-low/65 to-nz-surface-low/65 border border-gold/28 p-5 flex flex-col justify-between gap-3.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
           >
             <RosetteWatermark className="absolute -bottom-10 -end-8 w-36 h-36 text-gold opacity-[0.07] transition-opacity duration-300 group-hover:opacity-[0.13]" />
 
@@ -1125,7 +1125,7 @@ export function HomeView() {
 
       <section
         aria-label={isAr ? 'إعدادات الجزيرة العائمة' : 'Desktop Island settings'}
-        className="group nz-card-glow flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[var(--nz-radius-md)] border border-nz-outline-variant/80 bg-nz-surface-low px-3 py-2.5"
+        className="group nz-card-glow flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[var(--nz-radius-md)] border border-nz-outline-variant/80 bg-nz-surface-low/65 px-3 py-2.5"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="w-8 h-8 rounded-[var(--nz-radius-sm)] bg-nz-primary/10 border border-nz-primary/20 flex items-center justify-center text-nz-primary shrink-0 transition-colors duration-200 group-hover:bg-nz-primary/18 group-hover:border-nz-primary/40">

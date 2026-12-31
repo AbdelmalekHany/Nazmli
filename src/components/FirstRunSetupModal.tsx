@@ -18,7 +18,7 @@ import { TimePickerField } from './DateTimePickers';
 import { Icon } from './Icon';
 import { NumberStepper } from './NumberStepper';
 
-type SetupStep = 1 | 2 | 3 | 4;
+type SetupStep = 1 | 2 | 3 | 4 | 5;
 
 interface StarterPackDef {
   id: 'islamic' | 'morning' | 'general';
@@ -121,7 +121,14 @@ function formatClock(isAr: boolean): string {
 }
 
 export function FirstRunSetupModal() {
-  const { data, setupModalOpen, completeOnboarding, skipOnboarding, addHabitPresets } = useNazmli();
+  const {
+    data,
+    setupModalOpen,
+    completeOnboarding,
+    skipOnboarding,
+    addHabitPresets,
+    updatePreferences,
+  } = useNazmli();
 
   const [step, setStep] = useState<SetupStep>(1);
   const [direction, setDirection] = useState<'next' | 'prev'>('next');
@@ -146,6 +153,7 @@ export function FirstRunSetupModal() {
   const [eveningReviewTime, setEveningReviewTime] = useState(data.preferences.eveningReviewTime);
   const [notificationsEnabled, setNotificationsEnabled] = useState(data.preferences.notificationsEnabled);
   const [desktopIslandEnabled, setDesktopIslandEnabled] = useState(data.preferences.desktopIslandEnabled);
+  const [desktopIslandDockTop, setDesktopIslandDockTop] = useState(data.preferences.desktopIslandDockTop);
   const [desktopIslandCollapsedContent, setDesktopIslandCollapsedContent] =
     useState<DesktopIslandCollapsedContent>(data.preferences.desktopIslandCollapsedContent);
 
@@ -186,6 +194,7 @@ export function FirstRunSetupModal() {
     setEveningReviewTime(p.eveningReviewTime);
     setNotificationsEnabled(p.notificationsEnabled);
     setDesktopIslandEnabled(p.desktopIslandEnabled);
+    setDesktopIslandDockTop(p.desktopIslandDockTop);
     setDesktopIslandCollapsedContent(
       !p.islamicMode && p.desktopIslandCollapsedContent === 'next-prayer'
         ? 'clock'
@@ -255,7 +264,8 @@ export function FirstRunSetupModal() {
     { id: 1, label: isAr ? 'المظهر' : 'Look' },
     { id: 2, label: isAr ? 'الإيقاع' : 'Rhythm' },
     { id: 3, label: isAr ? 'الصلوات' : 'Prayers' },
-    { id: 4, label: isAr ? 'البدء' : 'Start' },
+    { id: 4, label: isAr ? 'الجزيرة' : 'Island' },
+    { id: 5, label: isAr ? 'البدء' : 'Start' },
   ];
 
   const availablePacks = STARTER_PACKS.filter((pk) => (pk.islamicOnly ? islamic : true));
@@ -313,6 +323,7 @@ export function FirstRunSetupModal() {
       eveningReviewTime,
       notificationsEnabled,
       desktopIslandEnabled,
+      desktopIslandDockTop,
       desktopIslandCollapsedContent: resolvedIslandCollapsedContent,
       islamicMode: islamic,
       city,
@@ -369,7 +380,7 @@ export function FirstRunSetupModal() {
     }, 680);
   };
 
-  const progressFraction = (step - 1) / 3;
+  const progressFraction = (step - 1) / 4;
   const weekOptions: Array<{ value: WeekStart; label: string }> = [
     { value: 'saturday', label: isAr ? 'السبت' : 'Saturday' },
     { value: 'sunday', label: isAr ? 'الأحد' : 'Sunday' },
@@ -385,7 +396,7 @@ export function FirstRunSetupModal() {
     { key: 'isha', label: isAr ? 'العشاء' : 'Isha', time: previewPrayers.isha, icon: 'mosque' },
   ];
 
-  // Live Preview color calculations (100% isolated from active theme until Finish!)
+  // Use the same resolved palette for the setup preview and the app theme.
   const resolvedTokens = resolveThemeTokens({ theme, bgColor, accentColor });
   const previewIsLight = theme === 'light';
   const [acR, acG, acB] = hexToRgb(resolvedTokens.primary);
@@ -422,9 +433,7 @@ export function FirstRunSetupModal() {
   const focusArcCirc = 2 * Math.PI * 30;
   const focusArcDash = focusArcCirc * (1 - Math.max(0.18, focusArcPct));
 
-  // Scope BOTH the chosen Atmosphere (canvas/light-dark) AND Accent color
-  // directly onto the modal so the entire dialog transforms live in real time
-  // without mutating the app behind it until Finish is clicked.
+  // Scope the chosen palette to the modal while app-level theme updates propagate live.
   const isModalDark = resolvedTokens.isDark;
   const modalThemeVars = {
     colorScheme: isModalDark ? 'dark' : 'light',
@@ -775,9 +784,9 @@ export function FirstRunSetupModal() {
               </div>
             </div>
 
-            {/* Interactive 4-Step Hairline Rail */}
+            {/* Interactive 5-Step Hairline Rail */}
             <div className="flex flex-col gap-2">
-              <div className="grid grid-cols-4 gap-1">
+              <div className="grid grid-cols-5 gap-0.5">
                 {stepLabels.map((s) => {
                   const active = step === s.id;
                   const done = step > s.id;
@@ -786,7 +795,7 @@ export function FirstRunSetupModal() {
                       key={s.id}
                       type="button"
                       onClick={() => goToStep(s.id)}
-                      className={`nz-link-pill flex items-center justify-center gap-1.5 py-1 px-1.5 font-label text-[11.5px] whitespace-nowrap ${
+                      className={`nz-link-pill flex items-center justify-center gap-1 py-1 px-0.5 font-label text-[10.5px] whitespace-nowrap ${
                         active
                           ? 'text-nz-primary font-semibold'
                           : done
@@ -957,6 +966,11 @@ export function FirstRunSetupModal() {
                                     setBgColor(preset.hex);
                                     setBgPresetName(preset.name);
                                     setTheme(preset.mode);
+                                    updatePreferences({
+                                      bgColor: preset.hex,
+                                      bgPresetName: preset.name,
+                                      theme: preset.mode,
+                                    });
                                   }}
                                   className={`nz-swatch-btn w-8 h-8 rounded-full flex items-center justify-center ${
                                     selected
@@ -994,6 +1008,10 @@ export function FirstRunSetupModal() {
                                   onClick={() => {
                                     setAccentColor(preset.hex);
                                     setAccentPresetName(preset.name);
+                                    updatePreferences({
+                                      accentColor: preset.hex,
+                                      accentPresetName: preset.name,
+                                    });
                                   }}
                                   className={`nz-swatch-btn w-8 h-8 rounded-full flex items-center justify-center ${
                                     selected
@@ -1203,13 +1221,12 @@ export function FirstRunSetupModal() {
                       role="switch"
                       aria-checked={islamic}
                       onClick={() => {
-                        setIslamic((prev) => {
-                          const next = !prev;
-                          if (!next && desktopIslandCollapsedContent === 'next-prayer') {
-                            setDesktopIslandCollapsedContent('clock');
-                          }
-                          return next;
-                        });
+                        const next = !islamic;
+                        setIslamic(next);
+                        if (!next && desktopIslandCollapsedContent === 'next-prayer') {
+                          setDesktopIslandCollapsedContent('clock');
+                          updatePreferences({ desktopIslandCollapsedContent: 'clock' });
+                        }
                       }}
                       className={`nz-glow-chip rounded-[var(--nz-radius-md)] border px-3.5 py-3 flex items-center justify-between gap-3 text-start ${
                         islamic
@@ -1441,6 +1458,192 @@ export function FirstRunSetupModal() {
                   <div className="flex flex-col gap-5">
                     <div>
                       <h2 className={`${isAr ? 'font-arabic text-[27px] leading-[1.25]' : 'font-display text-[22px]'} text-nz-on-surface`}>
+                        {isAr ? 'خصص الجزيرة العائمة' : 'Set up your Desktop Island'}
+                      </h2>
+                      <p className="font-body text-[13px] text-nz-on-surface-variant mt-1">
+                        {isAr
+                          ? 'اختر موضعها ومحتوى الحبة المصغرة، وشاهد معاينة مباشرة.'
+                          : 'Choose its position and minimized pill content, with a live visual preview.'}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={desktopIslandEnabled}
+                      data-checked={desktopIslandEnabled}
+                      aria-label={isAr ? 'تفعيل الجزيرة العائمة' : 'Enable Desktop Island'}
+                      onClick={() => {
+                        const next = !desktopIslandEnabled;
+                        setDesktopIslandEnabled(next);
+                        updatePreferences({ desktopIslandEnabled: next });
+                      }}
+                      className="nz-switch-row rounded-[var(--nz-radius-md)] border border-nz-outline-variant/65 bg-nz-surface/50 px-3.5 py-3 flex items-center justify-between gap-3 text-start"
+                    >
+                      <span className="flex flex-col gap-0.5">
+                        <span className="font-label text-[13px] font-semibold text-nz-on-surface">
+                          {isAr ? 'إظهار الجزيرة الآن' : 'Show the island now'}
+                        </span>
+                        <span className="font-body text-[11.5px] text-nz-on-surface-variant">
+                          {isAr ? 'ستظهر فوراً في مساحة العمل بعد الإعداد.' : 'It will appear in your workspace right away.'}
+                        </span>
+                      </span>
+                      <span data-checked={desktopIslandEnabled} className="nz-switch-track w-9 h-5 shrink-0">
+                        <span className="nz-switch-knob w-4 h-4" />
+                      </span>
+                    </button>
+
+                    {desktopIslandEnabled && (
+                      <>
+                    <div className="flex flex-col gap-2">
+                      <div>
+                        <span className="font-label text-[12px] font-semibold text-nz-on-surface">
+                          {isAr ? 'موضع الجزيرة' : 'Island position'}
+                        </span>
+                        <p className="font-body text-[11.5px] text-nz-on-surface-variant mt-0.5">
+                          {isAr ? 'اختر شكلها على حافة الشاشة.' : 'Choose how it sits against the screen edge.'}
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label={isAr ? 'موضع الجزيرة' : 'Island position'}>
+                        {([
+                          {
+                            dockTop: false,
+                            label: isAr ? 'عائمة' : 'Floating',
+                            description: isAr ? 'تظهر قرب الأعلى' : 'Floats near the top',
+                          },
+                          {
+                            dockTop: true,
+                            label: isAr ? 'ملتصقة بالأعلى' : 'Docked to top',
+                            description: isAr ? 'تلتصق بحافة الشاشة' : 'Sits flush at the top edge',
+                          },
+                        ] as const).map((option) => {
+                          const selected = desktopIslandDockTop === option.dockTop;
+                          return (
+                            <button
+                              key={String(option.dockTop)}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              onClick={() => {
+                                setDesktopIslandDockTop(option.dockTop);
+                                updatePreferences({ desktopIslandDockTop: option.dockTop });
+                              }}
+                              className={`flex flex-col gap-2 rounded-[var(--nz-radius-md)] border p-2.5 text-start transition-colors ${
+                                selected ? 'border-nz-primary/60 bg-nz-primary/10 ring-1 ring-nz-primary/25' : 'border-nz-outline-variant/70 bg-nz-surface/50'
+                              }`}
+                            >
+                              <span className="relative h-12 w-full overflow-hidden rounded-[var(--nz-radius)] border border-nz-outline-variant/60 bg-gradient-to-b from-nz-primary/15 via-nz-surface/50 to-nz-surface-high/60">
+                                <span className={`absolute left-1/2 flex -translate-x-1/2 items-center justify-center gap-1.5 bg-nz-surface-low px-2 shadow-sm ${
+                                  option.dockTop ? 'top-0 h-7 w-28 rounded-b-[12px]' : 'top-2.5 h-5.5 w-24 rounded-full border border-nz-on-surface/20'
+                                }`}>
+                                  <span className="h-2.5 w-2.5 rounded-full bg-nz-primary/80" />
+                                  <span className="h-1.5 w-10 rounded-full bg-nz-on-surface/30" />
+                                </span>
+                              </span>
+                              <span className="flex items-center justify-between gap-2">
+                                <span className="flex flex-col">
+                                  <span className="font-label text-[12px] font-semibold text-nz-on-surface">{option.label}</span>
+                                  <span className="font-body text-[10.5px] text-nz-on-surface-variant">{option.description}</span>
+                                </span>
+                                {selected && <Icon name="check_circle" size={14} className="text-nz-primary shrink-0" />}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                      <div>
+                        <span className="font-label text-[12px] font-semibold text-nz-on-surface">
+                          {isAr ? 'ماذا تعرض الحبة المصغرة؟' : 'Minimized pill shows'}
+                        </span>
+                        <p className="font-body text-[11.5px] text-nz-on-surface-variant mt-0.5">
+                          {isAr ? 'اختر المحتوى من هذه المعاينات.' : 'Pick a layout from these visual previews.'}
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup" aria-label={isAr ? 'محتوى الحبة المصغرة' : 'Minimized pill content'}>
+                        {([
+                          ...(islamic
+                            ? [{
+                                value: 'next-prayer' as const,
+                                label: isAr ? 'الصلاة التالية' : 'Next prayer',
+                                icon: 'dark_mode',
+                                text: isAr ? 'المغرب · ١س ٤د' : 'Maghrib · 1h 4m',
+                              }]
+                            : []),
+                          { value: 'clock' as const, label: isAr ? 'الوقت المحلي' : 'Local time', icon: 'schedule', text: formatClock(isAr) },
+                          { value: 'focus' as const, label: isAr ? 'مؤقت التركيز' : 'Focus timer', icon: 'timer', text: '25:00' },
+                          { value: 'task' as const, label: isAr ? 'المهمة التالية' : 'Next task', icon: 'task_alt', text: isAr ? 'مراجعة الخطة' : 'Review plan' },
+                        ]).map((option) => {
+                          const selected = resolvedIslandCollapsedContent === option.value;
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              onClick={() => {
+                                setDesktopIslandCollapsedContent(option.value);
+                                updatePreferences({ desktopIslandCollapsedContent: option.value });
+                              }}
+                              className={`rounded-[var(--nz-radius-md)] border p-2.5 text-start transition-colors ${
+                                selected ? 'border-nz-primary/60 bg-nz-primary/10 ring-1 ring-nz-primary/25' : 'border-nz-outline-variant/70 bg-nz-surface/50'
+                              }`}
+                            >
+                              <span className="flex h-10 items-center gap-2 rounded-full border border-nz-outline-variant/70 bg-nz-surface-low px-2.5">
+                                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-nz-primary/12 text-nz-primary">
+                                  <Icon name={option.icon} size={13} />
+                                </span>
+                                <span className="min-w-0 flex-1 truncate font-label text-[10.5px] font-semibold text-nz-on-surface">{option.text}</span>
+                                {selected && <Icon name="check_circle" size={13} className="text-nz-primary shrink-0" />}
+                              </span>
+                              <span className="mt-1.5 block font-label text-[11.5px] font-medium text-nz-on-surface">{option.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                      </>
+                    )}
+                    {!desktopIslandEnabled && (
+                      <div className="rounded-[var(--nz-radius-md)] border border-nz-outline-variant/65 bg-nz-surface/35 p-3">
+                        <div className="font-label text-[11px] text-nz-on-surface-variant mb-2">
+                          {isAr ? 'معاينة الجزيرة' : 'Island preview'}
+                        </div>
+                        <div className="relative h-16 overflow-hidden rounded-[var(--nz-radius)] border border-nz-outline-variant/60 bg-gradient-to-b from-nz-primary/15 via-nz-surface/50 to-nz-surface-high/60">
+                          <div className={`absolute left-1/2 flex h-9 w-[220px] max-w-[85%] -translate-x-1/2 items-center gap-2 border border-nz-outline-variant/70 bg-nz-surface-low px-3 shadow-md ${
+                            desktopIslandDockTop ? 'top-0 rounded-b-[14px]' : 'top-3 rounded-full'
+                          }`}>
+                            <Icon
+                              name={resolvedIslandCollapsedContent === 'next-prayer' ? 'dark_mode' : resolvedIslandCollapsedContent === 'clock' ? 'schedule' : resolvedIslandCollapsedContent === 'focus' ? 'timer' : 'task_alt'}
+                              size={15}
+                              className="text-nz-primary shrink-0"
+                            />
+                            <span className="truncate font-label text-[11.5px] font-semibold text-nz-on-surface">
+                              {resolvedIslandCollapsedContent === 'next-prayer'
+                                ? isAr ? 'المغرب · ١س ٤د' : 'Maghrib · 1h 4m'
+                                : resolvedIslandCollapsedContent === 'clock'
+                                  ? formatClock(isAr)
+                                  : resolvedIslandCollapsedContent === 'focus'
+                                    ? '25:00'
+                                    : isAr ? 'مراجعة الخطة' : 'Review plan'}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="mt-2 font-body text-[11px] text-nz-on-surface-variant">
+                          {isAr ? 'فعّل الجزيرة لتخصيصها.' : 'Enable the island to customize it.'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {step === 5 && (
+                  <div className="flex flex-col gap-5">
+                    <div>
+                      <h2 className={`${isAr ? 'font-arabic text-[27px] leading-[1.25]' : 'font-display text-[22px]'} text-nz-on-surface`}>
                         {isAr ? 'كل شيء جاهز للانطلاق' : 'Ready when you are'}
                       </h2>
                       <p className="font-body text-[13px] text-nz-on-surface-variant mt-1">
@@ -1478,76 +1681,6 @@ export function FirstRunSetupModal() {
                         </div>
                       </div>
                     </div>
-
-                    <section className="rounded-[var(--nz-radius-md)] border border-nz-outline-variant/65 bg-nz-surface/45 p-3.5 flex flex-col gap-2.5">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-2.5 min-w-0">
-                          <span className="w-8 h-8 rounded-[var(--nz-radius-sm)] bg-nz-primary/10 text-nz-primary flex items-center justify-center shrink-0">
-                            <Icon name="notifications" size={15} />
-                          </span>
-                          <div className="min-w-0">
-                            <h3 className="font-label text-[12.5px] font-semibold text-nz-on-surface">
-                              {isAr ? 'الجزيرة العائمة' : 'Desktop Island'}
-                            </h3>
-                            <p className="font-body text-[11.5px] text-nz-on-surface-variant">
-                              {isAr
-                                ? 'فعّل الجزيرة واختر ما يظهر فيها قبل تمرير المؤشر.'
-                                : 'Enable the island and choose what it shows before you hover.'}
-                            </p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={desktopIslandEnabled}
-                          data-checked={desktopIslandEnabled}
-                          aria-label={isAr ? 'تفعيل الجزيرة العائمة' : 'Enable Desktop Island'}
-                          onClick={() => setDesktopIslandEnabled((enabled) => !enabled)}
-                          className="nz-switch-track w-9 h-5 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-nz-primary"
-                        >
-                          <span className="nz-switch-knob w-4 h-4" />
-                        </button>
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <span className="font-label text-[11.5px] text-nz-on-surface-variant">
-                          {isAr ? 'المحتوى عند التصغير' : 'Minimized pill shows'}
-                        </span>
-                        <CustomSelect<DesktopIslandCollapsedContent>
-                          value={resolvedIslandCollapsedContent}
-                          onChange={setDesktopIslandCollapsedContent}
-                          ariaLabel={isAr ? 'محتوى الجزيرة عند تصغيرها' : 'Minimized pill content'}
-                          dir={isAr ? 'rtl' : 'ltr'}
-                          menuStyle={modalThemeVars}
-                          className="w-full"
-                          options={[
-                            ...(islamic
-                              ? [
-                                  {
-                                    value: 'next-prayer' as DesktopIslandCollapsedContent,
-                                    label: isAr ? 'الصلاة التالية' : 'Next prayer',
-                                    icon: 'dark_mode',
-                                  },
-                                ]
-                              : []),
-                            {
-                              value: 'clock',
-                              label: isAr ? 'الوقت المحلي' : 'Local time',
-                              icon: 'schedule',
-                            },
-                            {
-                              value: 'focus',
-                              label: isAr ? 'مؤقت التركيز' : 'Focus timer',
-                              icon: 'timer',
-                            },
-                            {
-                              value: 'task',
-                              label: isAr ? 'المهمة التالية' : 'Next task',
-                              icon: 'task_alt',
-                            },
-                          ]}
-                        />
-                      </div>
-                    </section>
 
                     {/* Optional 1-Click Starter Habit Packs */}
                     <div className="flex flex-col gap-2.5">
@@ -1629,11 +1762,11 @@ export function FirstRunSetupModal() {
                 </button>
               ) : (
                 <span className="font-mono text-[11px] text-nz-on-surface-variant/75 tabular-nums">
-                  {isAr ? `${step} / ٤` : `Step ${step} of 4`}
+                  {isAr ? `${step} / ٥` : `Step ${step} of 5`}
                 </span>
               )}
 
-              {step < 4 ? (
+              {step < 5 ? (
                 <button
                   type="button"
                   onClick={() => goToStep((step + 1) as SetupStep)}

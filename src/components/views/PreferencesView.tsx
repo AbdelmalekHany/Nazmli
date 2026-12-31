@@ -50,6 +50,7 @@ import {
   normalizeSoundStyle,
   playAlarmTone,
   playPrayerPreview,
+  stopPrayerPreview,
   playVoiceCue,
   setCustomPrayerAudioFile,
   SOUND_STYLE_OPTIONS,
@@ -161,6 +162,7 @@ export function PreferencesView() {
   } | null>(null);
 
   const [advancedColorsOpen, setAdvancedColorsOpen] = useState(false);
+  const [prayerPreviewPlaying, setPrayerPreviewPlaying] = useState(false);
   const audioFileRef = useRef<HTMLInputElement>(null);
   const restoreFileRef = useRef<HTMLInputElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -304,6 +306,7 @@ export function PreferencesView() {
   const handleAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    stopPrayerPreview();
     setCustomPrayerAudioFile(file);
     updatePreferences({ customPrayerSoundName: file.name });
     showToast(isAr ? `تم تحميل "${file.name}" لمعاينة الأذان` : `Loaded "${file.name}" for prayer preview`);
@@ -2002,6 +2005,7 @@ export function PreferencesView() {
                 <button
                   type="button"
                   onClick={() => {
+                    stopPrayerPreview();
                     setCustomPrayerAudioFile(null);
                     updatePreferences({ customPrayerSoundName: null });
                     showToast(isAr ? 'تمت استعادة صوت الأذان الافتراضي' : 'Reverted to built-in prayer sound', 'info');
@@ -2014,11 +2018,14 @@ export function PreferencesView() {
             </span>
             <CustomSelect<PrayerSound>
               value={p.prayerSound}
-              onChange={(val) => updatePreferences({ prayerSound: val })}
+              onChange={(val) => {
+                stopPrayerPreview();
+                updatePreferences({ prayerSound: val });
+              }}
               ariaLabel={t.prayerSound}
               className="w-full"
               options={[
-                { value: 'makkah-adhan', label: isAr ? 'أذان مكة (قصير)' : 'Makkah Adhan (Short)', icon: 'mosque' },
+                { value: 'makkah-adhan', label: isAr ? 'الأذان الافتراضي' : 'Default Adhan', icon: 'mosque' },
                 { value: 'soft-chime', label: isAr ? 'رنين هادئ' : 'Soft Chime', icon: 'volume_up' },
                 { value: 'calm-tones', label: isAr ? 'نغمات هادئة' : 'Calm Tones', icon: 'spa' },
                 { value: 'silent', label: isAr ? 'إشعار صامت' : 'Silent Banner', icon: 'notifications_off' },
@@ -2028,17 +2035,28 @@ export function PreferencesView() {
           <button
             type="button"
             onClick={() => {
-              playPrayerPreview(p.prayerSound);
+              if (prayerPreviewPlaying) {
+                stopPrayerPreview();
+                setPrayerPreviewPlaying(false);
+                return;
+              }
+              if (p.prayerSound !== 'silent') {
+                setPrayerPreviewPlaying(true);
+                playPrayerPreview(p.prayerSound, () => setPrayerPreviewPlaying(false));
+              }
               showToast(
                 p.prayerSound === 'silent'
                   ? isAr ? 'تم اختيار وضع الإشعار الصامت' : 'Silent banner mode selected'
-                  : isAr ? 'جاري معاينة تنبيه الصلاة' : 'Playing prayer alert preview',
+                  : prayerPreviewPlaying
+                    ? isAr ? 'تم إيقاف معاينة تنبيه الصلاة' : 'Prayer alert preview stopped'
+                    : isAr ? 'جاري معاينة تنبيه الصلاة' : 'Playing prayer alert preview',
                 'info'
               );
             }}
+            aria-pressed={prayerPreviewPlaying}
             className="nz-btn-secondary px-gutter-md py-2 rounded-[var(--nz-radius)] bg-nz-surface-high border border-nz-outline-variant text-nz-primary hover:text-nz-primary font-label text-label-sm whitespace-nowrap"
           >
-            {t.preview}
+            {prayerPreviewPlaying ? isAr ? 'إيقاف المعاينة' : 'Stop preview' : t.preview}
           </button>
           <input
             ref={audioFileRef}
@@ -2257,6 +2275,8 @@ export function PreferencesView() {
               label={isAr ? 'الجزيرة العائمة' : 'Desktop Island'}
             />
           </div>
+          {p.desktopIslandEnabled && (
+            <>
           <div className="mt-4 flex flex-col gap-2.5 border-t border-nz-outline-variant/70 pt-3">
             <div className="flex flex-col gap-0.5">
               <span className="font-label text-label-sm text-nz-on-surface">
@@ -2490,6 +2510,44 @@ export function PreferencesView() {
               })}
             </div>
           </div>
+            </>
+          )}
+          {!p.desktopIslandEnabled && (
+            <div className="mt-4 border-t border-nz-outline-variant/70 pt-3">
+              <span className="font-label text-label-sm text-nz-on-surface-variant">
+                {isAr ? 'معاينة الجزيرة' : 'Island preview'}
+              </span>
+              <div className="relative mt-2 h-16 overflow-hidden rounded-[var(--nz-radius)] border border-nz-outline-variant/60 bg-gradient-to-b from-nz-primary/15 via-nz-surface/50 to-nz-surface-high/60">
+                <div className={`absolute left-1/2 flex h-9 w-[220px] max-w-[85%] -translate-x-1/2 items-center gap-2 border border-nz-outline-variant/70 bg-nz-surface-low px-3 shadow-md ${
+                  p.desktopIslandDockTop ? 'top-0 rounded-b-[14px]' : 'top-3 rounded-full'
+                }`}>
+                  <Icon
+                    name={p.desktopIslandCollapsedContent === 'next-prayer' && p.islamicMode
+                      ? 'dark_mode'
+                      : p.desktopIslandCollapsedContent === 'focus'
+                        ? 'timer'
+                        : p.desktopIslandCollapsedContent === 'task'
+                          ? 'task_alt'
+                          : 'schedule'}
+                    size={15}
+                    className="text-nz-primary shrink-0"
+                  />
+                  <span className="truncate font-label text-[11.5px] font-semibold text-nz-on-surface">
+                    {p.desktopIslandCollapsedContent === 'next-prayer' && p.islamicMode
+                      ? isAr ? 'المغرب · ١س ٤د' : 'Maghrib · 1h 4m'
+                      : p.desktopIslandCollapsedContent === 'focus'
+                        ? '25:00'
+                        : p.desktopIslandCollapsedContent === 'task'
+                          ? isAr ? 'مراجعة الخطة' : 'Review plan'
+                          : isAr ? 'الوقت المحلي' : 'Local time'}
+                  </span>
+                </div>
+              </div>
+              <p className="mt-2 font-body text-[11px] text-nz-on-surface-variant">
+                {isAr ? 'فعّل الجزيرة لتخصيص الموضع والمحتوى.' : 'Enable the island to customize its position and content.'}
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col divide-y divide-nz-outline-variant border-y border-nz-outline-variant">

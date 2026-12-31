@@ -15,6 +15,8 @@ export const SOUND_STYLE_OPTIONS: Array<{
 let sharedCtx: AudioContext | null = null;
 let customAudioUrl: string | null = null;
 let activeAudioEl: HTMLAudioElement | null = null;
+let activePrayerToneSources: OscillatorNode[] = [];
+let prayerPreviewOnEnd: (() => void) | null = null;
 
 function getCtx(): AudioContext | null {
   try {
@@ -40,6 +42,7 @@ export function normalizeSoundStyle(raw?: string): SoundCueStyle {
 }
 
 export function setCustomPrayerAudioFile(file: File | null) {
+  stopPrayerPreview();
   if (customAudioUrl) {
     URL.revokeObjectURL(customAudioUrl);
     customAudioUrl = null;
@@ -47,6 +50,19 @@ export function setCustomPrayerAudioFile(file: File | null) {
   if (file) {
     customAudioUrl = URL.createObjectURL(file);
   }
+}
+
+export function stopPrayerPreview() {
+  const onEnd = prayerPreviewOnEnd;
+  prayerPreviewOnEnd = null;
+  if (activeAudioEl) {
+    activeAudioEl.pause();
+    activeAudioEl.currentTime = 0;
+    activeAudioEl = null;
+  }
+  activePrayerToneSources.forEach((source) => source.stop());
+  activePrayerToneSources = [];
+  onEnd?.();
 }
 
 export function playAlarmTone(tone: AlarmTone, durationSec = 4) {
@@ -82,25 +98,46 @@ export function playAlarmTone(tone: AlarmTone, durationSec = 4) {
   });
 }
 
-export function playPrayerPreview(sound: PrayerSound) {
+export function playPrayerPreview(sound: PrayerSound, onEnd?: () => void) {
+  stopPrayerPreview();
   if (sound === 'silent') return;
+  prayerPreviewOnEnd = onEnd ?? null;
+  const finishPreview = () => {
+    const callback = prayerPreviewOnEnd;
+    prayerPreviewOnEnd = null;
+    callback?.();
+  };
 
   if (customAudioUrl) {
     try {
-      if (activeAudioEl) {
-        activeAudioEl.pause();
-        activeAudioEl.currentTime = 0;
-      }
       activeAudioEl = new Audio(customAudioUrl);
-      activeAudioEl.play().catch(() => {});
+      activeAudioEl.onended = finishPreview;
+      activeAudioEl.onerror = finishPreview;
+      activeAudioEl.play().catch(finishPreview);
       return;
     } catch {
       // fall through
     }
   }
 
+  if (sound === 'makkah-adhan') {
+    try {
+      const adhanUrl = `${import.meta.env.BASE_URL}assets/default-adhan.mp3`;
+      activeAudioEl = new Audio(adhanUrl);
+      activeAudioEl.onended = finishPreview;
+      activeAudioEl.onerror = finishPreview;
+      activeAudioEl.play().catch(finishPreview);
+      return;
+    } catch {
+      // fall through to the short synthesized preview
+    }
+  }
+
   const ctx = getCtx();
-  if (!ctx) return;
+  if (!ctx) {
+    finishPreview();
+    return;
+  }
 
   const now = ctx.currentTime;
   const sequence =
@@ -125,6 +162,11 @@ export function playPrayerPreview(sound: PrayerSound) {
     gain.connect(ctx.destination);
     osc.start(start);
     osc.stop(start + 0.75);
+    activePrayerToneSources.push(osc);
+    osc.onended = () => {
+      activePrayerToneSources = activePrayerToneSources.filter((source) => source !== osc);
+      if (i === sequence.length - 1) finishPreview();
+    };
   });
 }
 
