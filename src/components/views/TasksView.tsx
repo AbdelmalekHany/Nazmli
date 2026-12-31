@@ -178,8 +178,36 @@ export function TasksView() {
 
   return (
     <div className="w-full flex-1 flex flex-col">
-      {/* Compact Context Bar */}
+      {/* Unified Page Header */}
       <PageContextBar
+        title={isAr ? 'المهام' : 'Tasks'}
+        icon="tasks"
+        stats={[
+          {
+            label: isAr ? 'النشطة' : 'Active',
+            value: activeCount,
+          },
+          {
+            label: isAr ? 'عالية' : 'High priority',
+            value: highCount,
+            tone: highCount > 0 ? 'danger' : 'default',
+          },
+          ...(overdueTasks.length > 0
+            ? [
+                {
+                  label: isAr ? 'متأخرة' : 'Overdue',
+                  value: overdueTasks.length,
+                  tone: 'danger' as const,
+                },
+              ]
+            : []),
+          {
+            label: isAr ? 'المكتملة' : 'Completed',
+            value: completedCount,
+            tone: 'primary',
+            progress: data.tasks.length > 0 ? (completedCount / data.tasks.length) * 100 : 0,
+          },
+        ]}
         actions={
           <>
             {overdueTasks.length > 0 && (
@@ -238,25 +266,21 @@ export function TasksView() {
         }
       >
         <span className="tabular-nums">
-          <span className="text-nz-on-surface font-medium">{activeCount}</span>{' '}
-          {isAr ? 'نشطة' : 'active'}
+          {filteredTasks.length !== data.tasks.length
+            ? isAr
+              ? `عرض ${filteredTasks.length} من ${data.tasks.length} مهمة`
+              : `Showing ${filteredTasks.length} of ${data.tasks.length} tasks`
+            : isAr
+              ? `${data.tasks.length} مهمة إجمالاً`
+              : `${data.tasks.length} total task${data.tasks.length === 1 ? '' : 's'}`}
         </span>
         <span className="text-nz-outline/65" aria-hidden="true">·</span>
         <span className="tabular-nums">
-          <span className="text-nz-on-surface font-medium">{completedCount}</span>{' '}
-          {isAr ? 'مكتملة' : 'completed'}
+          {(totalEstMin / 60).toFixed(1)}{isAr ? 'س مخطط' : 'h estimated'}
         </span>
-        {overdueTasks.length > 0 && (
-          <>
-            <span className="text-nz-outline/65" aria-hidden="true">·</span>
-            <span className="tabular-nums text-nz-secondary font-medium">
-              {overdueTasks.length} {isAr ? 'متأخرة' : 'overdue'}
-            </span>
-          </>
-        )}
-        <span className="hidden md:inline text-nz-outline/65" aria-hidden="true">·</span>
-        <span className="hidden md:inline text-nz-on-surface-variant/85 tabular-nums">
-          {isAr ? '+25 نقطة لكل مهمة' : '+25 XP per task'}
+        <span className="hidden sm:inline text-nz-outline/65" aria-hidden="true">·</span>
+        <span className="hidden sm:inline text-nz-on-surface-variant/85 tabular-nums">
+          {isAr ? '+25 XP لكل مهمة مكتملة' : '+25 XP per completed task'}
         </span>
       </PageContextBar>
 

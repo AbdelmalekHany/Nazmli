@@ -265,32 +265,73 @@ export function HabitsView() {
 
   return (
     <div className="w-full min-h-full flex flex-col gap-3.5">
-      {/* Compact Context Bar */}
+      {/* Unified Page Header */}
       <PageContextBar
+        title={isAr ? 'العادات' : 'Habits'}
+        icon="habits"
+        stats={[
+          {
+            label: isAr ? 'مجدولة اليوم' : 'Due today',
+            value: (() => {
+              const due = filteredHabits.filter((h) => isHabitScheduledOnDate(h, todayISO));
+              const done = due.filter((h) => h.completedDates.includes(todayISO)).length;
+              return `${done}/${due.length}`;
+            })(),
+            tone: 'primary',
+            progress: (() => {
+              const due = filteredHabits.filter((h) => isHabitScheduledOnDate(h, todayISO));
+              if (due.length === 0) return 0;
+              const done = due.filter((h) => h.completedDates.includes(todayISO)).length;
+              return (done / due.length) * 100;
+            })(),
+          },
+          {
+            label: isAr ? 'إنجازات ٧ أيام' : '7-day logs',
+            value: totalCheckoffsThisWeek,
+          },
+          {
+            label: isAr ? 'آخر ٢٨ يوماً' : '28-day rate',
+            value: `${heatmapOverallPct}%`,
+            tone: heatmapOverallPct >= 75 ? 'gold' : 'default',
+            progress: heatmapOverallPct,
+          },
+        ]}
         actions={
-          <button
-            type="button"
-            onClick={handleOpenPresetsForActiveList}
-            aria-expanded={presetsOpen}
-            className={`nz-glow-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] border font-label text-[12.5px] font-medium whitespace-nowrap shrink-0 ${
-              presetsOpen
-                ? 'bg-nz-primary/15 border-nz-primary/45 text-nz-primary nz-active-glow'
-                : 'bg-nz-surface border-nz-outline-variant text-nz-on-surface hover:border-nz-primary hover:text-nz-primary'
-            }`}
-          >
-            <Icon name="star" size={14} />
-            <span>{isAr ? 'قوالب جاهزة' : 'Presets'}</span>
-          </button>
+          <>
+            {uncheckedToday.length > 0 && (
+              <button
+                type="button"
+                onClick={markAllToday}
+                className="nz-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:text-nz-primary font-label text-[12.5px] font-medium whitespace-nowrap shrink-0"
+              >
+                <Icon name="check" size={14} />
+                <span className="hidden sm:inline">
+                  {isAr ? `إنجاز اليوم (${uncheckedToday.length})` : `Check all (${uncheckedToday.length})`}
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleOpenPresetsForActiveList}
+              aria-expanded={presetsOpen}
+              className={`nz-glow-chip inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] border font-label text-[12.5px] font-medium whitespace-nowrap shrink-0 ${
+                presetsOpen
+                  ? 'bg-nz-primary/15 border-nz-primary/45 text-nz-primary nz-active-glow'
+                  : 'bg-nz-surface border-nz-outline-variant text-nz-on-surface hover:border-nz-primary hover:text-nz-primary'
+              }`}
+            >
+              <Icon name="star" size={14} />
+              <span>{isAr ? 'قوالب جاهزة' : 'Presets'}</span>
+            </button>
+          </>
         }
       >
-        <span className="tabular-nums">
-          <span className="text-nz-on-surface font-medium">{filteredHabits.length}</span>{' '}
-          {isAr ? 'عادات' : `habit${filteredHabits.length === 1 ? '' : 's'}`}
+        <span className="text-nz-on-surface font-medium">
+          {activeListObj ? localizeListName(activeListObj) : isAr ? 'كل القوائم' : 'All lists'}
         </span>
         <span className="text-nz-outline/65" aria-hidden="true">·</span>
         <span className="tabular-nums">
-          <span className="text-nz-on-surface font-medium">{totalCheckoffsThisWeek}</span>{' '}
-          {isAr ? 'إنجازات في آخر ٧ أيام' : 'check-offs in 7d'}
+          {filteredHabits.length} {isAr ? 'عادات' : `habit${filteredHabits.length === 1 ? '' : 's'}`}
         </span>
         <span className="hidden md:inline text-nz-outline/65" aria-hidden="true">·</span>
         <span className="hidden md:inline text-nz-on-surface-variant/85">

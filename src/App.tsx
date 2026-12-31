@@ -130,7 +130,7 @@ function NazmliShell() {
         <main
           ref={mainScrollRef}
           id="nz-main-scroll"
-          className={`relative z-10 wails-no-drag flex-1 min-w-0 min-h-0 overscroll-y-contain px-4 sm:px-6 lg:px-8 2xl:px-12 pt-2.5 lg:pt-3 ${
+          className={`relative z-10 wails-no-drag flex-1 min-w-0 min-h-0 overscroll-y-contain px-4 sm:px-6 lg:px-8 2xl:px-12 pt-3 lg:pt-4 ${
             fitViewport ? 'pb-0 overflow-hidden' : 'pb-5 lg:pb-6 overflow-y-auto'
           }`}
         >

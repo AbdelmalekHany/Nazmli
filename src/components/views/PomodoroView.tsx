@@ -116,47 +116,52 @@ export function PomodoroView() {
 
   return (
     <div className="w-full min-h-full flex flex-col">
-      {/* Compact Context Bar */}
+      {/* Unified Page Header */}
       <PageContextBar
+        title={isAr ? 'التركيز' : 'Focus'}
+        icon="focus"
+        stats={[
+          {
+            label: isAr ? 'جلسات اليوم' : 'Sessions',
+            value: todaySessions.length,
+          },
+          {
+            label: isAr ? 'الدورة' : 'Cycle',
+            value: `${cycleCount}/4`,
+          },
+          {
+            label: isAr ? 'الهدف اليومي' : 'Daily target',
+            value: `${todayFocusMin}/${dailyFocusTarget}${isAr ? 'د' : 'm'}`,
+            tone: dailyTargetPct >= 100 ? 'gold' : 'primary',
+            progress: dailyTargetPct,
+          },
+        ]}
         actions={
-          <div className="inline-flex items-center gap-2.5 font-body text-[12px] text-nz-on-surface-variant">
-            <span>{isAr ? 'الهدف اليومي' : 'Daily target'}</span>
-            <span
-              className="h-[4px] w-20 rounded-full bg-nz-surface-high overflow-hidden"
-              role="progressbar"
-              aria-valuenow={dailyTargetPct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={isAr ? 'تقدم هدف التركيز اليومي' : 'Daily focus target progress'}
-            >
-              <span
-                className="block h-full rounded-full bg-gradient-to-r from-nz-primary/80 to-nz-primary transition-all duration-500 ease-out"
-                style={{ width: `${dailyTargetPct}%` }}
-              />
-            </span>
-            <span className="font-mono text-[11.5px] font-medium text-nz-on-surface tabular-nums">
-              {todayFocusMin}/{dailyFocusTarget}{isAr ? 'د' : 'm'}
-            </span>
-          </div>
+          <button
+            type="button"
+            onClick={() => openAddTaskModal(todayISO)}
+            className="nz-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-nz-outline-variant text-nz-on-surface hover:text-nz-primary font-label text-[12.5px] font-medium whitespace-nowrap shrink-0"
+          >
+            <Icon name="add" size={14} />
+            <span>{isAr ? 'إضافة مهمة' : 'Add Task'}</span>
+          </button>
         }
       >
-        <span className="tabular-nums">
-          <span className="text-nz-on-surface font-medium">{todaySessions.length}</span>{' '}
-          {isAr
-            ? 'جلسة اليوم'
-            : `session${todaySessions.length === 1 ? '' : 's'} today`}
+        <span className={isBreak ? 'text-gold font-medium' : 'text-nz-primary font-medium'}>
+          {statusText}
         </span>
         <span className="text-nz-outline/65" aria-hidden="true">·</span>
         <span className="tabular-nums">
-          <span className="text-nz-on-surface font-medium">
-            {todayFocusMin}{isAr ? 'د' : 'm'}
-          </span>{' '}
-          {isAr ? 'تركيز' : 'focused'}
+          {todayFocusMin}{isAr ? 'د تركيز اليوم' : 'm focused today'}
         </span>
-        <span className="hidden sm:inline text-nz-outline/65" aria-hidden="true">·</span>
-        <span className="hidden sm:inline tabular-nums text-nz-on-surface-variant/85">
-          {isAr ? `الدورة ${cycleCount}/4` : `Cycle ${cycleCount}/4`}
-        </span>
+        {linkedTask && (
+          <>
+            <span className="hidden sm:inline text-nz-outline/65" aria-hidden="true">·</span>
+            <span className="hidden sm:inline truncate max-w-[260px] text-nz-on-surface-variant/85">
+              {linkedTask.title}
+            </span>
+          </>
+        )}
       </PageContextBar>
 
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">

@@ -87,6 +87,7 @@ export interface PreferencesState {
   textSize: TextSize;
   cornerRoundness: CornerRoundness;
   sidebarDefault: SidebarDefault;
+  sidebarWidth?: number;
 
   userName: string;
   weeklyGoal: number;

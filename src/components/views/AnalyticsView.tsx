@@ -372,8 +372,28 @@ export function AnalyticsView() {
 
   return (
     <div className="w-full flex flex-col gap-5 pb-6">
-      {/* Compact Context Bar with Daily Review Action */}
+      {/* Unified Page Header */}
       <PageContextBar
+        title={isAr ? 'التحليلات' : 'Analytics'}
+        icon="analytics"
+        iconTone="gold"
+        stats={[
+          {
+            label: isAr ? 'المستوى' : 'Level',
+            value: isAr ? `م ${levelInfo.level}` : `Lv. ${levelInfo.level}`,
+            tone: 'gold',
+            progress: levelInfo.pct,
+          },
+          {
+            label: isAr ? 'السلسلة' : 'Streak',
+            value: isAr ? `${streakStats.streak}ي` : `${streakStats.streak}d`,
+            tone: streakStats.streak > 0 ? 'primary' : 'default',
+          },
+          {
+            label: isAr ? 'الأوسمة' : 'Badges',
+            value: `${unlockedBadgesCount}/${badges.length}`,
+          },
+        ]}
         actions={
           <button
             type="button"
@@ -387,8 +407,8 @@ export function AnalyticsView() {
       >
         <span>
           {isAr
-            ? 'ملخص شامل لتقدمك في المهام، التركيز، العادات، والأوسمة عبر مساحتك.'
-            : 'Your complete record across tasks, deep focus, habits, milestones, and activity.'}
+            ? 'ملخص شامل لتقدمك في المهام، التركيز، العادات، والأوسمة.'
+            : 'Your record across tasks, deep focus, habits, milestones, and activity.'}
         </span>
       </PageContextBar>
 

@@ -341,6 +341,11 @@ function migrateState(parsed: Partial<AppDataState>): AppDataState {
         typeof parsed.preferences?.showTasbih === 'boolean'
           ? parsed.preferences.showTasbih
           : DEFAULT_PREFERENCES.showTasbih,
+      sidebarWidth:
+        typeof parsed.preferences?.sidebarWidth === 'number' &&
+        Number.isFinite(parsed.preferences.sidebarWidth)
+          ? Math.round(Math.max(200, Math.min(360, parsed.preferences.sidebarWidth)))
+          : undefined,
       desktopIslandDockTop: Boolean(parsed.preferences?.desktopIslandDockTop),
       desktopIslandCollapsedContent: validIslandCollapsedContent
         ? islandCollapsedContent

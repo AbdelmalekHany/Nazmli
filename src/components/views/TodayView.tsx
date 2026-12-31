@@ -363,8 +363,43 @@ export function TodayView() {
 
   return (
     <div className="w-full h-full min-h-0 flex flex-col overflow-y-auto lg:overflow-hidden">
-      {/* Compact Context Bar */}
+      {/* Unified Page Header */}
       <PageContextBar
+        title={isAr ? 'اليوم' : 'Today'}
+        icon="today"
+        stats={[
+          {
+            label: isAr ? 'الإنجاز' : 'Done',
+            value: `${doneCount}/${todayTasks.length}`,
+            tone: todayTasks.length > 0 && doneCount === todayTasks.length ? 'gold' : 'primary',
+            progress: donePct,
+          },
+          {
+            label: isAr ? 'الوقت المخطط' : 'Planned',
+            value: totalScheduledMin > 0 ? formatDuration(totalScheduledMin, isAr) : isAr ? '0د' : '0m',
+          },
+          ...(todayHabits.length > 0
+            ? [
+                {
+                  label: isAr ? 'العادات' : 'Habits',
+                  value: `${todayHabitsDone}/${todayHabits.length}`,
+                  tone: todayHabitsPct >= 100 ? ('gold' as const) : ('default' as const),
+                  progress: todayHabitsPct,
+                },
+              ]
+            : []),
+          ...(data.preferences.islamicMode
+            ? [
+                {
+                  label: isAr ? prayers.nextPrayer.labelAr : prayers.nextPrayer.label,
+                  value: isAr
+                    ? `بعد ${formatCountdown(prayers.nextPrayer.minutesUntil, true)}`
+                    : `in ${formatCountdown(prayers.nextPrayer.minutesUntil, false)}`,
+                  tone: 'gold' as const,
+                },
+              ]
+            : []),
+        ]}
         actions={
           <>
             {activeTask && !activeTask.completed && !activeTask.failed && (
@@ -398,22 +433,12 @@ export function TodayView() {
             <span>{hijri}</span>
           </>
         )}
-        <span className="text-nz-outline/65" aria-hidden="true">·</span>
-        <span className="tabular-nums">
-          <span className="text-nz-on-surface font-medium">{doneCount}</span>
-          {' / '}
-          {todayTasks.length}{' '}
-          {isAr ? 'مهمة' : 'done'}
+        <span className="xl:hidden text-nz-outline/65" aria-hidden="true">·</span>
+        <span className="xl:hidden tabular-nums">
+          <span className="text-nz-on-surface font-medium">{doneCount}</span>/{todayTasks.length}{' '}
+          {isAr ? 'مكتملة' : 'done'} ({donePct}%)
         </span>
-        {totalScheduledMin > 0 && (
-          <>
-            <span className="text-nz-outline/65" aria-hidden="true">·</span>
-            <span className="tabular-nums">
-              {formatDuration(totalScheduledMin, isAr)} {isAr ? 'مجدولة' : 'planned'}
-            </span>
-          </>
-        )}
-        {todayTasks.length > 0 && doneCount === todayTasks.length ? (
+        {todayTasks.length > 0 && doneCount === todayTasks.length && (
           <>
             <span className="text-nz-outline/65" aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1 font-label text-[12px] font-medium text-gold">
@@ -421,25 +446,6 @@ export function TodayView() {
               {isAr ? 'أنجزت مهام اليوم' : 'All done'}
             </span>
           </>
-        ) : (
-          <span className="inline-flex items-center gap-2 ms-1">
-            <span
-              className="h-[4px] w-16 sm:w-20 rounded-full bg-nz-surface-high overflow-hidden"
-              role="progressbar"
-              aria-valuenow={donePct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-label={isAr ? 'تقدم مهام اليوم' : 'Today task progress'}
-            >
-              <span
-                className="block h-full rounded-full bg-gradient-to-r from-nz-primary/80 to-nz-primary transition-all duration-500 ease-out"
-                style={{ width: `${donePct}%` }}
-              />
-            </span>
-            <span className="font-mono text-[11.5px] font-medium text-nz-primary tabular-nums">
-              {donePct}%
-            </span>
-          </span>
         )}
       </PageContextBar>
 

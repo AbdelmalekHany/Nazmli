@@ -207,7 +207,7 @@ export function HomeView() {
   return (
     <div className="w-full flex flex-col gap-4 lg:gap-5">
       {/* Greeting Header */}
-      <header className="relative flex flex-col sm:flex-row sm:items-end justify-between gap-3 py-1 px-0.5">
+      <header className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-1 px-0.5">
         <div className="pointer-events-none absolute -inset-x-4 -inset-y-2 nz-hero-ambient" aria-hidden="true" />
         <div className="relative flex flex-col gap-0.5 min-w-0">
           <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
@@ -220,25 +220,31 @@ export function HomeView() {
                   ✦
                 </span>
                 <span className="font-body text-nz-on-surface-variant">{hijriLabel}</span>
-                <span className="text-nz-outline">·</span>
+                <span className="text-nz-outline/65" aria-hidden="true">·</span>
               </>
             )}
             <span className="font-body text-nz-on-surface-variant">{dateLabel}</span>
+            {data.preferences.islamicMode && (
+              <>
+                <span className="hidden sm:inline text-nz-outline/65" aria-hidden="true">·</span>
+                <span className="hidden sm:inline font-body text-nz-on-surface-variant/85">{cityLabel}</span>
+              </>
+            )}
           </div>
-          <h1 className="font-display text-[30px] sm:text-[32px] font-bold leading-tight text-nz-on-surface tracking-[-0.02em] rtl:tracking-normal">
+          <h1 className="font-display text-[26px] sm:text-[30px] font-bold leading-tight text-nz-on-surface tracking-[-0.02em] rtl:tracking-normal">
             {getGreeting(now.getHours(), isAr)}{isAr ? '، ' : ', '}
             {data.preferences.userName || (isAr ? 'صديق' : 'Friend')}
           </h1>
         </div>
 
-        <div className="relative flex items-center gap-2.5 shrink-0">
+        <div className="relative flex items-center gap-2 shrink-0">
           {data.preferences.islamicMode && (
             <button
               type="button"
               onClick={() => setActiveView('today')}
-              className="nz-btn-gold inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-nz-surface border border-gold/45 text-gold font-label text-[12px] font-medium"
+              className="nz-btn-gold inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[var(--nz-radius)] bg-nz-surface border border-gold/40 text-gold font-label text-[12.5px] font-medium whitespace-nowrap shrink-0"
             >
-              <Icon name="mosque" size={13} />
+              <Icon name="mosque" size={14} />
               <span className="tabular-nums">
                 {isAr
                   ? `${prayers.nextPrayer.labelAr} بعد ${formatCountdown(prayers.nextPrayer.minutesUntil, true)}`
@@ -250,7 +256,7 @@ export function HomeView() {
           <button
             type="button"
             onClick={() => openAddTaskModal(todayISO)}
-            className="nz-btn-glow inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[13px] font-semibold"
+            className="nz-btn-glow inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[var(--nz-radius)] bg-nz-primary text-nz-on-primary font-label text-[12.5px] font-semibold whitespace-nowrap shrink-0"
           >
             <Icon name="add" size={15} />
             <span>{isAr ? 'إضافة مهمة' : 'Add Task'}</span>

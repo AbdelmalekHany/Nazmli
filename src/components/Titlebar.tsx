@@ -249,7 +249,7 @@ export function Titlebar() {
 
   return (
     <header
-      className={`${isFullscreen && hasWindowPositionApi ? 'wails-no-drag' : 'wails-drag-region'} shrink-0 relative z-30 h-[58px] grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,auto)_minmax(0,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_minmax(18rem,34rem)_minmax(0,1fr)] items-center gap-3 sm:gap-4 ps-4 pe-1 sm:ps-6 sm:pe-1 lg:ps-8 lg:pe-1 2xl:ps-12 2xl:pe-1 bg-nz-bg/95 border-b border-nz-outline-variant/55 select-none`}
+      className={`${isFullscreen && hasWindowPositionApi ? 'wails-no-drag' : 'wails-drag-region'} shrink-0 relative z-30 h-[52px] grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1fr)_minmax(14rem,34rem)_auto] xl:grid-cols-[minmax(0,1fr)_minmax(18rem,34rem)_minmax(0,1fr)] items-center gap-3 sm:gap-4 ps-4 pe-1 sm:ps-6 sm:pe-1 lg:ps-8 lg:pe-1 2xl:ps-12 2xl:pe-1 bg-nz-bg/95 border-b border-nz-outline-variant/50 select-none`}
       onPointerDown={handleTitlebarPointerDown}
       onPointerMove={handleTitlebarPointerMove}
       onPointerUp={handleTitlebarPointerEnd}
@@ -257,13 +257,13 @@ export function Titlebar() {
     >
       <div className="min-w-0 flex items-center justify-self-start w-full">
         {pageTitle && (
-          <h1
+          <span
             key={activeView}
             title={pageTitle}
-            className="nz-view-enter min-w-0 max-w-full truncate font-display text-[19px] sm:text-[21px] font-bold tracking-[-0.015em] rtl:tracking-normal leading-[1.2] rtl:leading-[1.35] text-nz-on-surface"
+            className="md:hidden nz-view-enter min-w-0 max-w-full truncate font-display text-[17px] font-bold tracking-[-0.015em] rtl:tracking-normal leading-[1.2] text-nz-on-surface"
           >
             {pageTitle}
-          </h1>
+          </span>
         )}
       </div>
       {/* Center: Live Global Search Bar + Ctrl+K */}

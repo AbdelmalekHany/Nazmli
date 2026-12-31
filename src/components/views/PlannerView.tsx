@@ -505,8 +505,42 @@ export function PlannerView() {
 
   return (
     <div className="w-full min-h-full flex flex-col">
-      {/* Compact Context Bar */}
+      {/* Unified Page Header */}
       <PageContextBar
+        title={isAr ? 'المخطط' : 'Planner'}
+        icon="planner"
+        stats={[
+          {
+            label: isAr ? 'الوقت المتاح' : 'Open time',
+            value:
+              openMinutes >= 60
+                ? isAr
+                  ? `${Math.floor(openMinutes / 60)}س${openMinutes % 60 ? ` ${openMinutes % 60}د` : ''}`
+                  : `${Math.floor(openMinutes / 60)}h${openMinutes % 60 ? ` ${openMinutes % 60}m` : ''}`
+                : isAr
+                  ? `${openMinutes}د`
+                  : `${openMinutes}m`,
+            tone: 'primary',
+          },
+          {
+            label: isAr ? 'في هذا اليوم' : 'On day',
+            value: selectedAgenda.length,
+          },
+          {
+            label: isAr ? 'غير مجدولة' : 'Unplanned',
+            value: unscheduledTasks.totalCount,
+            tone: unscheduledTasks.totalCount > 0 ? 'gold' : 'default',
+          },
+          ...(data.preferences.islamicMode
+            ? [
+                {
+                  label: isAr ? prayers.nextPrayer.labelAr : prayers.nextPrayer.label,
+                  value: prayers.nextPrayer.time,
+                  tone: 'gold' as const,
+                },
+              ]
+            : []),
+        ]}
         actions={
           <>
             <button
@@ -531,12 +565,6 @@ export function PlannerView() {
                 <Icon name="ai-assistant" size={14} />
               </span>
               <span>{isAr ? 'اسأل المساعد' : 'Ask Assistant'}</span>
-              <span
-                aria-hidden="true"
-                className={`w-1.5 h-1.5 rounded-full transition-colors ${
-                  assistantOpen ? 'bg-nz-primary' : 'bg-gold/80'
-                }`}
-              />
             </button>
             <button
               type="button"
@@ -562,44 +590,18 @@ export function PlannerView() {
             )}
           </>
         )}
-        <span className="text-nz-outline/65" aria-hidden="true">·</span>
-        <span className="tabular-nums">
-          <span className="text-nz-on-surface font-medium">
-            {openMinutes >= 60
-              ? isAr
-                ? `${Math.floor(openMinutes / 60)}س${openMinutes % 60 ? ` ${openMinutes % 60}د` : ''}`
-                : `${Math.floor(openMinutes / 60)}h${openMinutes % 60 ? ` ${openMinutes % 60}m` : ''}`
-              : isAr
-                ? `${openMinutes}د`
-                : `${openMinutes}m`}
-          </span>{' '}
-          {isAr ? 'متاحة' : 'open'}
-        </span>
-        {unscheduledTasks.totalCount > 0 && (
-          <>
-            <span className="text-nz-outline/65" aria-hidden="true">·</span>
-            <span className="tabular-nums">
-              <span className="text-nz-on-surface font-medium">{unscheduledTasks.totalCount}</span>{' '}
-              {isAr ? 'غير مجدولة' : 'unscheduled'}
-            </span>
-          </>
-        )}
-        <span className="hidden xl:inline text-nz-outline/65" aria-hidden="true">·</span>
-        <span className="hidden xl:inline text-nz-on-surface-variant/85">
-          {isAr ? 'اسحب أي مهمة إلى يوم في التقويم لإعادة جدولتها' : 'Drag any task onto a day to reschedule'}
-        </span>
       </PageContextBar>
 
       {/* Split Layout */}
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
         {/* LEFT COLUMN: Add a Task (primary), Available Time (hairline), Assistant (collapsible), Unscheduled Tasks (calm anchor) */}
-        <div className="relative lg:col-span-5 lg:pe-6 py-3.5 flex flex-col gap-4 min-w-0 lg:border-e border-nz-outline-variant/65">
+        <div className="relative lg:col-span-5 lg:pe-6 py-5 flex flex-col gap-5 min-w-0 lg:border-e border-nz-outline-variant/65">
           <span
             aria-hidden="true"
-            className="pointer-events-none hidden lg:block absolute inset-y-4 end-0 w-px nz-spine-flow-subtle nz-flow-d1"
+            className="pointer-events-none hidden lg:block absolute inset-y-5 end-0 w-px nz-spine-flow-subtle nz-flow-d1"
           />
           {/* 1. Add a Task (primary action panel) */}
-          <section className="relative overflow-hidden p-4 rounded-[var(--nz-radius-md)] bg-nz-surface-low/95 border border-nz-outline-variant/85 flex flex-col gap-3">
+          <section className="relative overflow-hidden p-5 rounded-[var(--nz-radius-md)] bg-nz-surface-low/95 border border-nz-outline-variant/85 flex flex-col gap-3.5">
             <RosetteWatermark className="z-0 absolute -bottom-12 -end-10 w-36 h-36 text-nz-primary opacity-[0.07]" />
             <div className="relative z-10 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -614,7 +616,7 @@ export function PlannerView() {
             </div>
 
             {formStep === 1 && (
-              <div className="relative z-10 flex flex-col gap-2.5">
+              <div className="relative z-10 flex flex-col gap-3">
                 <input
                   type="text"
                   value={draftTitle}
@@ -1077,7 +1079,7 @@ export function PlannerView() {
         </div>
 
         {/* RIGHT COLUMN: Crisp Monthly Calendar + Selected Day Agenda */}
-        <div className="lg:col-span-7 lg:ps-6 py-3.5 flex flex-col gap-3.5 min-w-0">
+        <div className="lg:col-span-7 lg:ps-6 py-5 flex flex-col gap-4 min-w-0">
           {/* Monthly Calendar (compact vertical rhythm so agenda sits closer to the fold) */}
           <section className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2">

@@ -403,9 +403,27 @@ export function PreferencesView() {
 
   return (
     <div className="w-full flex flex-col gap-gutter-lg pb-12">
-      {/* Compact Context Bar */}
+      {/* Unified Page Header */}
       <PageContextBar
-        className="border-b-0 pb-0"
+        title={isAr ? 'التفضيلات' : 'Preferences'}
+        icon="preferences"
+        className="border-b-0 pb-1"
+        stats={[
+          {
+            label: isAr ? 'المظهر' : 'Mode',
+            value: `${p.theme === 'dark' ? (isAr ? 'داكن' : 'Dark') : isAr ? 'فاتح' : 'Light'} · ${p.language.toUpperCase()}`,
+          },
+          {
+            label: isAr ? 'التنبيهات' : 'Alerts',
+            value: p.notificationsEnabled ? (isAr ? 'مفعّلة' : 'On') : isAr ? 'متوقفة' : 'Off',
+            tone: p.notificationsEnabled ? 'primary' : 'default',
+          },
+          {
+            label: isAr ? 'المستوى' : 'Level',
+            value: isAr ? `م ${levelInfo.level}` : `Lv. ${levelInfo.level}`,
+            tone: 'gold',
+          },
+        ]}
         actions={
           confirmResetDefaults ? (
             <div className="inline-flex items-center gap-1.5 px-1.5 py-1 rounded-[var(--nz-radius)] border border-nz-secondary/40 bg-nz-secondary-container/20 shrink-0">
