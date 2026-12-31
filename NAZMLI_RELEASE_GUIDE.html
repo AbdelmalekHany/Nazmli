@@ -1,0 +1,1706 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nazmli v1.0.5 — Ultimate $0 Release &amp; Growth Playbook</title>
+  <style>
+    :root {
+      --bg: #071310;
+      --surface: #0d1f1a;
+      --surface-2: #122923;
+      --surface-3: #17342c;
+      --border: rgba(16, 185, 129, 0.22);
+      --border-soft: rgba(230, 242, 238, 0.11);
+      --text: #e6f2ee;
+      --muted: #9eb7af;
+      --emerald: #10b981;
+      --emerald-bright: #34d399;
+      --gold: #d9b25f;
+      --cyan: #38bdf8;
+      --rose: #fb7185;
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background:
+        radial-gradient(950px 520px at 10% -5%, rgba(16, 185, 129, 0.13), transparent 60%),
+        radial-gradient(850px 480px at 92% 4%, rgba(217, 178, 95, 0.1), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.62;
+    }
+
+    /* Sticky Header & Progress */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      background: rgba(7, 19, 16, 0.86);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      font-size: 15px;
+    }
+    .brand img {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      color: var(--emerald-bright);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .badge.gold {
+      background: rgba(217, 178, 95, 0.14);
+      color: var(--gold);
+      border-color: rgba(217, 178, 95, 0.35);
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: 8px;
+      transition: 0.15s ease;
+    }
+    .nav-links a:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+    }
+    .progress-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-family: var(--mono);
+      color: var(--emerald-bright);
+    }
+    .progress-bar-wrap {
+      width: 110px;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--emerald), var(--gold));
+      transition: width 0.25s ease;
+    }
+
+    /* Layout */
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 34px 24px 90px;
+    }
+    section {
+      margin-top: 52px;
+    }
+    h1 {
+      font-size: clamp(28px, 4vw, 44px);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+      margin: 14px 0 14px;
+    }
+    h2 {
+      font-size: 24px;
+      letter-spacing: -0.02em;
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h3 {
+      font-size: 17px;
+      margin: 0 0 8px;
+      color: var(--text);
+    }
+    p.lead {
+      font-size: 16.5px;
+      color: var(--muted);
+      max-width: 820px;
+      margin: 0 0 24px;
+    }
+    .section-sub {
+      color: var(--muted);
+      margin: 0 0 22px;
+      max-width: 820px;
+      font-size: 14.5px;
+    }
+
+    /* Cards & Grids */
+    .card {
+      background: linear-gradient(180deg, rgba(18, 41, 35, 0.92), rgba(13, 31, 26, 0.96));
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: 0 14px 35px rgba(0, 0, 0, 0.26);
+    }
+    .card.highlight {
+      border-color: rgba(16, 185, 129, 0.38);
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 18px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .stat-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .stat-num {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--emerald-bright);
+      letter-spacing: -0.02em;
+    }
+    .stat-num.gold { color: var(--gold); }
+    .stat-label {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Visual Diagram Frame */
+    .visual-box {
+      background: #091713;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      overflow-x: auto;
+      margin: 18px 0;
+    }
+    .visual-caption {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    svg.diagram {
+      width: 100%;
+      height: auto;
+      min-width: 720px;
+      display: block;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      background: var(--surface);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: top;
+    }
+    th {
+      background: rgba(16, 185, 129, 0.08);
+      color: var(--emerald-bright);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    tr:last-child td { border-bottom: none; }
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      margin: 2px 4px 2px 0;
+    }
+    .tag.best { background: rgba(16, 185, 129, 0.18); color: var(--emerald-bright); }
+    .tag.fast { background: rgba(217, 178, 95, 0.18); color: var(--gold); }
+    .tag.seo { background: rgba(56, 189, 248, 0.16); color: var(--cyan); }
+
+    /* Screenshot Storyboard */
+    .shot-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .shot-banner {
+      padding: 10px 14px;
+      background: rgba(16, 185, 129, 0.11);
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--emerald-bright);
+    }
+    .shot-img-wrap {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      background: #040d0a;
+      overflow: hidden;
+    }
+    .shot-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .shot-overlay-caption {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      background: rgba(7, 19, 16, 0.86);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 10px;
+      padding: 8px 11px;
+    }
+    .shot-overlay-caption strong {
+      display: block;
+      font-size: 13px;
+      color: #fff;
+    }
+    .shot-overlay-caption span {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .shot-body {
+      padding: 12px 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Interactive Template Tabs */
+    .tab-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--border-soft);
+      background: var(--surface-2);
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--border); }
+    .tab-btn.active {
+      background: rgba(16, 185, 129, 0.18);
+      color: var(--emerald-bright);
+      border-color: var(--emerald);
+    }
+    .template-panel { display: none; }
+    .template-panel.active { display: block; }
+
+    .code-card {
+      background: #050e0c;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+    .code-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border-soft);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .copy-btn {
+      appearance: none;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--emerald-bright);
+      padding: 5px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(16, 185, 129, 0.28); }
+    pre {
+      margin: 0;
+      padding: 16px;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #d6ebe4;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    pre.rtl {
+      direction: rtl;
+      text-align: right;
+      font-family: "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+      font-size: 13.5px;
+    }
+
+    /* Callouts */
+    .callout {
+      border-left: 4px solid var(--emerald);
+      background: rgba(16, 185, 129, 0.08);
+      padding: 14px 16px;
+      border-radius: 0 12px 12px 0;
+      margin: 16px 0;
+      font-size: 13.5px;
+    }
+    .callout.gold {
+      border-left-color: var(--gold);
+      background: rgba(217, 178, 95, 0.09);
+    }
+
+    /* Checklist */
+    .check-group {
+      margin-bottom: 18px;
+    }
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border-soft);
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: 0.15s ease;
+    }
+    .check-item:hover { border-color: var(--border); }
+    .check-item input {
+      margin-top: 4px;
+      width: 17px;
+      height: 17px;
+      accent-color: var(--emerald);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .check-item.done {
+      opacity: 0.68;
+      border-color: rgba(16, 185, 129, 0.25);
+    }
+    .check-item.done span.title {
+      text-decoration: line-through;
+    }
+    .check-item small {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    .btn-subtle {
+      appearance: none;
+      background: transparent;
+      border: 1px solid var(--border-soft);
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-subtle:hover { color: var(--text); border-color: var(--border); }
+
+    ul.clean {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+    ul.clean li { margin-bottom: 6px; }
+    code.inline {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--emerald-bright);
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="./public/assets/nazmli-icon.png" alt="Nazmli icon" onerror="this.style.display='none'" />
+        <span>Nazmli v1.0.5 — Release Playbook</span>
+        <span class="badge">$0 Budget</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#positioning">Positioning</a>
+        <a href="#ecosystem">Ecosystem Map</a>
+        <a href="#channels">Where to Publish</a>
+        <a href="#visuals">Visuals &amp; Store Art</a>
+        <a href="#video">Short-Form Script</a>
+        <a href="#templates">Free Templates</a>
+        <a href="#roadmap">30-Day Roadmap</a>
+        <a href="#checklist">Checklist</a>
+      </nav>
+      <div class="progress-pill">
+        <span id="progress-label">0 / 0 done</span>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progress-fill"></div></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- HERO -->
+    <section style="margin-top: 8px;">
+      <span class="badge gold">Developer Growth Guide · Web + Windows Desktop + MSIX</span>
+      <h1>The Ultimate $0 Launch &amp; Download Playbook for Nazmli</h1>
+      <p class="lead">
+        You already know how to build the MSIX and upload to Microsoft Store. This guide covers everything that turns a finished app into thousands of real downloads using <strong>100% free tools, free directories, free package managers, visual storyboards, and ready-to-paste English &amp; Arabic launch templates</strong>.
+      </p>
+
+      <div class="grid-4">
+        <div class="stat-card">
+          <div class="stat-num">$0</div>
+          <div class="stat-label">Total marketing budget required — zero ads, zero paid PR, zero code-signing cost via MS Store + GitHub</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num gold">2x TAM</div>
+          <div class="stat-label">Dual positioning: Muslim productivity users + general Windows Dynamic Island / Pomodoro users</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num">12+</div>
+          <div class="stat-label">Free distribution hubs (MS Store, Winget, Scoop, GitHub, AlternativeTo, Product Hunt, itch.io, MajorGeeks...)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num gold">EN + AR</div>
+          <div class="stat-label">Full bilingual RTL advantage — Arabic Windows productivity has almost zero high-craft competition</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- POSITIONING -->
+    <section id="positioning">
+      <h2>1. Your Unfair Advantage &amp; Dual Positioning</h2>
+      <p class="section-sub">
+        Most solo developers fail because they post one generic link everywhere ("Check out my productivity app"). Nazmli has <strong>three rare hooks</strong> that make people click Install immediately — tailor your pitch by community:
+      </p>
+      <div class="grid-3">
+        <div class="card highlight">
+          <span class="badge">Hook A · Visual Tech Hook</span>
+          <h3 style="margin-top:10px;">"Dynamic Island for Windows"</h3>
+          <p style="font-size:13.5px; color:var(--muted); margin:0;">
+            Works on <code class="inline">r/windowsapps</code>, TikTok, Reels, YouTube Shorts, and Product Hunt. Lead with a 3-second screen recording of the top-docked <strong>Desktop Island</strong> expanding on hover to control Focus &amp; Tasks without switching windows.
+          </p>
+        </div>
+        <div class="card highlight">
+          <span class="badge gold">Hook B · Faith + Focus Niche</span>
+          <h3 style="margin-top:10px;">"Tasks Scheduled Around Prayer Times"</h3>
+          <p style="font-size:13.5px; color:var(--muted); margin:0;">
+            Works on <code class="inline">r/islam</code>, Muslim student groups, Arabic X/TikTok, and Telegram channels. Muslim users struggle with generic apps that break during prayer. Highlight <strong>Smart Prayer Spacing, Adhan with Stop button, Azkar, and Tasbih</strong>.
+          </p>
+        </div>
+        <div class="card highlight">
+          <span class="badge" style="color:var(--cyan); border-color:rgba(56,189,248,.35); background:rgba(56,189,248,.12);">Hook C · Anti-Subscription</span>
+          <h3 style="margin-top:10px;">"100% Free, Local-First, Zero Account"</h3>
+          <p style="font-size:13.5px; color:var(--muted); margin:0;">
+            Works on <code class="inline">AlternativeTo</code>, <code class="inline">r/privacy</code>, and Hacker News. People are exhausted by $10/month Notion/TickTick subscriptions and forced sign-ups. Nazmli runs offline locally with JSON backup/restore and optional AI assistant.
+          </p>
+        </div>
+      </div>
+
+      <div class="callout gold">
+        <strong>SmartScreen Note (Crucial for Windows .exe Downloads):</strong> An unsigned <code class="inline">Nazmli-Setup-1.0.5.exe</code> triggers a Windows Defender SmartScreen warning until enough people download it. Because you already publish the <strong>MSIX on Microsoft Store</strong> (which Microsoft signs automatically for free!), make the <strong>Microsoft Store badge your #1 big green button</strong> on your landing page and README, and keep the GitHub EXE / Winget / Scoop links right below it for power users. That cuts drop-off from SmartScreen warnings by 60%+.
+      </div>
+    </section>
+
+    <!-- VISUAL ECOSYSTEM -->
+    <section id="ecosystem">
+      <h2>2. Visual Map: The $0 Distribution &amp; Download Engine</h2>
+      <p class="section-sub">
+        Don't rely on a single launch day spike. Build this interconnected free flywheel so every video, Reddit thread, and GitHub star keeps feeding Microsoft Store &amp; Winget installs for months.
+      </p>
+      <div class="visual-box">
+        <svg class="diagram" viewBox="0 0 1040 430" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981" />
+            </marker>
+            <marker id="arrowGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#d9b25f" />
+            </marker>
+          </defs>
+
+          <!-- Column Labels -->
+          <text x="125" y="26" fill="#9eb7af" font-size="12" font-weight="700" text-anchor="middle">1. TRAFFIC ENGINES ($0)</text>
+          <text x="415" y="26" fill="#9eb7af" font-size="12" font-weight="700" text-anchor="middle">2. FREE HUB (CONVERSION)</text>
+          <text x="720" y="26" fill="#9eb7af" font-size="12" font-weight="700" text-anchor="middle">3. INSTALL CHANNELS ($0)</text>
+          <text x="955" y="26" fill="#9eb7af" font-size="12" font-weight="700" text-anchor="middle">4. LOOP</text>
+
+          <!-- Traffic boxes -->
+          <rect x="20" y="48" width="210" height="68" rx="12" fill="#122923" stroke="#10b981" stroke-opacity="0.45"/>
+          <text x="36" y="74" fill="#34d399" font-size="13" font-weight="700">Short-Form Video (EN + AR)</text>
+          <text x="36" y="95" fill="#9eb7af" font-size="11.5">TikTok · Reels · YT Shorts (Desktop Island)</text>
+
+          <rect x="20" y="132" width="210" height="68" rx="12" fill="#122923" stroke="#d9b25f" stroke-opacity="0.45"/>
+          <text x="36" y="158" fill="#d9b25f" font-size="13" font-weight="700">Communities &amp; Forums</text>
+          <text x="36" y="179" fill="#9eb7af" font-size="11.5">Reddit · University Discords · Telegram</text>
+
+          <rect x="20" y="216" width="210" height="68" rx="12" fill="#122923" stroke="#38bdf8" stroke-opacity="0.45"/>
+          <text x="36" y="242" fill="#38bdf8" font-size="13" font-weight="700">Launch &amp; Tech Sites</text>
+          <text x="36" y="263" fill="#9eb7af" font-size="11.5">Product Hunt · Hacker News · Dev.to</text>
+
+          <rect x="20" y="300" width="210" height="68" rx="12" fill="#122923" stroke="#10b981" stroke-opacity="0.45"/>
+          <text x="36" y="326" fill="#34d399" font-size="13" font-weight="700">Evergreen Search / SEO</text>
+          <text x="36" y="347" fill="#9eb7af" font-size="11.5">AlternativeTo · SaaSHub · Google</text>
+
+          <!-- Hub -->
+          <rect x="305" y="92" width="220" height="142" rx="16" fill="#0f2f25" stroke="#10b981" stroke-width="2"/>
+          <text x="415" y="122" fill="#ffffff" font-size="15" font-weight="800" text-anchor="middle">Free Landing Page</text>
+          <text x="415" y="143" fill="#34d399" font-size="12" text-anchor="middle">GitHub Pages / Cloudflare Pages</text>
+          <rect x="325" y="160" width="180" height="26" rx="6" fill="rgba(16,185,129,0.2)"/>
+          <text x="415" y="177" fill="#e6f2ee" font-size="11.5" font-weight="700" text-anchor="middle">▶ 15s GIF / Video + Live Web Try</text>
+          <rect x="325" y="194" width="180" height="26" rx="6" fill="rgba(217,178,95,0.2)"/>
+          <text x="415" y="211" fill="#d9b25f" font-size="11.5" font-weight="700" text-anchor="middle">▼ Primary CTA: MS Store / EXE</text>
+
+          <!-- GitHub Releases Box -->
+          <rect x="305" y="264" width="220" height="84" rx="14" fill="#122923" stroke="#9eb7af" stroke-opacity="0.35"/>
+          <text x="415" y="292" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">GitHub Releases (Public)</text>
+          <text x="415" y="312" fill="#9eb7af" font-size="11.5" text-anchor="middle">Hosts Nazmli-Setup-1.0.5.exe ($0)</text>
+          <text x="415" y="330" fill="#34d399" font-size="11" text-anchor="middle">+ SHA256 + Changelog + Source/Issues</text>
+
+          <!-- Install Channels -->
+          <rect x="605" y="54" width="230" height="62" rx="12" fill="#122923" stroke="#10b981" stroke-width="1.6"/>
+          <text x="622" y="80" fill="#34d399" font-size="13.5" font-weight="700">Microsoft Store (MSIX)</text>
+          <text x="622" y="99" fill="#9eb7af" font-size="11.5">Signed · Auto-updates · Zero SmartScreen</text>
+
+          <rect x="605" y="130" width="230" height="62" rx="12" fill="#122923" stroke="#d9b25f" stroke-opacity="0.5"/>
+          <text x="622" y="156" fill="#d9b25f" font-size="13.5" font-weight="700">Winget &amp; Scoop</text>
+          <text x="622" y="175" fill="#9eb7af" font-size="11.5">winget install Nazmli.Nazmli (UniGetUI)</text>
+
+          <rect x="605" y="206" width="230" height="62" rx="12" fill="#122923" stroke="#38bdf8" stroke-opacity="0.5"/>
+          <text x="622" y="232" fill="#38bdf8" font-size="13.5" font-weight="700">Windows Software Portals</text>
+          <text x="622" y="251" fill="#9eb7af" font-size="11.5">MajorGeeks · Softpedia · itch.io · Fosshub</text>
+
+          <rect x="605" y="282" width="230" height="62" rx="12" fill="#122923" stroke="#10b981" stroke-opacity="0.4"/>
+          <text x="622" y="308" fill="#34d399" font-size="13.5" font-weight="700">Instant Web App (PWA)</text>
+          <text x="622" y="327" fill="#9eb7af" font-size="11.5">Try before downloading on Mac/Linux/Mobile</text>
+
+          <!-- Retention/Loop -->
+          <rect x="885" y="110" width="135" height="176" rx="14" fill="#17342c" stroke="#d9b25f" stroke-width="1.5"/>
+          <text x="952" y="142" fill="#d9b25f" font-size="13" font-weight="800" text-anchor="middle">Organic Growth</text>
+          <text x="952" y="170" fill="#e6f2ee" font-size="11.5" text-anchor="middle">★ MS Store Ratings</text>
+          <text x="952" y="196" fill="#e6f2ee" font-size="11.5" text-anchor="middle">★ GitHub Stars</text>
+          <text x="952" y="222" fill="#e6f2ee" font-size="11.5" text-anchor="middle">★ Study Setup Pics</text>
+          <text x="952" y="248" fill="#e6f2ee" font-size="11.5" text-anchor="middle">★ Word of Mouth</text>
+          <text x="952" y="272" fill="#9eb7af" font-size="10.5" text-anchor="middle">Feeds store ranking</text>
+
+          <!-- Arrows -->
+          <line x1="230" y1="82" x2="300" y2="128" stroke="#10b981" stroke-width="2" marker-end="url(#arrow)" />
+          <line x1="230" y1="166" x2="300" y2="164" stroke="#10b981" stroke-width="2" marker-end="url(#arrow)" />
+          <line x1="230" y1="250" x2="300" y2="200" stroke="#10b981" stroke-width="2" marker-end="url(#arrow)" />
+          <line x1="230" y1="334" x2="300" y2="225" stroke="#10b981" stroke-width="2" marker-end="url(#arrow)" />
+
+          <line x1="525" y1="140" x2="598" y2="88" stroke="#10b981" stroke-width="2" marker-end="url(#arrow)" />
+          <line x1="525" y1="175" x2="598" y2="308" stroke="#10b981" stroke-width="2" marker-end="url(#arrow)" />
+          <line x1="525" y1="295" x2="598" y2="164" stroke="#d9b25f" stroke-width="2" marker-end="url(#arrowGold)" />
+          <line x1="525" y1="312" x2="598" y2="238" stroke="#d9b25f" stroke-width="2" marker-end="url(#arrowGold)" />
+
+          <line x1="835" y1="85" x2="880" y2="150" stroke="#d9b25f" stroke-width="2" marker-end="url(#arrowGold)" />
+          <line x1="835" y1="161" x2="880" y2="180" stroke="#d9b25f" stroke-width="2" marker-end="url(#arrowGold)" />
+          <line x1="835" y1="237" x2="880" y2="210" stroke="#d9b25f" stroke-width="2" marker-end="url(#arrowGold)" />
+          <line x1="835" y1="313" x2="880" y2="245" stroke="#d9b25f" stroke-width="2" marker-end="url(#arrowGold)" />
+        </svg>
+        <div class="visual-caption">
+          <span><strong>Golden Rule:</strong> Never post raw EXE download links directly on social media — send people to a clean Landing Page or MS Store listing with visuals.</span>
+          <span>Cost: <strong>$0 across every node</strong></span>
+        </div>
+      </div>
+
+      <!-- Impact vs Effort Visual -->
+      <div class="visual-box">
+        <svg class="diagram" viewBox="0 0 1040 360" xmlns="http://www.w3.org/2000/svg">
+          <rect x="70" y="25" width="930" height="285" rx="12" fill="#0d1f1a" stroke="rgba(230,242,238,0.12)" />
+          <!-- Quadrant shading -->
+          <rect x="70" y="25" width="465" height="142" fill="rgba(16,185,129,0.09)" />
+          <rect x="535" y="25" width="465" height="142" fill="rgba(217,178,95,0.07)" />
+          <!-- Axes -->
+          <line x1="535" y1="25" x2="535" y2="310" stroke="rgba(230,242,238,0.18)" stroke-dasharray="5,5" />
+          <line x1="70" y1="167" x2="1000" y2="167" stroke="rgba(230,242,238,0.18)" stroke-dasharray="5,5" />
+
+          <text x="90" y="48" fill="#34d399" font-size="12" font-weight="800">★ DO FIRST (High Downloads · Low Effort)</text>
+          <text x="555" y="48" fill="#d9b25f" font-size="12" font-weight="800">★ BIG SWINGS (High Downloads · More Prep)</text>
+          <text x="90" y="190" fill="#9eb7af" font-size="11.5" font-weight="700">QUICK WINS (Evergreen Baseline)</text>
+          <text x="555" y="190" fill="#9eb7af" font-size="11.5" font-weight="700">SKIP FOR NOW (Slow ROI)</text>
+
+          <text x="535" y="340" fill="#9eb7af" font-size="12" text-anchor="middle">EFFORT / TIME REQUIRED →</text>
+          <text x="26" y="170" fill="#9eb7af" font-size="12" text-anchor="middle" transform="rotate(-90 26 170)">DOWNLOAD POTENTIAL ↑</text>
+
+          <!-- Dots -->
+          <circle cx="195" cy="82" r="10" fill="#10b981"/><text x="212" y="86" fill="#fff" font-size="12" font-weight="700">MS Store Optimization (Screenshots + AR/EN SEO)</text>
+          <circle cx="165" cy="126" r="9" fill="#10b981"/><text x="182" y="130" fill="#e6f2ee" font-size="12" font-weight="600">Winget Manifest PR + GitHub Releases</text>
+          <circle cx="340" cy="112" r="9" fill="#34d399"/><text x="357" y="116" fill="#fff" font-size="12" font-weight="700">Reddit Targeted Communities</text>
+
+          <circle cx="645" cy="72" r="11" fill="#d9b25f"/><text x="664" y="76" fill="#fff" font-size="12.5" font-weight="700">15-30s TikTok / Reels / Shorts (Island Hook)</text>
+          <circle cx="715" cy="118" r="9" fill="#d9b25f"/><text x="732" y="122" fill="#e6f2ee" font-size="12" font-weight="600">Micro-YouTuber / Muslim Creator DMs</text>
+          <circle cx="835" cy="146" r="8" fill="#38bdf8"/><text x="850" y="150" fill="#e6f2ee" font-size="12">Product Hunt + Show HN</text>
+
+          <circle cx="160" cy="235" r="7" fill="#38bdf8"/><text x="175" y="239" fill="#cbd5e1" font-size="11.5">AlternativeTo + SaaSHub + itch.io</text>
+          <circle cx="185" cy="274" r="7" fill="#38bdf8"/><text x="200" y="278" fill="#cbd5e1" font-size="11.5">MajorGeeks / Softpedia / Scoop</text>
+          <circle cx="355" cy="248" r="7" fill="#34d399"/><text x="370" y="252" fill="#cbd5e1" font-size="11.5">GitHub Pages Landing Site</text>
+
+          <circle cx="725" cy="252" r="6" fill="#64748b"/><text x="740" y="256" fill="#94a3b8" font-size="11.5">Cold press releases / generic AI directories</text>
+        </svg>
+        <div class="visual-caption">
+          <span>Prioritize the top-left quadrant first, then film 3 short videos using the script in Section 5.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHERE TO PUBLISH -->
+    <section id="channels">
+      <h2>3. Every Free Platform to Publish Nazmli (Beyond MS Store)</h2>
+      <p class="section-sub">
+        Every platform below is <strong>100% free to publish</strong>, requires zero paid subscriptions, and brings a different wave of users.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Platform</th>
+              <th>What to Upload / Submit</th>
+              <th>Why It Matters for Downloads</th>
+              <th>Free URL / Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Microsoft Store (MSIX)</strong><br><span class="tag best">#1 Primary</span></td>
+              <td>MSIX package + EN &amp; AR store listings + 6 annotated 16:9 screenshots</td>
+              <td>Microsoft signs MSIX for free (no SmartScreen fear!), handles automatic silent updates, and ranks you on Windows 11 Search for <em>"prayer times", "pomodoro", "islamic planner", "focus timer"</em>.</td>
+              <td>Upload both <strong>English (US)</strong> and <strong>Arabic</strong> metadata inside Partner Center.</td>
+            </tr>
+            <tr>
+              <td><strong>GitHub Releases</strong><br><span class="tag best">Source of Truth</span></td>
+              <td><code class="inline">Nazmli-Setup-1.0.5.exe</code> + <code class="inline">SHA256SUMS.txt</code> + release screenshots</td>
+              <td>Gives you free global CDN file hosting with unlimited bandwidth, version history, bug tracker, and feeds Winget &amp; Scoop automatically.</td>
+              <td><code class="inline">github.com/&lt;you&gt;/nazmli/releases/new</code> (tag <code class="inline">v1.0.5</code>)</td>
+            </tr>
+            <tr>
+              <td><strong>Windows Winget</strong><br><span class="tag fast">High Dev/Student ROI</span></td>
+              <td>3 tiny YAML manifest files pointing to your GitHub Releases EXE + SHA256</td>
+              <td>Makes <code class="inline">winget install Nazmli.Nazmli</code> work in every Windows 11 terminal and puts Nazmli inside popular GUI installers like <strong>UniGetUI / WingetUI</strong>.</td>
+              <td>Fork <code class="inline">github.com/microsoft/winget-pkgs</code> or run <code class="inline">wingetcreate new</code></td>
+            </tr>
+            <tr>
+              <td><strong>Scoop Bucket</strong><br><span class="tag fast">Power Users</span></td>
+              <td>1 JSON manifest in a personal repo (<code class="inline">scoop-nazmli</code>) or <code class="inline">Extras</code></td>
+              <td>Windows developers and CS students discover tools via Scoop search every day.</td>
+              <td>Template included in Section 6</td>
+            </tr>
+            <tr>
+              <td><strong>GitHub Pages / Cloudflare Pages</strong><br><span class="tag best">Landing + Web App</span></td>
+              <td>1-page static website with Download CTA + Privacy Policy + optional web PWA tryout</td>
+              <td>MS Store requires a Privacy Policy URL, and social posts convert 3x better when linked to a clean branded page with GIFs rather than a raw GitHub folder.</td>
+              <td><code class="inline">pages.github.com</code> or <code class="inline">pages.cloudflare.com</code> ($0)</td>
+            </tr>
+            <tr>
+              <td><strong>AlternativeTo + SaaSHub</strong><br><span class="tag seo">Evergreen Google SEO</span></td>
+              <td>Product profile listed as alternative to <em>Forest, TickTick, Notion, PrayerMate, Pomofocus</em></td>
+              <td>People Googling "free offline Pomodoro Windows" or "free PrayerMate alternative PC" land on AlternativeTo every single day for years.</td>
+              <td><code class="inline">alternativeto.net</code> · <code class="inline">saashub.com</code></td>
+            </tr>
+            <tr>
+              <td><strong>itch.io (Tools / Productivity)</strong><br><span class="tag fast">Hidden Gem</span></td>
+              <td>Upload <code class="inline">Nazmli-Setup-1.0.5.exe</code> or web build + 5 screenshots</td>
+              <td>Huge Windows indie audience looking for cozy desktop companions, Pomodoro timers, and aesthetic tools. Custom itch page takes 10 minutes.</td>
+              <td><code class="inline">itch.io/developers</code> (select <em>Tools</em>)</td>
+            </tr>
+            <tr>
+              <td><strong>MajorGeeks &amp; Softpedia</strong><br><span class="tag seo">Windows Trust</span></td>
+              <td>Submit your GitHub Release EXE + official page URL</td>
+              <td>Staff tests clean EXEs for malware and publishes review pages that rank high on Google and build domain trust.</td>
+              <td>Email <code class="inline">tim@majorgeeks.com</code> · Softpedia "Submit Software"</td>
+            </tr>
+            <tr>
+              <td><strong>Product Hunt</strong><br><span class="tag fast">Launch Spike</span></td>
+              <td>Tagline, gallery, 45s demo video, Maker First Comment</td>
+              <td>Generates backlinks, early tech adopters, newsletter pickups, and social proof ("Featured on Product Hunt" badge).</td>
+              <td><code class="inline">producthunt.com/posts/new</code> (Tue–Thu 00:01 PT)</td>
+            </tr>
+            <tr>
+              <td><strong>Hacker News ("Show HN")</strong><br><span class="tag">Technical Audience</span></td>
+              <td>Story about building a native Windows Dynamic Island + exact-millisecond prayer scheduler in Go/Wails + React</td>
+              <td>Even a modest Show HN brings hundreds of developers, bug reports, and GitHub stars. Avoid hype; write like an engineer.</td>
+              <td><code class="inline">news.ycombinator.com/submit</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VISUALS & SCREENSHOT STORYBOARD -->
+    <section id="visuals">
+      <h2>4. Visuals Strategy: Store Screenshots, Conversion Funnel &amp; Free Design Tools</h2>
+      <p class="section-sub">
+        <strong>People do not read store descriptions before scrolling images.</strong> Most users decide whether to install in the <em>first 2 screenshots</em>. Never upload plain raw screenshots alone — add a 4-6 word benefit headline above each one using a free editor!
+      </p>
+
+      <!-- Conversion Funnel Visual -->
+      <div class="visual-box">
+        <svg class="diagram" viewBox="0 0 1040 215" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0 1 L10 5 L0 9 z" fill="#34d399"/>
+            </marker>
+          </defs>
+          <rect x="20" y="34" width="175" height="130" rx="14" fill="#122923" stroke="#10b981"/>
+          <text x="107" y="64" fill="#34d399" font-size="12" font-weight="800" text-anchor="middle">1. IMPRESSION</text>
+          <text x="107" y="90" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">Thumb-Stopping Visual</text>
+          <text x="107" y="114" fill="#9eb7af" font-size="11" text-anchor="middle">3s Island hover clip or</text>
+          <text x="107" y="130" fill="#9eb7af" font-size="11" text-anchor="middle">bold EN/AR headline</text>
+          <text x="107" y="152" fill="#d9b25f" font-size="11" font-weight="700" text-anchor="middle">Goal: Stop scrolling</text>
+
+          <line x1="198" y1="99" x2="226" y2="99" stroke="#34d399" stroke-width="2" marker-end="url(#arr)"/>
+
+          <rect x="232" y="34" width="175" height="130" rx="14" fill="#122923" stroke="#10b981"/>
+          <text x="319" y="64" fill="#34d399" font-size="12" font-weight="800" text-anchor="middle">2. STORE / LANDING</text>
+          <text x="319" y="90" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">6 Benefit Screenshots</text>
+          <text x="319" y="114" fill="#9eb7af" font-size="11" text-anchor="middle">Hero caption + "Free,</text>
+          <text x="319" y="130" fill="#9eb7af" font-size="11" text-anchor="middle">Offline, Zero Ads"</text>
+          <text x="319" y="152" fill="#d9b25f" font-size="11" font-weight="700" text-anchor="middle">Goal: 25%+ click Get</text>
+
+          <line x1="410" y1="99" x2="438" y2="99" stroke="#34d399" stroke-width="2" marker-end="url(#arr)"/>
+
+          <rect x="444" y="34" width="175" height="130" rx="14" fill="#122923" stroke="#d9b25f"/>
+          <text x="531" y="64" fill="#d9b25f" font-size="12" font-weight="800" text-anchor="middle">3. TRUST &amp; INSTALL</text>
+          <text x="531" y="90" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">Zero Friction</text>
+          <text x="531" y="114" fill="#9eb7af" font-size="11" text-anchor="middle">Signed MS Store MSIX</text>
+          <text x="531" y="130" fill="#9eb7af" font-size="11" text-anchor="middle">+ Winget + SHA-256</text>
+          <text x="531" y="152" fill="#34d399" font-size="11" font-weight="700" text-anchor="middle">Goal: No scary popups</text>
+
+          <line x1="622" y1="99" x2="650" y2="99" stroke="#34d399" stroke-width="2" marker-end="url(#arr)"/>
+
+          <rect x="656" y="34" width="175" height="130" rx="14" fill="#122923" stroke="#10b981"/>
+          <text x="743" y="64" fill="#34d399" font-size="12" font-weight="800" text-anchor="middle">4. FIRST 60 SECONDS</text>
+          <text x="743" y="90" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">Instant Aha Moment</text>
+          <text x="743" y="114" fill="#9eb7af" font-size="11" text-anchor="middle">First-run setup -></text>
+          <text x="743" y="130" fill="#9eb7af" font-size="11" text-anchor="middle">Island + Prayer clock</text>
+          <text x="743" y="152" fill="#d9b25f" font-size="11" font-weight="700" text-anchor="middle">Goal: Keep in Tray</text>
+
+          <line x1="834" y1="99" x2="862" y2="99" stroke="#34d399" stroke-width="2" marker-end="url(#arr)"/>
+
+          <rect x="868" y="34" width="152" height="130" rx="14" fill="#17342c" stroke="#d9b25f" stroke-width="1.6"/>
+          <text x="944" y="64" fill="#d9b25f" font-size="12" font-weight="800" text-anchor="middle">5. SHARE &amp; RATE</text>
+          <text x="944" y="90" fill="#fff" font-size="13" font-weight="700" text-anchor="middle">Compounding</text>
+          <text x="944" y="114" fill="#9eb7af" font-size="11" text-anchor="middle">Ask friends for honest</text>
+          <text x="944" y="130" fill="#9eb7af" font-size="11" text-anchor="middle">5-star MS Store reviews</text>
+          <text x="944" y="152" fill="#34d399" font-size="11" font-weight="700" text-anchor="middle">Goal: First 10 reviews</text>
+        </svg>
+      </div>
+
+      <h3>Recommended 6-Screenshot Gallery Order (Using Your Existing <code class="inline">/screenshots</code>)</h3>
+      <p class="section-sub">
+        You already have screenshots in <code class="inline">/screenshots/</code>. Put them in this exact persuasive order and add the suggested headline banner above each frame using free tools below.
+      </p>
+
+      <div class="grid-3">
+        <div class="shot-card">
+          <div class="shot-banner"><span>Slide #1 · Hero Overview</span><span>01-home.png</span></div>
+          <div class="shot-img-wrap">
+            <img src="./screenshots/01-home.png" alt="Nazmli Home Dashboard" onerror="this.style.opacity='.2'" />
+            <div class="shot-overlay-caption">
+              <strong>EN: "Your Calm Desktop Workspace — Built for Focus &amp; Prayer"</strong>
+              <span>AR: "مساحة عمل هادئة للتركيز والمهام ومواقيت الصلاة"</span>
+            </div>
+          </div>
+          <div class="shot-body">Also capture a zoomed crop showing the <strong>Windows Desktop Island</strong> docked at the top of your screen — that visual alone wins clicks on Product Hunt and MS Store.</div>
+        </div>
+
+        <div class="shot-card">
+          <div class="shot-banner"><span>Slide #2 · Daily Flow</span><span>02-today.png</span></div>
+          <div class="shot-img-wrap">
+            <img src="./screenshots/02-today.png" alt="Nazmli Today View" onerror="this.style.opacity='.2'" />
+            <div class="shot-overlay-caption">
+              <strong>EN: "See Today's Tasks &amp; Prayer Times on One Timeline"</strong>
+              <span>AR: "مهامك ومواقيت صلاتك في مسار يومي واحد"</span>
+            </div>
+          </div>
+          <div class="shot-body">Highlights exact prayer spacing, today's queue, and clean visual balance without clutter.</div>
+        </div>
+
+        <div class="shot-card">
+          <div class="shot-banner"><span>Slide #3 · Smart Planner</span><span>03-planner.png</span></div>
+          <div class="shot-img-wrap">
+            <img src="./screenshots/03-planner.png" alt="Nazmli Planner and Assistant" onerror="this.style.opacity='.2'" />
+            <div class="shot-overlay-caption">
+              <strong>EN: "Type Naturally in English or Arabic to Plan Your Week"</strong>
+              <span>AR: "رتّب أسبوعك بأوامر طبيعية بالعربية أو الإنجليزية"</span>
+            </div>
+          </div>
+          <div class="shot-body">Show a chat example in the assistant like <em>"Schedule study 1h after Asr"</em> so users grasp the magic instantly.</div>
+        </div>
+
+        <div class="shot-card">
+          <div class="shot-banner"><span>Slide #4 · Deep Focus</span><span>05-focus.png</span></div>
+          <div class="shot-img-wrap">
+            <img src="./screenshots/05-focus.png" alt="Nazmli Focus Timer" onerror="this.style.opacity='.2'" />
+            <div class="shot-overlay-caption">
+              <strong>EN: "Pomodoro Focus + Soft Non-Stealing Floating Alerts"</strong>
+              <span>AR: "مؤقت بومودورو وتنبيهات أنيقة لا تقاطع عملك"</span>
+            </div>
+          </div>
+          <div class="shot-body">Mention in the sub-caption that alerts never steal keyboard focus and Adhan includes an instant Stop button.</div>
+        </div>
+
+        <div class="shot-card">
+          <div class="shot-banner"><span>Slide #5 · Habits &amp; Stats</span><span>06-habits.png</span></div>
+          <div class="shot-img-wrap">
+            <img src="./screenshots/06-habits.png" alt="Nazmli Habits View" onerror="this.style.opacity='.2'" />
+            <div class="shot-overlay-caption">
+              <strong>EN: "Track Daily Habits, Streaks, Tasbih &amp; Badges"</strong>
+              <span>AR: "تابع عاداتك اليومية وسلاسل الإنجاز والتسبيح"</span>
+            </div>
+          </div>
+          <div class="shot-body">Pair with <code class="inline">07-analytics.png</code> to show weekly focus charts and steady progress XP.</div>
+        </div>
+
+        <div class="shot-card">
+          <div class="shot-banner"><span>Slide #6 · Themes &amp; Privacy</span><span>08-preferences.png</span></div>
+          <div class="shot-img-wrap">
+            <img src="./screenshots/08-preferences.png" alt="Nazmli Preferences View" onerror="this.style.opacity='.2'" />
+            <div class="shot-overlay-caption">
+              <strong>EN: "100% Local Privacy · Toggle Islamic Mode Anytime"</strong>
+              <span>AR: "خصوصية محلية كاملة · تحكم كامل بالثيمات والأذكار"</span>
+            </div>
+          </div>
+          <div class="shot-body">Reassures both privacy-focused users and non-Muslim productivity users that everything is customizable and offline-ready.</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:18px;">
+        <h3>100% Free Tools to Polish Screenshots, GIFs &amp; Promo Videos</h3>
+        <div class="grid-3" style="margin-top:10px;">
+          <div>
+            <strong>Mockups &amp; Store Frames ($0)</strong>
+            <ul class="clean">
+              <li><code class="inline">Shots.so</code> — Best free browser mockup generator for gradient backgrounds, rounded shadows, and 16:9 MS Store/Product Hunt frames.</li>
+              <li><code class="inline">Canva Free</code> — Add bold 16:9 headline text above your <code class="inline">Shots.so</code> exports (export 1920x1080 PNG).</li>
+            </ul>
+          </div>
+          <div>
+            <strong>GIFs &amp; Captures ($0)</strong>
+            <ul class="clean">
+              <li><code class="inline">ScreenToGif</code> (free open-source Windows app) — Record a crisp 8-second loop of the <strong>Desktop Island hovering open</strong> for GitHub README &amp; Product Hunt.</li>
+              <li><code class="inline">ShareX</code> — Pixel-clean Windows screenshots &amp; quick crops.</li>
+            </ul>
+          </div>
+          <div>
+            <strong>Video Editing &amp; Captions ($0)</strong>
+            <ul class="clean">
+              <li><code class="inline">OBS Studio</code> — Lossless 1080p60 desktop capture (show Island + App + Floating Popup).</li>
+              <li><code class="inline">Microsoft Clipchamp</code> (built into Windows 11) or <code class="inline">CapCut Desktop Free</code> — Auto-captions + 9:16 vertical crop.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHORT FORM VIDEO SCRIPT -->
+    <section id="video">
+      <h2>5. Visual Storyboard: The 30-Second Viral Video Blueprint</h2>
+      <p class="section-sub">
+        One good 25-second video on TikTok, Instagram Reels, or YouTube Shorts routinely drives more downloads than 10 text posts combined. Film your actual monitor/screen with OBS + fast cuts following this exact timing:
+      </p>
+
+      <div class="visual-box">
+        <svg class="diagram" viewBox="0 0 1040 240" xmlns="http://www.w3.org/2000/svg">
+          <!-- Timeline bar -->
+          <rect x="20" y="32" width="145" height="160" rx="12" fill="#17342c" stroke="#34d399" stroke-width="2"/>
+          <text x="34" y="56" fill="#34d399" font-size="12" font-weight="800">0:00 – 0:03</text>
+          <text x="34" y="78" fill="#fff" font-size="13.5" font-weight="700">THE HOOK</text>
+          <text x="34" y="102" fill="#e6f2ee" font-size="11.5">Zoom in on top of</text>
+          <text x="34" y="118" fill="#e6f2ee" font-size="11.5">Windows screen -></text>
+          <text x="34" y="134" fill="#d9b25f" font-size="11.5" font-weight="700">Island expands!</text>
+          <text x="34" y="164" fill="#9eb7af" font-size="10.5">"I gave Windows a</text>
+          <text x="34" y="178" fill="#9eb7af" font-size="10.5">productivity Island..."</text>
+
+          <rect x="178" y="32" width="215" height="160" rx="12" fill="#122923" stroke="rgba(230,242,238,0.2)"/>
+          <text x="194" y="56" fill="#d9b25f" font-size="12" font-weight="800">0:03 – 0:10</text>
+          <text x="194" y="78" fill="#fff" font-size="13.5" font-weight="700">THE PAIN + SOLUTION</text>
+          <text x="194" y="102" fill="#e6f2ee" font-size="11.5">Show bloated paid apps vs.</text>
+          <text x="194" y="118" fill="#e6f2ee" font-size="11.5">opening Nazmli cleanly.</text>
+          <text x="194" y="142" fill="#9eb7af" font-size="11">"No subscriptions, no</text>
+          <text x="194" y="158" fill="#9eb7af" font-size="11">account, works offline,</text>
+          <text x="194" y="174" fill="#9eb7af" font-size="11">lightweight native desktop."</text>
+
+          <rect x="406" y="32" width="380" height="160" rx="12" fill="#122923" stroke="#10b981"/>
+          <text x="422" y="56" fill="#34d399" font-size="12" font-weight="800">0:10 – 0:23</text>
+          <text x="422" y="78" fill="#fff" font-size="13.5" font-weight="700">3 FAST WOW MOMENTS (Cut every 3s)</text>
+          <text x="422" y="104" fill="#e6f2ee" font-size="11.5">1. Type: "Study math 1h after Asr" -> auto-schedules cleanly</text>
+          <text x="422" y="128" fill="#e6f2ee" font-size="11.5">2. Trigger Floating Prayer / Focus Popup (no focus stealing + Stop button)</text>
+          <text x="422" y="152" fill="#e6f2ee" font-size="11.5">3. Flip Theme + Language to Arabic RTL in 1 click</text>
+          <text x="422" y="176" fill="#d9b25f" font-size="11">Text on screen: "100% Free · EN + AR · Windows"</text>
+
+          <rect x="799" y="32" width="221" height="160" rx="12" fill="#17342c" stroke="#d9b25f" stroke-width="2"/>
+          <text x="815" y="56" fill="#d9b25f" font-size="12" font-weight="800">0:23 – 0:30</text>
+          <text x="815" y="78" fill="#fff" font-size="13.5" font-weight="700">CLEAR CTA</text>
+          <text x="815" y="104" fill="#e6f2ee" font-size="11.5">Show MS Store "Get" click</text>
+          <text x="815" y="122" fill="#e6f2ee" font-size="11.5">+ big text overlay:</text>
+          <text x="815" y="148" fill="#34d399" font-size="12" font-weight="700">"Search Nazmli on</text>
+          <text x="815" y="164" fill="#34d399" font-size="12" font-weight="700">Microsoft Store (Free)"</text>
+          <text x="815" y="182" fill="#9eb7af" font-size="10.5">+ Link in bio / pinned comment</text>
+        </svg>
+      </div>
+    </section>
+
+    <!-- FREE COPY-PASTE TEMPLATES -->
+    <section id="templates">
+      <h2>6. Copy-Paste Free Launch Templates (EN + AR)</h2>
+      <p class="section-sub">
+        Click any tab below and hit <strong>Copy</strong>. Replace placeholders in <code class="inline">[BRACKETS]</code> (like your GitHub username or Microsoft Store link) and post right away.
+      </p>
+
+      <div class="tab-bar" role="tablist">
+        <button class="tab-btn active" data-tab="t-store">MS Store (EN + AR)</button>
+        <button class="tab-btn" data-tab="t-github">GitHub README + Release</button>
+        <button class="tab-btn" data-tab="t-winget">Winget &amp; Scoop Manifests</button>
+        <button class="tab-btn" data-tab="t-reddit">Reddit Launch Posts</button>
+        <button class="tab-btn" data-tab="t-arabic">Arabic Social Posts</button>
+        <button class="tab-btn" data-tab="t-ph">Product Hunt &amp; HN</button>
+        <button class="tab-btn" data-tab="t-video">Video Scripts &amp; Outreach</button>
+        <button class="tab-btn" data-tab="t-landing">Free Landing + Privacy HTML</button>
+      </div>
+
+      <!-- TAB 1: MS STORE -->
+      <div class="template-panel active" id="t-store">
+        <div class="code-card">
+          <div class="code-head">
+            <span>Microsoft Store — English (US) Listing + High-Traffic Search Keywords</span>
+            <button class="copy-btn" data-copy="ms-en">Copy</button>
+          </div>
+          <pre id="ms-en">TITLE:
+Nazmli — Focus, Tasks &amp; Prayer Workspace
+
+SHORT DESCRIPTION (100 chars max):
+Calm desktop planner with Pomodoro focus, Windows Desktop Island, habits, and prayer times.
+
+FULL DESCRIPTION:
+Nazmli is a fast, distraction-free desktop productivity workspace designed to help you organize your day with clarity, rhythm, and zero subscriptions.
+
+Whether you want your schedule built around daily prayer times or prefer a clean, streamlined task and Pomodoro companion (Islamic features can be toggled off anytime in Preferences), Nazmli keeps everything local, private, and instant.
+
+KEY FEATURES:
+• Windows Desktop Island — An optional top-screen pill that expands smoothly on hover so you can check your next task, Pomodoro timer, habits, tasbih, or prayer countdown without leaving your work.
+• Smart Day Timeline &amp; Planner — Schedule timed tasks, flexible queues, subtasks, priorities, and recurring routines.
+• Built-In Bilingual Assistant — Type naturally in English or Arabic ("add study physics tomorrow 5pm 45m", "plan my day") to manage tasks fast.
+• Pomodoro &amp; Non-Intrusive Floating Alerts — Soft, custom floating notifications alert you cleanly without stealing keyboard focus from typing or coding.
+• Prayer Times, Pre-Prayer &amp; Adhan (Optional) — Accurate prayer calculations, custom or built-in Adhan audio with a one-click Stop button, Ayah/Azkar reminders, and Tasbih counter.
+• Habits, Streaks &amp; Focus Analytics — Track weekly completion consistency, focus minutes, and steady progress badges.
+• 100% Private &amp; Offline-First — No mandatory login, no ads, and easy one-click JSON backup and restore.
+• Full English &amp; Arabic (RTL) Support — Instant language switching and custom emerald/gold/dark/light themes.
+
+WHAT'S NEW IN v1.0.5:
+• Improved Windows Desktop Island smoothness and appearance
+• Prayer notifications now include an instant Stop Sound action for longer Adhan audio
+• Smarter, faster bilingual planner assistant
+• Refined Arabic phrasing and layout polish across every screen
+
+SEARCH KEYWORDS (max 7 in Partner Center):
+pomodoro timer, productivity planner, prayer times adhan, task manager, focus timer, habit tracker, dynamic island</pre>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span>Microsoft Store — Arabic (العربية) Listing</span>
+            <button class="copy-btn" data-copy="ms-ar">Copy</button>
+          </div>
+          <pre id="ms-ar" class="rtl">اسم التطبيق:
+نظملي — المهام والتركيز ومواقيت الصلاة
+
+الوصف المختصر:
+مساحة عمل هادئة لسطح المكتب: مهام يومية، مؤقت تركيز، جزيرة علوية، وعادات ومواقيت الصلاة.
+
+الوصف الكامل:
+نظملي هو تطبيق إنتاجية هادئ وسريع لسطح المكتب صُمم ليساعدك على تنظيم يومك بوضوح وانسيابية — مجاناً بالكامل وبدون إعلانات أو اشتراكات.
+
+يمكنك استخدام نظملي كمنظم يومي متكامل بمواقيت الصلاة والأذان والأذكار، أو تعطيل الوضع الإسلامي في أي وقت لاستخدامه كمساحة عمل ومؤقت بومودورو أنيق وبسيط.
+
+أبرز المميزات:
+• جزيرة سطح المكتب (Desktop Island): شريط علوي أنيق يطفو أعلى الشاشة ويتوسع عند التمرير لتتابع مهمتك القادمة، مؤقت التركيز، العادات، أو الصلاة القادمة دون مغادرة عملك.
+• مخطط اليوم والجدول الزمني: إدارة المهام، الخطوات الفرعية، الأولويات، والمهام المتكررة بسهولة.
+• مساعد ذكي بالعربية والإنجليزية: اكتب بأسلوب طبيعي مثل «أضف مذاكرة بعد العصر ٤٥ دقيقة» أو «رتب يومي».
+• مؤقت تركيز وتنبيهات غير مزعجة: إشعارات عائمة لطيفة لا تسرق تركيز لوحة المفاتيح أثناء الكتابة أو الدراسة.
+• مواقيت الصلاة والأذان والأذكار (اختياري): تنبيهات قبل الصلاة، أذان مع زر إيقاف فوري للصوت، أذكار الصباح والمساء، ومسبحة إلكترونية.
+• العادات والإحصائيات: تتبع سلاسل الالتزام الأسبوعية وساعات التركيز والإنجاز اليومي.
+• خصوصية كاملة وبدون تسجيل دخول: بياناتك محفوظة محلياً على جهازك مع نسخة احتياطية بضغطة زر.
+• دعم أصيل للغتين العربية والإنجليزية مع ثيمات داكنة وفاتحة مريحة للعين.
+
+الجديد في الإصدار 1.0.5:
+• تحسين سلاسة ومظهر الجزيرة العلوية على ويندوز
+• إضافة زر لإيقاف صوت الأذان مباشرة من إشعار الصلاة
+• تحسين دقة واستجابة المساعد الشخصي
+• صقل كامل للنصوص العربية وإزالة التعابير الحرفية
+
+كلمات البحث المقترحة:
+منظم مهام، مواقيت الصلاة، بومودورو، أذان للكمبيوتر، متابعة العادات، التركيز، أذكار</pre>
+        </div>
+      </div>
+
+      <!-- TAB 2: GITHUB -->
+      <div class="template-panel" id="t-github">
+        <div class="code-card">
+          <div class="code-head">
+            <span>GitHub Repository README.md Template</span>
+            <button class="copy-btn" data-copy="gh-readme">Copy</button>
+          </div>
+          <pre id="gh-readme">&lt;div align="center"&gt;
+  &lt;img src="./public/assets/nazmli-icon.png" width="84" alt="Nazmli icon" /&gt;
+  &lt;h1&gt;Nazmli · نظملي&lt;/h1&gt;
+  &lt;p&gt;&lt;strong&gt;Calm, local-first productivity workspace for Windows &amp;amp; Web — Tasks, Pomodoro, Habits, Desktop Island, and optional Prayer Times.&lt;/strong&gt;&lt;/p&gt;
+  &lt;p&gt;
+    &lt;a href="[YOUR_MS_STORE_URL]"&gt;&lt;img src="https://img.shields.io/badge/Microsoft_Store-Free_Download-10B981?style=for-the-badge&amp;logo=windows" alt="Microsoft Store" /&gt;&lt;/a&gt;
+    &lt;a href="https://github.com/[USER]/[REPO]/releases/latest"&gt;&lt;img src="https://img.shields.io/badge/Windows_Installer-.exe-D9B25F?style=for-the-badge" alt="Download EXE" /&gt;&lt;/a&gt;
+    &lt;a href="[YOUR_LIVE_WEB_URL]"&gt;&lt;img src="https://img.shields.io/badge/Try_Online-Web_App-38BDF8?style=for-the-badge" alt="Web App" /&gt;&lt;/a&gt;
+  &lt;/p&gt;
+&lt;/div&gt;
+
+&lt;p align="center"&gt;
+  &lt;img src="./screenshots/01-home.png" width="820" alt="Nazmli Home Screenshot" /&gt;
+&lt;/p&gt;
+
+## Why Nazmli?
+- **No subscriptions, no login, no telemetry** — your tasks, habits, and focus sessions stay on your device.
+- **Windows Desktop Island** — sleek top-screen floating pill showing Focus timer, Up Next task, Habits, Tasbih, and Prayer countdown.
+- **Non-intrusive floating popups** — alerts float cleanly without stealing keyboard focus (`WS_EX_NOACTIVATE`).
+- **Prayer-aware scheduling (toggleable)** — automatic prayer spacing, pre-prayer reminders, custom/built-in Adhan with instant Stop button, Ayah &amp; Azkar nudges.
+- **Bilingual (English &amp; Arabic RTL)** — complete UI and natural-language planner assistant in both languages.
+
+## Install Free (Windows 10 / 11)
+1. **Microsoft Store (Recommended — Microsoft-signed, auto-updates):** [Download from Microsoft Store]([YOUR_MS_STORE_URL])
+2. **Winget:**
+   ```powershell
+   winget install Nazmli.Nazmli
+   ```
+3. **Direct Installer:** Download `Nazmli-Setup-1.0.5.exe` from the [Latest Release](https://github.com/[USER]/[REPO]/releases/latest).
+
+## Screenshots
+| Today &amp; Timeline | Planner &amp; Assistant | Focus &amp; Habits |
+|---|---|---|
+| ![Today](./screenshots/02-today.png) | ![Planner](./screenshots/03-planner.png) | ![Focus](./screenshots/05-focus.png) |</pre>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span>GitHub Release v1.0.5 Notes + PowerShell SHA-256 Command</span>
+            <button class="copy-btn" data-copy="gh-rel">Copy</button>
+          </div>
+          <pre id="gh-rel"># Generate SHA-256 hash on Windows before uploading to GitHub Releases:
+Get-FileHash .\desktop\build\installer\Nazmli-Setup-1.0.5.exe -Algorithm SHA256
+
+--- COPY BELOW INTO GITHUB RELEASE DESCRIPTION ---
+
+## Nazmli v1.0.5 — Public Release
+
+**Install options (100% Free):**
+- **Recommended:** [Get Nazmli on Microsoft Store]([YOUR_MS_STORE_URL]) (signed MSIX, zero SmartScreen prompt, automatic updates)
+- **Standalone Installer:** Download `Nazmli-Setup-1.0.5.exe` below (per-user install, no admin rights needed)
+
+### Highlights in v1.0.5
+- **Desktop Island Polish:** Smoother hover expansion, balanced visual edges, and customizable collapsed pill.
+- **Prayer Alert Audio Control:** Prayer notifications let you stop long Adhan audio immediately.
+- **Smarter Bilingual Assistant:** Improved English &amp; Arabic planning assistance, instant handling for obvious commands, and spam protection.
+- **Arabic Copy Overhaul:** Clean, natural Arabic phrasing across every tab, notification, and modal.
+
+### Checksum (SHA-256)
+```
+[PASTE_SHA256_HASH_HERE]  Nazmli-Setup-1.0.5.exe
+```</pre>
+        </div>
+      </div>
+
+      <!-- TAB 3: WINGET & SCOOP -->
+      <div class="template-panel" id="t-winget">
+        <div class="code-card">
+          <div class="code-head">
+            <span>Winget Manifest Submission Steps (Free via github.com/microsoft/winget-pkgs)</span>
+            <button class="copy-btn" data-copy="winget-yaml">Copy</button>
+          </div>
+          <pre id="winget-yaml"># Easiest $0 automated way on Windows:
+winget install Microsoft.WingetCreate
+wingetcreate new https://github.com/[USER]/[REPO]/releases/download/v1.0.5/Nazmli-Setup-1.0.5.exe
+
+# Or manually submit 3 files under manifests/n/Nazmli/Nazmli/1.0.5/:
+
+# 1) Nazmli.Nazmli.yaml
+PackageIdentifier: Nazmli.Nazmli
+PackageVersion: 1.0.5
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.6.0
+
+# 2) Nazmli.Nazmli.installer.yaml
+PackageIdentifier: Nazmli.Nazmli
+PackageVersion: 1.0.5
+InstallerType: inno
+Scope: user
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/[USER]/[REPO]/releases/download/v1.0.5/Nazmli-Setup-1.0.5.exe
+    InstallerSha256: [PASTE_UPPERCASE_SHA256_HERE]
+ManifestType: installer
+ManifestVersion: 1.6.0
+
+# 3) Nazmli.Nazmli.locale.en-US.yaml
+PackageIdentifier: Nazmli.Nazmli
+PackageVersion: 1.0.5
+PackageLocale: en-US
+Publisher: Nazmli
+PackageName: Nazmli
+PackageUrl: https://github.com/[USER]/[REPO]
+License: MIT
+ShortDescription: Calm, local-first productivity workspace with Pomodoro focus, Windows Desktop Island, habits, and optional prayer times.
+Tags:
+  - productivity
+  - pomodoro
+  - tasks
+  - habits
+  - islamic
+  - prayer-times
+  - focus
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0</pre>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span>Scoop Bucket Manifest (bucket/nazmli.json)</span>
+            <button class="copy-btn" data-copy="scoop-json">Copy</button>
+          </div>
+          <pre id="scoop-json">{
+  "version": "1.0.5",
+  "description": "Calm desktop productivity workspace with Pomodoro focus, Desktop Island, habits, and optional prayer times.",
+  "homepage": "https://github.com/[USER]/[REPO]",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/[USER]/[REPO]/releases/download/v1.0.5/Nazmli-Setup-1.0.5.exe",
+      "hash": "[PASTE_LOWERCASE_SHA256_HERE]"
+    }
+  },
+  "innosetup": true,
+  "shortcuts": [
+    [
+      "nazmli-desktop.exe",
+      "Nazmli"
+    ]
+  ],
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/[USER]/[REPO]/releases/download/v$version/Nazmli-Setup-$version.exe"
+      }
+    }
+  }
+}</pre>
+        </div>
+      </div>
+
+      <!-- TAB 4: REDDIT -->
+      <div class="template-panel" id="t-reddit">
+        <div class="callout">
+          <strong>Reddit Rule:</strong> Never post the exact same ad copy everywhere. Upload a <strong>15-second screen recording or screenshot directly into the Reddit post</strong> (native media gets 4–8x more clicks than bare links), then put your MS Store + GitHub links in the first comment or body!
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span>r/windowsapps &amp; r/SideProject — Focus on Desktop Island + Free/No-Sub</span>
+            <button class="copy-btn" data-copy="red-win">Copy</button>
+          </div>
+          <pre id="red-win">TITLE:
+I built a free, local-first Windows productivity app with a Dynamic Island &amp; non-intrusive floating alerts (Nazmli)
+
+BODY (attach a short screen clip or screenshot!):
+Hey everyone! I got tired of heavy Electron apps charging monthly subscriptions just to track tasks, habits, and a Pomodoro timer — so I built Nazmli (React + TypeScript wrapped in lightweight Go/Wails v2 using WebView2).
+
+What makes it different:
+- **Top-screen Desktop Island**: Hovers/docks smoothly at the top of your monitor so you can start focus timers, see your next task, or check habits without alt-tabbing.
+- **Zero focus-stealing popups**: Floating notifications don't hijack your keyboard while you're typing or coding.
+- **100% local &amp; free**: No accounts, no tracking, easy JSON backup/restore.
+- **Bilingual (EN + AR RTL)** + an optional Islamic mode (prayer-time scheduling, Adhan audio, Azkar) that can be completely toggled off in one click if you just want a clean focus workspace.
+
+Links (100% free):
+- Microsoft Store (recommended, Microsoft-signed MSIX): [YOUR_MS_STORE_URL]
+- GitHub / EXE / Try Web version: [YOUR_LANDING_OR_GITHUB_URL]
+
+Would love honest feedback on the Desktop Island UX and anything you'd want added next!</pre>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span>r/islam, r/MuslimLounge &amp; r/muslimtechnet — Story-First Faith + Focus Framing</span>
+            <button class="copy-btn" data-copy="red-mus">Copy</button>
+          </div>
+          <pre id="red-mus">TITLE:
+Salam! I built a completely free Windows &amp; web app to organize study/work around Salah times without ads (Nazmli)
+
+BODY (attach a screenshot of Today View or Desktop Island!):
+Assalamu alaikum everyone,
+
+I kept struggling with normal productivity apps because none of them respect prayer times — tasks constantly collided with Salah, and most Islamic apps on desktop either had ads or felt outdated. So I built **Nazmli (نظملي)** as a free, ad-free desktop companion.
+
+What's inside:
+- **Schedule around Salah**: Shows prayer times alongside your daily tasks, plus a Desktop Island pill at the top of Windows showing your next prayer or focus session.
+- **Adhan &amp; Pre-Prayer Alerts**: Built-in or custom Adhan audio with an instant Stop button right on the popup, plus post-prayer Azkar, Ayah/Duaa reminders, and a Tasbih counter.
+- **Pomodoro + Habits + Streaks**: Study/work timer, habit tracker, and daily progress without clutter.
+- **Bilingual English &amp; Arabic**: Full RTL Arabic support + a planner assistant you can ask in English or Arabic ("add revise Quran after Fajr 30m").
+- **100% free, offline-first, no account needed.**
+
+You can get it free on the Microsoft Store here: [YOUR_MS_STORE_URL]
+(Or try it in your browser / download from GitHub: [YOUR_LINK])
+
+Hope it benefits students and anyone trying to stay organized around their prayers. Any dua or feedback means a lot!</pre>
+        </div>
+      </div>
+
+      <!-- TAB 5: ARABIC SOCIAL -->
+      <div class="template-panel" id="t-arabic">
+        <div class="code-card">
+          <div class="code-head">
+            <span>بوست إطلاق عربي (X / تويتر، فيسبوك، لينكدإن، جروبات الجامعات وتليجرام)</span>
+            <button class="copy-btn" data-copy="ar-post">Copy</button>
+          </div>
+          <pre id="ar-post" class="rtl">طوّرت تطبيق «نظملي» لسطح المكتب — مجاني بالكامل وبدون إعلانات أو اشتراكات، يجمع بين تنظيم المهام والدراسة ومؤقت التركيز (بومودورو) ومواقيت الصلاة في مكان واحد هادئ. ✨
+
+أهم ما يميزه على ويندوز:
+• جزيرة علوية أنيقة أعلى الشاشة (Desktop Island) تتابع منها مهمتك القادمة أو المؤقت أو وقت الصلاة بلمحة واحدة.
+• جدولة حول أوقات الصلاة مع تنبيهات لطيفة لا تقطع كتابتك، وإمكانية تشغيل الأذان أو إيقافه بضغطة زر.
+• مساعد تخطيط بالعربية والإنجليزية: اكتب له مثلاً «أضف مذاكرة ساعة بعد العصر» أو اسأله كيف تنظم يومك.
+• متابعة العادات اليومية، الأذكار، المسبحة، والإحصائيات — وكل بياناتك محفوظة على جهازك فقط بدون تسجيل حساب.
+
+التحميل مجاناً من متجر مايكروسوفت (MS Store):
+[YOUR_MS_STORE_URL]
+
+أو التجربة / التحميل المباشر:
+[YOUR_LINK]
+
+إذا أعجبك التطبيق شاركه مع أصدقائك في الدراسة والعمل، ورأيكم يهمني لتطويره للأفضل 🤍</pre>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span>ثريد X (تويتر) مختصر وسريع الانتشار بالعربية</span>
+            <button class="copy-btn" data-copy="ar-thread">Copy</button>
+          </div>
+          <pre id="ar-thread" class="rtl">1/ معظم تطبيقات المهام لا تحترم مواقيت الصلاة، وتطبيقات الأذان على الكمبيوتر شكلها قديم أو مليئة بالإعلانات.
+لهذا صنعت «نظملي» — مساحة عمل مجانية لسطح المكتب والويب تجمع الإنتاجية والصلاة بتصميم هادئ. 🧵👇 (أرفق فيديو 20 ثانية للجزيرة العلوية)
+
+2/ الميزة المفضلة عندي: الجزيرة العلوية على ويندوز!
+تقوم بتصغير نفسها في أعلى الشاشة، وبمجرد تمرير الماوس تعرض لك المؤقت أو المهمة القادمة أو المتبقي على الصلاة دون الخروج من برنامجك.
+
+3/ وفيه أيضاً:
+- مساعد تخطيط يفهم العربية («أضف مراجعة بعد المغرب 30 دقيقة»)
+- إشعارات عائمة أنيقة بدون سرقة الكيبورد
+- زر إيقاف فوري لصوت الأذان داخل الإشعار
+- تحكم كامل في إظهار أو إخفاء الميزات الإسلامية والثيمات
+
+4/ مجاني 100%، بدون حساب، بدون اشتراكات، وكل بياناتك محلية على جهازك.
+حمّله من متجر مايكروسوفت هنا:
+[YOUR_MS_STORE_URL]
+
+لايك وريتويت لو شايف إنه ممكن يفيد طالب أو مبرمج في يومه 🤍</pre>
+        </div>
+      </div>
+
+      <!-- TAB 6: PRODUCT HUNT & HN -->
+      <div class="template-panel" id="t-ph">
+        <div class="code-card">
+          <div class="code-head">
+            <span>Product Hunt Kit (Launch Tue–Thu at 12:01 AM PT)</span>
+            <button class="copy-btn" data-copy="ph-kit">Copy</button>
+          </div>
+          <pre id="ph-kit">TAGLINE (under 60 chars):
+Local-first desktop planner with a Windows Dynamic Island
+
+DESCRIPTION (under 260 chars):
+Nazmli combines tasks, Pomodoro focus, habits, and optional prayer-time scheduling in a calm, native Windows desktop app &amp; web workspace. Bilingual (EN + AR), zero accounts, zero subscriptions, and non-intrusive floating popups.
+
+TOPICS:
+Productivity, Windows, Task Management, Time Tracking, Open Source / Developer Tools
+
+MAKER FIRST COMMENT:
+Hey Product Hunt! 👋
+
+I built Nazmli because I wanted a fast, calm desktop workspace that doesn't charge $10/month, doesn't force cloud login, and doesn't interrupt your flow with jarring system notifications.
+
+A few things I'm especially proud of:
+1. **Windows Desktop Island**: A transparent, non-activating pill docked at the top of your monitor that expands smoothly on hover for Focus timer, Up Next tasks, habits, and prayer countdowns.
+2. **Focus-safe popups**: Alerts render in a dedicated `WS_EX_NOACTIVATE` floating window so they never steal keyboard focus mid-sentence.
+3. **Bilingual EN + AR RTL &amp; natural-language planner**: Plan in English or Arabic cleanly, with optional prayer scheduling, Adhan audio stop control, and Azkar reminders (completely toggleable for any workflow).
+
+It's 100% free on the Microsoft Store and GitHub. I'd love your brutal feedback — what would make this your daily driver?</pre>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span>Hacker News "Show HN" Engineering Post</span>
+            <button class="copy-btn" data-copy="hn-post">Copy</button>
+          </div>
+          <pre id="hn-post">TITLE:
+Show HN: Nazmli – Local-first Windows desktop workspace with a non-activating Dynamic Island (Go/Wails + React)
+
+TEXT:
+Hi HN, I built Nazmli, a local-first productivity desktop app for Windows (and Web) using Go + Wails v2 (WebView2) and React + TypeScript.
+
+A few interesting engineering problems I had to solve:
+- **Zero-flicker Windows Desktop Island**: Resizing a native WebView2 window on hover stutters, so the helper process keeps a fixed transparent bounds and dynamically updates only its native hit-test region while CSS animates transform/opacity.
+- **Exact-millisecond timer + sleep/wake catch-up**: The Go backend runs an authoritative `time.Timer` against persisted `fired_events.json` deduplication in `%APPDATA%`, plus a 5-minute sleep/wake recovery window so Focus timers and scheduled reminders don't drift when the lid closes.
+- **Non-focus-stealing custom popup queue**: Built with `WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE` over token-authenticated loopback IPC so notifications appear cleanly without hijacking keyboard input.
+- **Hybrid bilingual assistant**: Runs instant client-side parsing for unmistakable English/Arabic commands (`add ...`, `finished ...`) and falls back to server-side Gemini with strict canonical command validation and prompt-injection checks.
+
+Includes optional prayer-time scheduling (toggleable in Preferences so it works cleanly as a pure Pomodoro/task workspace too).
+
+Free download / source details: [YOUR_GITHUB_OR_LANDING_URL]</pre>
+        </div>
+      </div>
+
+      <!-- TAB 7: VIDEO & OUTREACH -->
+      <div class="template-panel" id="t-video">
+        <div class="code-card">
+          <div class="code-head">
+            <span>TikTok / Reels / YouTube Shorts Spoken + On-Screen Scripts (EN + AR)</span>
+            <button class="copy-btn" data-copy="vid-script">Copy</button>
+          </div>
+          <pre id="vid-script">=== ENGLISH VERSION (25 seconds) ===
+[0-3s] Show Windows desktop, hover mouse at top center so Desktop Island expands.
+VOICEOVER: "I got tired of bloated productivity apps, so I built a Dynamic Island for Windows."
+ON-SCREEN TEXT: "Free Windows Dynamic Island ✨"
+
+[3-10s] Click into Today &amp; Planner.
+VOICEOVER: "It's called Nazmli — 100% free, zero subscriptions, and everything stays offline on your PC."
+
+[10-20s] Type "add study 1h after Asr" -> show Focus popup -> switch theme/Arabic.
+VOICEOVER: "You can type tasks naturally, run Pomodoro sessions with popups that don't steal your keyboard focus, and optionally sync everything around your daily prayer times and Adhan."
+
+[20-26s] Click Microsoft Store page.
+VOICEOVER: "Search Nazmli on the Microsoft Store to try it free — link in bio."
+ON-SCREEN TEXT: "Search: Nazmli (Microsoft Store · $0)"
+
+=== النسخة العربية (25 ثانية) ===
+[0-3 ث] حرّك الماوس على الجزيرة العلوية أعلى شاشة ويندوز لتتوسع.
+الصوت: "عملت جزيرة تفاعلية على ويندوز تنظم يومك وصلاتك مجاناً بدون أي إعلانات!"
+
+[3-12 ث] افتح المهام والمخطط واكتب "أضف مذاكرة ساعة بعد العصر".
+الصوت: "تطبيق نظملي مجاني 100%، تقدر تكتب له مهامك بالعربي ويرتب يومك، ومعاه مؤقت تركيز بومودورو."
+
+[12-21 ث] أظهر إشعار الصلاة مع زر إيقاف الصوت + الثيم الفاتح والداكن.
+الصوت: "بينبهك بمواقيت الصلاة والأذان مع زر إيقاف فوري، وتقدر تخفي الوضع الإسلامي لو حابب تستخدمه كمؤقت شغل فقط."
+
+[21-26 ث] اعرض زر التحميل في متجر مايكروسوفت.
+الصوت: "ابحث عن Nazmli في Microsoft Store وحمّله مجاناً، والرابط في البايو."</pre>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <span>Free Micro-Influencer / Study-With-Me YouTuber Outreach DM</span>
+            <button class="copy-btn" data-copy="dm-outreach">Copy</button>
+          </div>
+          <pre id="dm-outreach">Assalamu alaikum / Hi [CREATOR_NAME]!
+
+Love your [study-with-me / Windows setup / productivity] videos — especially your recent one on [SPECIFIC_VIDEO_TOPIC].
+
+I just released a 100% free Windows app called **Nazmli** (zero ads, zero paid tier, zero sign-up). It adds a sleek top-screen Desktop Island to Windows for Pomodoro focus, daily tasks, and optional prayer-time/Adhan reminders, in both English and Arabic.
+
+Not asking for any paid promo — just thought your audience might genuinely find it useful for studying/desk setups. If you ever do an app roundup or want to try it:
+- MS Store: [YOUR_MS_STORE_URL]
+- 20-sec demo GIF/video: [YOUR_LINK]
+
+Keep up the great work!
+[YOUR_NAME]</pre>
+        </div>
+      </div>
+
+      <!-- TAB 8: LANDING PAGE + PRIVACY -->
+      <div class="template-panel" id="t-landing">
+        <div class="code-card">
+          <div class="code-head">
+            <span>Free Single-File Privacy Policy + Landing Snippet (Host Free on GitHub Pages)</span>
+            <button class="copy-btn" data-copy="priv-html">Copy</button>
+          </div>
+          <pre id="priv-html">&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+  &lt;meta charset="UTF-8" /&gt;
+  &lt;meta name="viewport" content="width=device-width, initial-scale=1.0" /&gt;
+  &lt;title&gt;Nazmli — Free Desktop Focus, Tasks &amp; Prayer Workspace&lt;/title&gt;
+  &lt;style&gt;
+    body { margin:0; font-family:system-ui,sans-serif; background:#071310; color:#e6f2ee; line-height:1.6; }
+    .wrap { max-width:960px; margin:0 auto; padding:48px 20px; }
+    .btn { display:inline-block; padding:13px 22px; border-radius:10px; font-weight:700; text-decoration:none; margin:6px 8px 6px 0; }
+    .btn-primary { background:#10b981; color:#042419; }
+    .btn-secondary { border:1px solid rgba(217,178,95,.5); color:#d9b25f; }
+    img { max-width:100%; border-radius:14px; border:1px solid rgba(255,255,255,.12); margin-top:24px; }
+    .box { margin-top:42px; padding:22px; background:#0d1f1a; border-radius:14px; border:1px solid rgba(16,185,129,.22); }
+  &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;div class="wrap"&gt;
+    &lt;h1&gt;Nazmli (نظملي) — Calm Desktop Focus &amp; Task Workspace&lt;/h1&gt;
+    &lt;p&gt;100% free, local-first Windows desktop app with a top-screen Desktop Island, Pomodoro timer, habits, bilingual English/Arabic planner assistant, and optional prayer-time reminders.&lt;/p&gt;
+    &lt;div&gt;
+      &lt;a class="btn btn-primary" href="[YOUR_MS_STORE_URL]"&gt;Get Free on Microsoft Store&lt;/a&gt;
+      &lt;a class="btn btn-secondary" href="https://github.com/[USER]/[REPO]/releases/latest"&gt;Download .EXE (GitHub)&lt;/a&gt;
+      &lt;a class="btn btn-secondary" href="[YOUR_WEB_APP_URL]"&gt;Try in Browser&lt;/a&gt;
+    &lt;/div&gt;
+    &lt;img src="./01-home.png" alt="Nazmli Workspace" /&gt;
+
+    &lt;section id="privacy" class="box"&gt;
+      &lt;h2&gt;Privacy Policy (Required for Microsoft Store)&lt;/h2&gt;
+      &lt;p&gt;&lt;strong&gt;Last updated:&lt;/strong&gt; [DATE]&lt;/p&gt;
+      &lt;p&gt;Nazmli stores all tasks, habits, preferences, notes, and focus sessions locally on your device. Nazmli does not require an account, does not sell personal data, and includes zero advertising or analytics trackers.&lt;/p&gt;
+      &lt;p&gt;When you choose to use the optional natural-language AI planner in the online/web version, only the text request and limited open-task context needed to interpret your command are sent to the assistant API and are not stored.&lt;/p&gt;
+      &lt;p&gt;Contact: [YOUR_EMAIL]&lt;/p&gt;
+    &lt;/section&gt;
+  &lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- 30-DAY VISUAL ROADMAP -->
+    <section id="roadmap">
+      <h2>7. Visual 30-Day Launch &amp; Growth Roadmap ($0)</h2>
+      <p class="section-sub">
+        Pace your launch across 4 structured weeks instead of burning all your channels on Day 1.
+      </p>
+      <div class="visual-box">
+        <svg class="diagram" viewBox="0 0 1040 275" xmlns="http://www.w3.org/2000/svg">
+          <!-- Columns -->
+          <text x="270" y="24" fill="#9eb7af" font-size="11.5" font-weight="700" text-anchor="middle">WEEK 1 · PREP &amp; TRUST</text>
+          <text x="515" y="24" fill="#9eb7af" font-size="11.5" font-weight="700" text-anchor="middle">WEEK 2 · LAUNCH BLITZ</text>
+          <text x="760" y="24" fill="#9eb7af" font-size="11.5" font-weight="700" text-anchor="middle">WEEK 3 · VIDEO + CREATORS</text>
+          <text x="955" y="24" fill="#9eb7af" font-size="11.5" font-weight="700" text-anchor="middle">WEEK 4 · SEO</text>
+
+          <line x1="160" y1="36" x2="160" y2="255" stroke="rgba(255,255,255,0.1)"/>
+          <line x1="390" y1="36" x2="390" y2="255" stroke="rgba(255,255,255,0.1)"/>
+          <line x1="640" y1="36" x2="640" y2="255" stroke="rgba(255,255,255,0.1)"/>
+          <line x1="880" y1="36" x2="880" y2="255" stroke="rgba(255,255,255,0.1)"/>
+
+          <!-- Row labels -->
+          <text x="16" y="70" fill="#e6f2ee" font-size="12" font-weight="700">Packaging</text>
+          <text x="16" y="118" fill="#e6f2ee" font-size="12" font-weight="700">Assets</text>
+          <text x="16" y="166" fill="#e6f2ee" font-size="12" font-weight="700">Communities</text>
+          <text x="16" y="214" fill="#e6f2ee" font-size="12" font-weight="700">Short Video</text>
+          <text x="16" y="248" fill="#e6f2ee" font-size="12" font-weight="700">Directories</text>
+
+          <!-- Bars -->
+          <rect x="168" y="52" width="212" height="26" rx="8" fill="#10b981"/><text x="274" y="69" fill="#042419" font-size="11" font-weight="800" text-anchor="middle">MS Store MSIX + GitHub + Winget</text>
+          <rect x="168" y="100" width="212" height="26" rx="8" fill="#34d399"/><text x="274" y="117" fill="#042419" font-size="11" font-weight="800" text-anchor="middle">6 Captioned Screenshots + Landing</text>
+          <rect x="398" y="148" width="232" height="26" rx="8" fill="#d9b25f"/><text x="514" y="165" fill="#1a1204" font-size="11" font-weight="800" text-anchor="middle">Reddit + Product Hunt + Show HN + AR</text>
+          <rect x="440" y="196" width="430" height="26" rx="8" fill="#38bdf8"/><text x="655" y="213" fill="#051926" font-size="11" font-weight="800" text-anchor="middle">Publish 4–6 Reels/Shorts (EN &amp; AR) + DM 15 Micro-YouTubers</text>
+          <rect x="648" y="232" width="375" height="24" rx="8" fill="rgba(16,185,129,0.28)" stroke="#10b981"/><text x="835" y="248" fill="#34d399" font-size="11" font-weight="700" text-anchor="middle">AlternativeTo, itch.io, MajorGeeks, Softpedia + v1.0.6 Update</text>
+        </svg>
+      </div>
+
+      <div class="callout">
+        <strong>Pro Tip on Version Updates = Free Algorithm Boosts:</strong> Microsoft Store, Product Hunt, Reddit, and AlternativeTo all reward active momentum. Two weeks after launch, ship a real polish update (<code class="inline">v1.0.6</code>) fixing the top 3 user requests from comments — then post a short <em>"v1.0.6 update based on your feedback"</em> follow-up!
+      </div>
+    </section>
+
+    <!-- INTERACTIVE CHECKLIST -->
+    <section id="checklist">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:10px;">
+        <h2 style="margin:0;">8. Interactive Developer Release Checklist</h2>
+        <button class="btn-subtle" id="reset-checks">Reset Checklist</button>
+      </div>
+      <p class="section-sub">Your progress saves automatically in your browser so you can work through every step before and after release.</p>
+
+      <div class="grid-2">
+        <div class="card check-group">
+          <h3>Phase 1: Pre-Launch Packaging &amp; Trust</h3>
+          <label class="check-item"><input type="checkbox" data-check="c1" /><div><span class="title">Upload MSIX + EN &amp; AR Store Listings on Microsoft Store</span><small>Include both English and Arabic titles, descriptions, and search keywords in Partner Center.</small></div></label>
+          <label class="check-item"><input type="checkbox" data-check="c2" /><div><span class="title">Publish GitHub Release v1.0.5 with EXE + SHA-256</span><small>Run PowerShell Get-FileHash and paste checksums into release notes.</small></div></label>
+          <label class="check-item"><input type="checkbox" data-check="c3" /><div><span class="title">Annotate 6 Screenshots in Shots.so / Canva Free (16:9)</span><small>Put short benefit headlines above 01-home through 08-preferences + Desktop Island closeup.</small></div></label>
+          <label class="check-item"><input type="checkbox" data-check="c4" /><div><span class="title">Host Free Landing Page + Privacy Policy (GitHub Pages)</span><small>Make Microsoft Store the primary install button to eliminate SmartScreen friction.</small></div></label>
+        </div>
+
+        <div class="card check-group">
+          <h3>Phase 2: Package Managers &amp; Directories ($0)</h3>
+          <label class="check-item"><input type="checkbox" data-check="c5" /><div><span class="title">Submit Winget Manifest PR to microsoft/winget-pkgs</span><small>Enables winget install Nazmli.Nazmli &amp; indexing in UniGetUI.</small></div></label>
+          <label class="check-item"><input type="checkbox" data-check="c6" /><div><span class="title">Publish on AlternativeTo &amp; SaaSHub</span><small>List as free offline alternative to Forest, TickTick, Notion, and PrayerMate.</small></div></label>
+          <label class="check-item"><input type="checkbox" data-check="c7" /><div><span class="title">Create itch.io Tools Page + Submit to MajorGeeks / Softpedia</span><small>Builds long-tail Google search traffic and download mirror trust.</small></div></label>
+          <label class="check-item"><input type="checkbox" data-check="c8" /><div><span class="title">Optionally Add Scoop Bucket JSON</span><small>Captures Windows developers and CS students using Scoop.</small></div></label>
+        </div>
+
+        <div class="card check-group">
+          <h3>Phase 3: Launch Week Traffic Blitz</h3>
+          <label class="check-item"><input type="checkbox" data-check="c9" /><div><span class="title">Record 15s GIF (ScreenToGif) + 25s Video (OBS + Clipchamp)</span><small>Lead with the Windows Desktop Island expanding on hover.</small></div></label>
+          <label class="check-item"><input type="checkbox" data-check="c10" /><div><span class="title">Post Tailored Reddit Launches (EN Tech + Muslim Communities)</span><small>Attach native video/images, tell your story, reply quickly to every comment.</small></div></label>
+          <label class="check-item"><input type="checkbox" data-check="c11" /><div><span class="title">Launch Arabic Post/Thread on X, Telegram &amp; Study Groups</span><small>Arabic Windows productivity has low competition and strong organic sharing.</small></div></label>
+          <label class="check-item"><input type="checkbox" data-check="c12" /><div><span class="title">Launch Product Hunt (Tue–Thu) &amp; Show HN</span><small>Post Maker First Comment immediately and engage all day.</small></div></label>
+        </div>
+
+        <div class="card check-group">
+          <h3>Phase 4: Post-Launch Compounding Downloads</h3>
+          <label class="check-item"><input type="checkbox" data-check="c13" /><div><span class="title">Get First 10 Genuine 5-Star Ratings on Microsoft Store</span><small>Ask early testers, classmates, and community members for honest reviews — unlocks store search ranking.</small></div></label>
+          <label class="check-item"><input type="checkbox" data-check="c14" /><div><span class="title">Publish 4–6 Short Videos (TikTok / Reels / YT Shorts)</span><small>Test 3 hooks: Desktop Island, Adhan Stop Control, and Bilingual AI Planner.</small></div></label>
+          <label class="check-item"><input type="checkbox" data-check="c15" /><div><span class="title">DM 15 Micro-YouTubers (Study-With-Me / Windows Setups / Muslim Tech)</span><small>Send personalized 4-sentence DM with the 20s GIF and MS Store link.</small></div></label>
+          <label class="check-item"><input type="checkbox" data-check="c16" /><div><span class="title">Ship Feedback Update v1.0.6 Within 14 Days</span><small>Turns initial users into lifelong advocates and triggers fresh store/feed visibility.</small></div></label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Tabs
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const panels = document.querySelectorAll('.template-panel');
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabBtns.forEach(b => b.classList.remove('active'));
+        panels.forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        const target = document.getElementById(btn.dataset.tab);
+        if (target) target.classList.add('active');
+      });
+    });
+
+    // Copy buttons
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const pre = document.getElementById(btn.dataset.copy);
+        if (!pre) return;
+        const orig = btn.textContent;
+        try {
+          await navigator.clipboard.writeText(pre.textContent);
+          btn.textContent = 'Copied!';
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(pre);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          document.execCommand('copy');
+          sel.removeAllRanges();
+          btn.textContent = 'Copied!';
+        }
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      });
+    });
+
+    // Persistent checklist
+    const STORE_KEY = 'nazmli_release_guide_checklist_v1';
+    const boxes = Array.from(document.querySelectorAll('input[data-check]'));
+    const labelEl = document.getElementById('progress-label');
+    const fillEl = document.getElementById('progress-fill');
+
+    function loadState() {
+      try {
+        return JSON.parse(localStorage.getItem(STORE_KEY) || '{}') || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function syncProgress() {
+      const state = {};
+      let done = 0;
+      boxes.forEach(box => {
+        const checked = box.checked;
+        state[box.dataset.check] = checked;
+        box.closest('.check-item')?.classList.toggle('done', checked);
+        if (checked) done++;
+      });
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+      const pct = boxes.length ? Math.round((done / boxes.length) * 100) : 0;
+      labelEl.textContent = `${done} / ${boxes.length} done`;
+      fillEl.style.width = `${pct}%`;
+    }
+
+    const saved = loadState();
+    boxes.forEach(box => {
+      box.checked = Boolean(saved[box.dataset.check]);
+      box.addEventListener('change', syncProgress);
+    });
+    syncProgress();
+
+    document.getElementById('reset-checks').addEventListener('click', () => {
+      boxes.forEach(box => { box.checked = false; });
+      syncProgress();
+    });
+  </script>
+</body>
+</html>

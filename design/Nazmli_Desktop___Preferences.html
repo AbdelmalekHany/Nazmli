@@ -1,0 +1,733 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nazmli Desktop — Preferences</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="b0988eb432eeef8d===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'gold': '#E5B85C',
+        'light-primary': '#006C47',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#04E199',
+        'light-on-primary-container': '#003823',
+        'light-secondary': '#A93349',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FE7488',
+        'light-on-secondary-container': '#730425',
+        'light-tertiary': '#8D4F00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFAC5A',
+        'light-on-tertiary-container': '#744000',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F1FCF8',
+        'light-on-background': '#131D1B',
+        'light-surface': '#F1FCF8',
+        'light-surface-dim': '#D1DCD9',
+        'light-surface-bright': '#F1FCF8',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EBF6F2',
+        'light-surface-container': '#E5F0EC',
+        'light-surface-container-high': '#DFEBE7',
+        'light-surface-container-highest': '#DAE5E1',
+        'light-on-surface': '#131D1B',
+        'light-surface-variant': '#D6E6E1',
+        'light-on-surface-variant': '#3C4A46',
+        'light-outline': '#6B7A76',
+        'light-outline-variant': '#BACAC5',
+        'light-inverse-surface': '#283230',
+        'light-inverse-on-surface': '#E8F3EF',
+        'light-inverse-primary': '#04E199',
+        'light-shadow': '#000000',
+        'light-scrim': '#000000',
+        'dark-primary': '#04E199',
+        'dark-on-primary': '#003823',
+        'dark-primary-container': '#04E199',
+        'dark-on-primary-container': '#003823',
+        'dark-secondary': '#FFB2B9',
+        'dark-on-secondary': '#67001F',
+        'dark-secondary-container': '#891933',
+        'dark-on-secondary-container': '#FF97A3',
+        'dark-tertiary': '#FFD1AA',
+        'dark-on-tertiary': '#4B2800',
+        'dark-tertiary-container': '#FFAC5A',
+        'dark-on-tertiary-container': '#744000',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#0B1513',
+        'dark-on-background': '#DAE5E1',
+        'dark-surface': '#0B1513',
+        'dark-surface-dim': '#0B1513',
+        'dark-surface-bright': '#313B39',
+        'dark-surface-container-lowest': '#06100E',
+        'dark-surface-container-low': '#131D1B',
+        'dark-surface-container': '#17221F',
+        'dark-surface-container-high': '#222C2A',
+        'dark-surface-container-highest': '#2D3734',
+        'dark-on-surface': '#DAE5E1',
+        'dark-surface-variant': '#3C4A46',
+        'dark-on-surface-variant': '#BACAC5',
+        'dark-outline': '#859490',
+        'dark-outline-variant': '#3C4A46',
+        'dark-inverse-surface': '#DAE5E1',
+        'dark-inverse-on-surface': '#283230',
+        'dark-inverse-primary': '#006C47',
+        'dark-shadow': '#000000',
+        'dark-scrim': '#000000',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Alata"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['42px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'display-md': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '400' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '19px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-lg': ['20px', { lineHeight: '24px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle;
+    }
+    .font-arabic { font-family: 'Amiri', serif; }
+    .brand-wordmark { font-family: 'Fredoka', sans-serif; }
+    .canvas-pattern {
+      background-color: #0B1513;
+      background-image:
+        radial-gradient(ellipse 75% 42% at 32% 0%, rgba(4, 225, 153, 0.085), transparent 70%),
+        radial-gradient(ellipse 50% 35% at 85% 8%, rgba(229, 184, 92, 0.045), transparent 65%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%2304E199' stroke-opacity='0.045' stroke-width='0.8'%3E%3Cpath d='M32 4 L38 26 L60 32 L38 38 L32 60 L26 38 L4 32 L26 26 Z'/%3E%3Crect x='20' y='20' width='24' height='24' stroke='%23E5B85C' stroke-opacity='0.035'/%3E%3Ccircle cx='32' cy='32' r='3' stroke-opacity='0.05'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 100% 100%, 100% 100%, 64px 64px;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-dark-surface text-dark-on-surface font-body antialiased selection:bg-dark-primary-container selection:text-dark-on-primary-container">
+
+  <div class="min-h-screen flex flex-col bg-dark-surface">
+
+    <!-- Integrated Windows Desktop Titlebar / Command Strip -->
+    <header class="sticky top-0 z-30 flex items-center justify-between gap-gutter-lg px-gutter-lg py-gutter-sm bg-dark-surface-container-lowest border-b border-dark-outline-variant">
+      <div class="flex items-center gap-gutter-md min-w-0">
+        <div class="w-8 h-8 rounded bg-dark-surface-container-high border border-dark-outline-variant flex items-center justify-center shrink-0">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="5" y="5" width="14" height="14" stroke="#E5B85C" stroke-width="1.5"></rect>
+            <rect x="5" y="5" width="14" height="14" transform="rotate(45 12 12)" stroke="#04E199" stroke-width="1.4"></rect>
+            <circle cx="12" cy="12" r="2.2" fill="#04E199"></circle>
+          </svg>
+        </div>
+        <span class="brand-wordmark text-[22px] font-bold tracking-tight text-dark-primary leading-none select-none">Nazmli</span>
+      </div>
+
+      <div class="flex-1 max-w-md">
+        <label class="relative flex items-center w-full">
+          <span class="material-symbols-outlined text-title-md text-dark-on-surface-variant absolute left-3 pointer-events-none" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search tasks, prayers, or ask Nazmli..." aria-label="Search tasks, prayers, or ask Nazmli" class="w-full pl-9 pr-14 py-1.5 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface placeholder:text-dark-on-surface-variant focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+          <span class="absolute right-2.5 px-1.5 py-0.5 rounded-sm bg-dark-surface-container-high border border-dark-outline-variant font-mono text-mono-sm text-dark-on-surface-variant">Ctrl+K</span>
+        </label>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle popup notifications" class="inline-flex items-center justify-center w-8 h-8 rounded bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">notifications</span>
+        </button>
+
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle fullscreen F11" class="inline-flex items-center justify-center w-8 h-8 rounded bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">fullscreen</span>
+        </button>
+
+        <div class="flex items-center gap-1 pl-gutter-sm ml-gutter-xs border-l border-dark-outline-variant" aria-label="Window controls">
+          <button type="button" aria-label="Minimize to tray" class="w-7 h-7 rounded flex items-center justify-center text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">minimize</span>
+          </button>
+          <button type="button" aria-label="Maximize window" class="w-7 h-7 rounded flex items-center justify-center text-dark-on-surface-variant hover:bg-dark-surface-container-high hover:text-dark-on-surface">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">crop_square</span>
+          </button>
+          <button type="button" aria-label="Close to tray" class="w-7 h-7 rounded flex items-center justify-center text-dark-on-surface-variant hover:bg-dark-secondary-container hover:text-dark-on-secondary-container">
+            <span class="material-symbols-outlined text-body-lg" aria-hidden="true">close</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Desktop Workspace -->
+    <div class="flex-1 grid grid-cols-[208px_1fr]">
+
+      <!-- Collapsible Windows Left Rail -->
+      <aside class="bg-dark-surface-container-low border-r border-dark-outline-variant">
+        <div class="sticky top-14 min-h-[calc(100vh-56px)] p-gutter-md flex flex-col justify-between gap-gutter-lg">
+        <nav aria-label="Primary Navigation" class="flex flex-col gap-gutter-xs">
+          <a href="#home" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">home</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Home</span>
+            </span>
+          </a>
+          <a href="#today" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">today</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Today</span>
+            </span>
+            <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">2</span>
+          </a>
+          <a href="#planner" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">calendar_month</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Planner</span>
+            </span>
+          </a>
+          <a href="#tasks" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">check_circle</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Tasks</span>
+            </span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" role="status" class="inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full bg-dark-surface-container-highest text-dark-primary font-mono text-mono-sm tabular-nums">
+              <span data-design-text-token="label-sm">6</span>
+            </span>
+          </a>
+          <a href="#pomodoro" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">timer</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Pomodoro</span>
+            </span>
+          </a>
+          <a href="#habits" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">spa</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Habits</span>
+            </span>
+          </a>
+          <a href="#history" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">analytics</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Analytics</span>
+            </span>
+          </a>
+        </nav>
+
+        <!-- Sidebar Middle: Tasbih Counter & Quick Access -->
+        <div class="flex flex-col justify-between gap-gutter-md flex-1 pt-gutter-md border-t border-dark-outline-variant">
+          <div class="p-gutter-md rounded-md bg-dark-surface-container border border-dark-outline-variant flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-dark-primary uppercase tracking-wider" data-design-text-token="label-sm">Tasbih</span>
+              <button type="button" onclick="resetTasbih()" aria-label="Reset tasbih counter" class="inline-flex items-center justify-center w-6 h-6 rounded text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">refresh</span>
+              </button>
+            </div>
+            <div class="flex items-baseline justify-between gap-gutter-sm">
+              <span id="tasbih-count" class="font-display text-headline-lg text-dark-on-surface tabular-nums" data-design-text-token="headline-lg">18</span>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">/ 33</span>
+            </div>
+            <button type="button" onclick="tapTasbih()" class="w-full py-1.5 px-gutter-md rounded bg-dark-surface-container-high border border-dark-primary-container/50 hover:bg-dark-primary-container hover:text-dark-on-primary text-dark-primary font-label text-label-sm flex items-center justify-center gap-1 transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">add</span>
+              <span>Count</span>
+            </button>
+          </div>
+
+          <!-- Quick Access (Bottom of Middle Space) -->
+          <div class="p-gutter-md rounded-md bg-dark-surface-container border border-dark-outline-variant flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between">
+              <span class="font-label text-label-sm text-dark-on-surface-variant uppercase tracking-wider" data-design-text-token="label-sm">Quick Access</span>
+              <span class="material-symbols-outlined text-body-md text-dark-primary" aria-hidden="true">tune</span>
+            </div>
+            <div class="flex flex-col gap-2.5">
+              <button type="button" role="switch" aria-checked="true" class="flex items-center justify-between gap-gutter-sm py-0.5 text-left">
+                <span class="font-body text-body-md text-dark-on-surface truncate" data-design-text-token="body-md">Islamic Mode</span>
+                <span class="w-8 h-4 rounded-full bg-dark-primary p-0.5 flex items-center justify-end shrink-0"><span class="w-3 h-3 rounded-full bg-dark-on-primary"></span></span>
+              </button>
+              <div class="flex items-center justify-between gap-1 py-0.5">
+                <span class="font-body text-body-md text-dark-on-surface truncate" data-design-text-token="body-md">Theme</span>
+                <div class="inline-flex items-center p-0.5 rounded bg-dark-surface-container-low border border-dark-outline-variant shrink-0" role="group" aria-label="Theme">
+                  <button type="button" class="px-1.5 py-0.5 rounded-sm bg-dark-surface-container-highest text-dark-primary font-label text-label-sm leading-none">Dark</button>
+                  <button type="button" class="px-1.5 py-0.5 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface font-label text-label-sm leading-none">Light</button>
+                </div>
+              </div>
+              <button type="button" role="switch" aria-checked="true" class="flex items-center justify-between gap-gutter-sm py-0.5 text-left">
+                <span class="font-body text-body-md text-dark-on-surface truncate" data-design-text-token="body-md">Notifications</span>
+                <span class="w-8 h-4 rounded-full bg-dark-primary p-0.5 flex items-center justify-end shrink-0"><span class="w-3 h-3 rounded-full bg-dark-on-primary"></span></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm pt-gutter-md border-t border-dark-outline-variant">
+          <div class="grid grid-cols-2 gap-1 p-1 rounded bg-dark-surface-container border border-dark-outline-variant" role="group" aria-label="Language">
+            <button type="button" class="py-1 rounded-sm bg-dark-surface-container-highest text-dark-primary font-label text-label-sm">EN</button>
+            <button type="button" class="py-1 rounded-sm text-dark-on-surface-variant hover:text-dark-on-surface font-arabic text-body-md leading-none">عربي</button>
+          </div>
+          <button type="button" class="w-full flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-highest transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg text-dark-primary" aria-hidden="true">smart_toy</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Ask Nazmli</span>
+          </button>
+          <a href="#preferences" aria-current="page" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-dark-surface-container-highest text-dark-primary border border-dark-outline-variant">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">settings</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Preferences</span>
+          </a>
+          <div class="flex items-center justify-between px-gutter-md py-gutter-xs text-dark-on-surface-variant">
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Tray Active</span>
+            <span class="inline-block w-2 h-2 rounded-full bg-dark-primary-container" title="Minimizes to Windows system tray"></span>
+          </div>
+        </div>
+        </div>
+      </aside>
+
+      <!-- Main Preferences Workspace (Scrollable) -->
+      <main class="canvas-pattern px-page-margin py-gutter-xl">
+        <div class="max-w-3xl mx-auto flex flex-col gap-gutter-xl pb-12">
+
+          <!-- Header & Section Jump Strip -->
+          <div class="flex flex-col gap-gutter-md pb-gutter-lg border-b border-dark-outline-variant">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+              <div class="flex flex-col gap-1">
+                <h1 class="font-display text-headline-lg text-dark-on-surface" data-design-text-token="headline-lg">Preferences</h1>
+                <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Customize appearance, reminders, prayer calculation, and local backups</p>
+              </div>
+              <button type="button" class="inline-flex items-center gap-1.5 px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high font-label text-label-sm transition-colors duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">restart_alt</span>
+                <span>Reset to Defaults</span>
+              </button>
+            </div>
+
+            <nav aria-label="Preferences sections" class="flex flex-wrap items-center gap-gutter-xs pt-1">
+              <a href="#pref-appearance" class="px-gutter-md py-1.5 rounded-full bg-dark-surface-container-highest border border-dark-outline-variant text-dark-primary font-label text-label-sm">Appearance</a>
+              <a href="#pref-profile" class="px-gutter-md py-1.5 rounded-full bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high font-label text-label-sm transition-colors">Profile &amp; Goals</a>
+              <a href="#pref-alarms" class="px-gutter-md py-1.5 rounded-full bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high font-label text-label-sm transition-colors">Alarms &amp; Focus</a>
+              <a href="#pref-islamic" class="px-gutter-md py-1.5 rounded-full bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high font-label text-label-sm transition-colors">Islamic &amp; Prayer</a>
+              <a href="#pref-window" class="px-gutter-md py-1.5 rounded-full bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high font-label text-label-sm transition-colors">Window &amp; Tray</a>
+              <a href="#pref-backup" class="px-gutter-md py-1.5 rounded-full bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high font-label text-label-sm transition-colors">Backup</a>
+            </nav>
+          </div>
+
+          <!-- 1. Appearance -->
+          <section id="pref-appearance" class="flex flex-col gap-gutter-lg pb-gutter-xl border-b border-dark-outline-variant">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-0.5">
+                <h2 class="font-display text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Appearance</h2>
+                <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Colors, background style, typography scale, and layout density</p>
+              </div>
+              <span class="font-mono text-mono-sm text-dark-primary" data-design-text-token="mono-sm">Velvet Forest · Emerald</span>
+            </div>
+
+            <!-- Background & Accent Swatches -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg">
+              <div class="flex flex-col gap-2.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Background color</span>
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <button type="button" aria-label="Velvet Forest" class="w-8 h-8 rounded-full border-2 border-dark-primary" style="background-color: #0B1513;"></button>
+                  <button type="button" aria-label="Midnight Slate" class="w-8 h-8 rounded-full border border-dark-outline-variant" style="background-color: #11151C;"></button>
+                  <button type="button" aria-label="Deep Charcoal" class="w-8 h-8 rounded-full border border-dark-outline-variant" style="background-color: #141416;"></button>
+                  <button type="button" aria-label="Warm Parchment" class="w-8 h-8 rounded-full border border-dark-outline-variant" style="background-color: #F4F1EA;"></button>
+                  <button type="button" aria-label="Soft Mint" class="w-8 h-8 rounded-full border border-dark-outline-variant" style="background-color: #EDF4F1;"></button>
+                  <button type="button" class="px-2.5 py-1 rounded bg-dark-surface-container border border-dark-outline-variant font-mono text-mono-sm text-dark-on-surface-variant hover:text-dark-on-surface">Custom</button>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-2.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Accent color</span>
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <button type="button" aria-label="Emerald" class="w-8 h-8 rounded-full border-2 border-dark-on-surface" style="background-color: #04E199;"></button>
+                  <button type="button" aria-label="Warm Gold" class="w-8 h-8 rounded-full border border-dark-outline-variant" style="background-color: #E5B85C;"></button>
+                  <button type="button" aria-label="Sky Teal" class="w-8 h-8 rounded-full border border-dark-outline-variant" style="background-color: #38BDF8;"></button>
+                  <button type="button" aria-label="Coral Rose" class="w-8 h-8 rounded-full border border-dark-outline-variant" style="background-color: #FB7185;"></button>
+                  <button type="button" aria-label="Soft Lavender" class="w-8 h-8 rounded-full border border-dark-outline-variant" style="background-color: #A78BFA;"></button>
+                  <button type="button" class="px-2.5 py-1 rounded bg-dark-surface-container border border-dark-outline-variant font-mono text-mono-sm text-dark-on-surface-variant hover:text-dark-on-surface">Custom</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Visual Background Style Picker -->
+            <div class="flex flex-col gap-2.5">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Background style</span>
+                <span class="font-mono text-mono-sm text-dark-on-surface-variant" data-design-text-token="mono-sm">5 styles</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-5 gap-gutter-sm">
+                <button type="button" aria-pressed="true" class="flex flex-col gap-1.5 p-2 rounded-md bg-dark-surface-container-high border-2 border-dark-primary text-left">
+                  <div class="w-full h-14 rounded bg-dark-surface border border-dark-outline-variant overflow-hidden relative" style="background-image: radial-gradient(circle at 30% 20%, rgba(4,225,153,0.18), transparent 65%), url(&#34;data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; width=&#39;28&#39; height=&#39;28&#39; viewBox=&#39;0 0 64 64&#39;%3E%3Cg fill=&#39;none&#39; stroke=&#39;%2304E199&#39; stroke-opacity=&#39;0.28&#39; stroke-width=&#39;1.5&#39;%3E%3Cpath d=&#39;M32 4 L38 26 L60 32 L38 38 L32 60 L26 38 L4 32 L26 26 Z&#39;/%3E%3Crect x=&#39;20&#39; y=&#39;20&#39; width=&#39;24&#39; height=&#39;24&#39; stroke=&#39;%23E5B85C&#39; stroke-opacity=&#39;0.22&#39;/%3E%3C/g%3E%3C/svg%3E&#34;); background-size: 100% 100%, 28px 28px;"></div>
+                  <span class="font-label text-label-sm text-dark-primary">Geometric</span>
+                </button>
+                <button type="button" aria-pressed="false" class="flex flex-col gap-1.5 p-2 rounded-md bg-dark-surface-container border border-dark-outline-variant hover:border-dark-outline text-left transition-colors">
+                  <div class="w-full h-14 rounded bg-dark-surface border border-dark-outline-variant" style="background-image: radial-gradient(ellipse 80% 70% at 25% 25%, rgba(4,225,153,0.28), transparent 60%), radial-gradient(ellipse 70% 60% at 80% 80%, rgba(229,184,92,0.2), transparent 60%);"></div>
+                  <span class="font-label text-label-sm text-dark-on-surface">Moving Glow</span>
+                </button>
+                <button type="button" aria-pressed="false" class="flex flex-col gap-1.5 p-2 rounded-md bg-dark-surface-container border border-dark-outline-variant hover:border-dark-outline text-left transition-colors">
+                  <div class="w-full h-14 rounded bg-dark-surface border border-dark-outline-variant" style="background-image: radial-gradient(ellipse 90% 60% at 50% 0%, rgba(4,225,153,0.22), transparent 75%);"></div>
+                  <span class="font-label text-label-sm text-dark-on-surface">Soft Glow</span>
+                </button>
+                <button type="button" aria-pressed="false" class="flex flex-col gap-1.5 p-2 rounded-md bg-dark-surface-container border border-dark-outline-variant hover:border-dark-outline text-left transition-colors">
+                  <div class="w-full h-14 rounded bg-dark-surface border border-dark-outline-variant" style="background-image: radial-gradient(rgba(4,225,153,0.25) 1px, transparent 1px); background-size: 10px 10px;"></div>
+                  <span class="font-label text-label-sm text-dark-on-surface">Dots</span>
+                </button>
+                <button type="button" aria-pressed="false" class="flex flex-col gap-1.5 p-2 rounded-md bg-dark-surface-container border border-dark-outline-variant hover:border-dark-outline text-left transition-colors">
+                  <div class="w-full h-14 rounded bg-dark-surface border border-dark-outline-variant"></div>
+                  <span class="font-label text-label-sm text-dark-on-surface">Plain</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Pattern Intensity, Text Size, Corner Style, Sidebar -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Pattern intensity</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>Subtle</option>
+                  <option>Medium</option>
+                  <option>Vivid</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Text size</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>Default (100%)</option>
+                  <option>Compact (90%)</option>
+                  <option>Large (112%)</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Corner roundness</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>Rounded (8px)</option>
+                  <option>Sharp (4px)</option>
+                  <option>Soft (12px)</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Sidebar default</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>Expanded</option>
+                  <option>Collapsed</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <!-- 2. Profile & Goals -->
+          <section id="pref-profile" class="flex flex-col gap-gutter-md pb-gutter-xl border-b border-dark-outline-variant">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-0.5">
+                <h2 class="font-display text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Profile &amp; Goals</h2>
+                <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Greetings, weekly task targets, focus goals, and calendar start day</p>
+              </div>
+              <span class="px-gutter-md py-1 rounded-full bg-dark-surface-container border border-dark-outline-variant font-mono text-mono-sm text-dark-primary tabular-nums" data-design-text-token="mono-sm">Level 7 · 1,420 XP</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Your name</span>
+                <input type="text" value="Ziad" maxlength="24" class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Weekly goal (tasks)</span>
+                <input type="number" value="30" min="1" max="200" class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-mono text-body-md text-dark-on-surface tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Daily focus target (min)</span>
+                <input type="number" value="120" min="15" max="600" step="15" class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-mono text-body-md text-dark-on-surface tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Week starts on</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>Saturday</option>
+                  <option>Sunday</option>
+                  <option>Monday</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <!-- 3. Alarms & Focus -->
+          <section id="pref-alarms" class="flex flex-col gap-gutter-md pb-gutter-xl border-b border-dark-outline-variant">
+            <div class="flex flex-col gap-0.5">
+              <h2 class="font-display text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Alarms &amp; Focus</h2>
+              <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Task start alerts, evening review timing, Pomodoro automation, and alarm tone</p>
+            </div>
+
+            <div class="flex flex-col divide-y divide-dark-outline-variant border-y border-dark-outline-variant">
+              <div class="py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
+                <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Remind me when a task starts</span>
+                <div class="flex items-center gap-gutter-sm">
+                  <select aria-label="Task reminder lead time" class="px-2.5 py-1 rounded bg-dark-surface-container border border-dark-outline-variant font-mono text-mono-sm text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary">
+                    <option>At start</option>
+                    <option>5m before</option>
+                    <option>10m before</option>
+                  </select>
+                  <button type="button" role="switch" aria-checked="true" aria-label="Remind when task starts" class="w-9 h-5 rounded-full bg-dark-primary p-0.5 flex items-center justify-end shrink-0"><span class="w-4 h-4 rounded-full bg-dark-on-primary"></span></button>
+                </div>
+              </div>
+              <div class="py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
+                <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Evening review prompt</span>
+                <div class="flex items-center gap-gutter-md">
+                  <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">21:00</span>
+                  <button type="button" role="switch" aria-checked="true" aria-label="Evening review" class="w-9 h-5 rounded-full bg-dark-primary p-0.5 flex items-center justify-end shrink-0"><span class="w-4 h-4 rounded-full bg-dark-on-primary"></span></button>
+                </div>
+              </div>
+              <button type="button" role="switch" aria-checked="false" class="py-3 flex items-center justify-between gap-gutter-md text-left">
+                <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Auto-start breaks after focus</span>
+                <span class="w-9 h-5 rounded-full bg-dark-surface-container-highest border border-dark-outline-variant p-0.5 flex items-center justify-start shrink-0"><span class="w-4 h-4 rounded-full bg-dark-on-surface-variant"></span></span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-[1fr_130px_auto] items-end gap-gutter-md">
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Alarm tone</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>Soft Bell</option>
+                  <option>Warm Chime</option>
+                  <option>Fajr Flute</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Length</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-mono text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>10s</option>
+                  <option>20s</option>
+                  <option>30s</option>
+                </select>
+              </label>
+              <button type="button" class="px-gutter-md py-2 rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-primary hover:bg-dark-surface-container-highest font-label text-label-sm inline-flex items-center justify-center gap-1.5">
+                <span class="material-symbols-outlined text-body-lg" aria-hidden="true">play_arrow</span>
+                <span>Preview</span>
+              </button>
+            </div>
+          </section>
+
+          <!-- 4. Islamic Notifications & Prayer Times -->
+          <section id="pref-islamic" class="flex flex-col gap-gutter-lg pb-gutter-xl border-b border-dark-outline-variant">
+            <div class="flex flex-col gap-0.5">
+              <h2 class="font-display text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Islamic Notifications &amp; Prayer Times</h2>
+              <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Ayah &amp; azkar cadences, quiet hours, adhan audio, and prayer calculation</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Ayah every</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>2 hours</option>
+                  <option>1 hour</option>
+                  <option>4 hours</option>
+                  <option>Off</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Azkar every</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>4 hours</option>
+                  <option>2 hours</option>
+                  <option>6 hours</option>
+                  <option>Off</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="flex flex-col divide-y divide-dark-outline-variant border-y border-dark-outline-variant">
+              <div class="py-3 flex flex-wrap items-center justify-between gap-gutter-sm">
+                <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Quiet hours (no ayah or azkar)</span>
+                <div class="flex items-center gap-gutter-md">
+                  <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">23:00 – 05:00</span>
+                  <button type="button" role="switch" aria-checked="true" aria-label="Quiet hours" class="w-9 h-5 rounded-full bg-dark-primary p-0.5 flex items-center justify-end shrink-0"><span class="w-4 h-4 rounded-full bg-dark-on-primary"></span></button>
+                </div>
+              </div>
+              <button type="button" role="switch" aria-checked="true" class="py-3 flex items-center justify-between gap-gutter-md text-left">
+                <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Pause notifications during focus sessions</span>
+                <span class="w-9 h-5 rounded-full bg-dark-primary p-0.5 flex items-center justify-end shrink-0"><span class="w-4 h-4 rounded-full bg-dark-on-primary"></span></span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] items-end gap-gutter-sm">
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Prayer time sound</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>Makkah Adhan (Short)</option>
+                  <option>Soft Chime</option>
+                  <option>Calm Tones</option>
+                  <option>Silent Banner</option>
+                </select>
+              </label>
+              <button type="button" class="px-gutter-md py-2 rounded bg-dark-surface-container-high border border-dark-outline-variant text-dark-primary hover:bg-dark-surface-container-highest font-label text-label-sm">Preview</button>
+              <button type="button" class="px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-high font-label text-label-sm">Choose file</button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Pre-prayer reminder</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>10 min before</option>
+                  <option>15 min before</option>
+                  <option>20 min before</option>
+                  <option>Off</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">City</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>Cairo, Egypt</option>
+                  <option>Riyadh, KSA</option>
+                  <option>Dubai, UAE</option>
+                  <option>Custom Coordinates</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Calculation method</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>Egyptian Authority</option>
+                  <option>Umm al-Qura</option>
+                  <option>Muslim World League</option>
+                  <option>ISNA</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Asr method</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>Standard (Shafi&#39;i)</option>
+                  <option>Hanafi</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <!-- 5. Window & System Tray -->
+          <section id="pref-window" class="flex flex-col gap-gutter-md pb-gutter-xl border-b border-dark-outline-variant">
+            <div class="flex flex-col gap-0.5">
+              <h2 class="font-display text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Window &amp; System Tray</h2>
+              <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Keeping Nazmli in the tray ensures prayer times and task alarms still arrive</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">Screen mode</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>Windowed</option>
+                  <option>Maximized</option>
+                  <option>Fullscreen (F11)</option>
+                </select>
+              </label>
+              <label class="flex flex-col gap-1.5">
+                <span class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">When closing window</span>
+                <select class="w-full px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant font-body text-body-md text-dark-on-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary focus:border-dark-primary">
+                  <option>Minimize to tray</option>
+                  <option>Exit Nazmli</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="flex flex-col divide-y divide-dark-outline-variant border-y border-dark-outline-variant">
+              <button type="button" role="switch" aria-checked="true" class="py-3 flex items-center justify-between gap-gutter-md text-left">
+                <div class="flex flex-col gap-0.5">
+                  <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Launch Nazmli on Windows startup</span>
+                  <span class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Starts minimized in the system tray</span>
+                </div>
+                <span class="w-9 h-5 rounded-full bg-dark-primary p-0.5 flex items-center justify-end shrink-0"><span class="w-4 h-4 rounded-full bg-dark-on-primary"></span></span>
+              </button>
+              <button type="button" role="switch" aria-checked="true" class="py-3 flex items-center justify-between gap-gutter-md text-left">
+                <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Show pending task count on taskbar</span>
+                <span class="w-9 h-5 rounded-full bg-dark-primary p-0.5 flex items-center justify-end shrink-0"><span class="w-4 h-4 rounded-full bg-dark-on-primary"></span></span>
+              </button>
+            </div>
+          </section>
+
+          <!-- 6. Backup & Data -->
+          <section id="pref-backup" class="flex flex-col gap-gutter-md">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-0.5">
+                <h2 class="font-display text-title-lg text-dark-on-surface" data-design-text-token="title-lg">Backup &amp; Data</h2>
+                <p class="font-body text-body-md text-dark-on-surface-variant" data-design-text-token="body-md">Export or restore your tasks, habits, and XP history as JSON</p>
+              </div>
+              <span class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums" data-design-text-token="mono-sm">Last backup: Today, 10:15 AM</span>
+            </div>
+
+            <button type="button" role="switch" aria-checked="true" class="py-3 border-y border-dark-outline-variant flex items-center justify-between gap-gutter-md text-left">
+              <span class="font-body text-body-md text-dark-on-surface" data-design-text-token="body-md">Auto-save weekly local backup</span>
+              <span class="w-9 h-5 rounded-full bg-dark-primary p-0.5 flex items-center justify-end shrink-0"><span class="w-4 h-4 rounded-full bg-dark-on-primary"></span></span>
+            </button>
+
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <button type="button" class="px-gutter-md py-2 rounded bg-dark-primary text-dark-on-primary font-label text-label-sm hover:opacity-90 transition-opacity">Save Backup File</button>
+              <button type="button" class="px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-high font-label text-label-sm">Copy Backup</button>
+              <button type="button" class="px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface hover:bg-dark-surface-container-high font-label text-label-sm">Restore from File</button>
+              <button type="button" class="px-gutter-md py-2 rounded bg-dark-surface-container border border-dark-outline-variant text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high font-label text-label-sm">Paste JSON</button>
+            </div>
+          </section>
+
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    let tasbih = 18;
+    function tapTasbih() {
+      tasbih = tasbih >= 33 ? 1 : tasbih + 1;
+      document.getElementById('tasbih-count').textContent = tasbih;
+    }
+    function resetTasbih() {
+      tasbih = 0;
+      document.getElementById('tasbih-count').textContent = tasbih;
+    }
+  </script>
+
+
+</body></html>

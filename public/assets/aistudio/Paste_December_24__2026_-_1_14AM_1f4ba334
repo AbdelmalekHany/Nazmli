@@ -1,0 +1,353 @@
+Redesign Nazmli, a Windows desktop productivity app.
+I want a visually rich application with personality and carefully designed widgets. Make it feel polished, distinctive, modern, and enjoyable to use — not like a generic admin dashboard.
+Study the attached files to understand the existing app and its features.
+Redesign the interface while preserving all existing functionality. Focus on layout, visual hierarchy, typography, colors, and beautifully designed widgets.
+Do not write implementation code. Show me the proposed design first.
+This is a native Windows desktop application built with Go and WebView2, not a website. The HTML and JavaScript provide its interface, while Go handles the Windows integration. Design specifically for a desktop application.
+Here is the proposed Velvet Forest redesign for Nazmli, starting with the design system @Nazmli Desktop — Design System, the main Windows desktop Home view @Nazmli Desktop — Home, and the companion 390px native notification popup @Native Windows Notification Popup (390px).
+
+I settled on a deep botanical dark palette with seafoam and warm amber-gold accents, paired with Space Grotesk, Manrope, and Fira Code (with the smallest label size set to a 12px legibility floor) inside a native Windows shell featuring a collapsible left rail, integrated titlebar command search, live mini-Pomodoro pill, Celestial Sun/Moon Prayer Arc, one-click prayer check-offs, and dual-column bento widgets.
+
+If this direction feels right, the next step is designing the remaining desktop views (Planner & Nazmli Assistant, Today, Pomodoro, Habits, Analytics & Badges, and Preferences) in the same shell before writing any implementation code.
+
+I like it a lot but I think I want it to still feel a little bit more islamic and a little more unique I don't want it to look like all the other modern ai apps also I don't like the font and the colors as much
+I've updated the design system @Nazmli Desktop — Design System, the main desktop screen @Nazmli Desktop — Home, and the native notification popup @Native Windows Notification Popup (390px) to the Qurtuba Night direction—moving away from cold tech-slate and neon cyan toward warm walnut-obsidian surfaces, burnished brass gold, Iznik turquoise, and ivory parchment.
+
+The typography now pairs Cormorant (an editorial Old Style serif) with PT Sans, Spline Sans Mono, and Amiri for the Arabic salutation, alongside an 8-pointed Rub el Hizb emblem, a pointed Andalusian arch and mosque silhouette framing the Celestial Prayer Arc, and an 8-pointed star sun orb.
+
+If this palette, typography, and Islamic character feel right, the next step is designing the remaining desktop views (Planner & Nazmli Assistant, Today, Pomodoro, Habits, Analytics & Badges, and Preferences) in this same aesthetic.
+
+First return the colors that were there at the beginning
+second i still dont like the font
+i dont like the shape of today schedule
+and i want the tiles to have a little more personality than just being the usual cards
+and i dont want the list to be categorized but i like the numbers on it so keep them
+and maybe even a number for pomodoro timers if they are running
+i just like those little details and features that make an app feel useful and well thought
+I've updated @Nazmli Desktop — Design System, @Nazmli Desktop — Home, and @Native Windows Notification Popup (390px) with the original deep-forest and mint-teal palette, warm gold accents, and a new pairing of Alata for display headings, Instrument Sans for UI copy, and Spline Sans Mono for tabular timers. The left navigation is now a single uncategorized list with item counts and a live running Pomodoro badge, Today's Schedule is reshaped into a vertical timeline with an Asr prayer pause divider, and each of the four stat tiles has its own micro-visual while keeping the Islamic geometric motifs.
+
+Next, we can design the Today timeline or Pomodoro focus view in this same Velvet Forest system.
+
+First return the colors that were there at the beginning
+second i still dont like the font
+i dont like the shape of today schedule
+and i want the tiles to have a little more personality than just being the usual cards
+and i dont want the list to be categorized but i like the numbers on it so keep them
+and maybe even a number for pomodoro timers if they are running
+i just like those little details and features that make an app feel useful and well thought
+I want the app name at the top to look like the logo whether its in english or in arabic (only english for english and same for arabic)
+I've updated the titlebar brand mark in @Nazmli Desktop — Home to use a custom lowercase nazmli wordmark modeled directly after @icon.ico in the mint-emerald palette, showing only English in the English view (and swapping to the matching نظملي calligraphic mark when switched to Arabic).
+
+Next, we can build the Today timeline view or the Pomodoro focus view in this same Velvet Forest system.
+
+Make the N capital...
+and that's not really the font it was but ok
+and there is a massive empty space at the side of the menu this has to be filled with something useful
+I've updated @Nazmli Desktop — Home with a capital N in the Nazmli titlebar logo using a rounded display typeface closer to your icon, and filled the empty space in the left sidebar with a Niyyah (daily intention) card, an interactive Daily Habits quick-checklist, and an EN / عربي language switcher above Ask Nazmli.
+
+Next, we can design the Today timeline view or the Pomodoro focus view in this same layout.
+
+main color should be 04e199
+and i dont like the "niyyah" thing that is weird
+I've updated @Nazmli Desktop — Design System, @Nazmli Desktop — Home, and @Native Windows Notification Popup (390px) to use #04E199 as the main primary color across buttons, active states, the focus ring, and the Celestial Rhythm arc, and replaced the sidebar card with a practical Quick Note scratchpad alongside the Daily Habits checklist.
+
+Next, we can design the Today timeline view or the Pomodoro focus view in this updated system.
+
+that timer at the top is useless there is already two of them on the screen
+i want better indication for every prayer
+and the "celestial rhythm" sounds so weird replace that with normal text
+and the mosque looks weird at the side just either make it full size or fill the rest with something
+Updated @Nazmli Desktop — Home with all four refinements:
+
+Cleaner titlebar: Removed the redundant focus timer pill from the top-right header, leaving the live timer in the Pomodoro nav item and the Focus Timer widget.
+Grounded hero label: Replaced "Celestial Rhythm" with Daylight & Prayers.
+Full-width mosque horizon: Centered the grand dome and symmetrical twin minarets along the horizon, flanked by courtyard arcades spanning the full width of the arc.
+Clear status on every prayer: Added explicit status labels and icons across all six slots—Prayed (Fajr, Dhuhr), Passed (Sunrise), Next · 42m (Asr), and Upcoming (Maghrib, Isha).
+Next up, we can design the Arabic (RTL) view or build out the Pomodoro or Planner screens using this same layout.
+
+ok wth is that quick note we're note making this for the devs we are making this for people to use
+replace that note i dont want to be giving people notes or quotes im not in a position for that put something useful in there
+Replaced the Quick Note card in @Nazmli Desktop — Home with an interactive Tasbih counter (18 / 33) featuring a one-tap + Count button and a reset control, so the sidebar slot is genuinely useful for everyday users rather than showing pre-written notes.
+
+Next up, we can build out the Arabic (RTL) view or design the Pomodoro or Planner screen.
+
+"Chronolical time blocks" "Anchor deep work between Dhuhr and Asr while mental clarity is highest."
+I dont want those hard to understand phrases a productivity app shouldnt include english quizzes
+Updated both phrases in @Nazmli Desktop — Home to plain, everyday language:
+
+Today's Schedule: Changed the subtitle to 4 of 6 tasks done.
+XP Card: Replaced the tip with 180 XP to Level 8 — finish 1 focus session or 2 tasks today.
+Next, we can build the Arabic (RTL) view or design the Pomodoro or Planner screen.
+
+I think the background still has absolutely no personality and widgets still need to have more personality
+Gave both the background and widgets in @Nazmli Desktop — Home a much stronger visual identity:
+
+Geometric lattice background: Added a subtle, repeating Islamic 8-pointed star pattern across the workspace canvas paired with a soft emerald and warm gold ambient glow at the top.
+Distinct widget framing: Replaced the uniform flat card borders with varied emerald, amber, and gold accent edges, subtle directional surface tints, a segmented chronometer tick ring on Focus Timer, glowing day medallions on 12-Day Streak, and subtle geometric rosette watermarks on Daylight & Prayers and Level 7 · Steadfast.
+Next, we can build the Arabic (RTL) view or design the Pomodoro or Planner screen.
+
+just a question will you actually be able to edit the actual app's files?
+I can't edit the files on your Windows machine or repository directly—I only work on the copies you uploaded and the designs here on the canvas.
+
+Once you're happy with the design, you can grab the HTML and CSS directly from the canvas toolbar using View Code (Shift+C), Download (Shift+D), or Export (Cmd/Ctrl+Shift+E) to drop into your app. When you're ready to wire it up, I can also show you how the new layout maps to the hooks in your uploaded index.html, popup.html, and assistant-engine.js.
+
+Would you like to keep refining the design first (like the Arabic RTL view or Pomodoro screen), or start mapping the layout to your existing app?
+
+I didn't mean on my machine.... I meant will you actually provide me at the end with actually working code that will apply to the app even if i have to replace the app myself
+Yes—when you're happy with the design, I can put together working index.html and popup.html code wired up to your existing JavaScript logic, assistant-engine.js, and WebView2/Go hooks so you can drop them straight into your project without needing to touch main.go. (We've only held off on that so far because you asked to see the design first.)
+
+Would you like to finish any remaining design views first—like the Arabic (RTL) layout or Pomodoro screen—or go ahead and wire up the working index.html and popup.html now?
+
+Wonderful I think we should get started with creating the rest of the tabs and popups
+I've added the first batch of screens to the canvas, sharing the same Velvet Forest shell, geometric lattice background, and sidebar tools:
+
+Today (@Nazmli Desktop — Today): A chronological day timeline with prayer pause windows, an expanded active task card with inline checklist steps and Focus/Complete/Fail/Details controls, plus Day Summary, Next Prayer, and Evening Review cards.
+Planner (@Nazmli Desktop — Planner): A 3-step Add Task form, working hours and working-day toggles, and a full monthly calendar grid with today highlighted and scheduled/due/Friday badges.
+Tasks (@Nazmli Desktop — Tasks): Live search and priority/status filters, task cards with progress, due dates, XP, and quick actions, alongside a Repeating Tasks panel.
+Next up, I'll build the second batch of screens: Pomodoro, Habits, and Analytics, followed by the Preferences and Ask Nazmli / Task Details popups—shall I go ahead with Pomodoro, Habits, and Analytics?
+
+Alright I think you stuck too much to the cards that's not how everything should look like lets start by recreating "Today's plan"
+I think your design really isn't that bad but I just don't want the app to be this ai cards slop
+I also HATE empty space I don't want the bottom to have an empty space that big I'm not asking you to remove breathing room but I still don't want it to be crowded at the top and empty at the bottom
+Also why does the day timeline stop at Asr there are more prayers left in the day
+And how can you mark asr as prayed and there is still 42m left for Asr
+I've rebuilt Today's Plan (@Nazmli Desktop — Today) into an unboxed, full-height desktop workspace:
+
+No stacked cards: Replaced the boxed cards with a flat 5-prayer schedule strip at the top, a full-height split layout with hairline dividers, and a dedicated right-hand inspector for your active task, flexible queue, and evening review.
+Full-day timeline (Fajr to Isha): Runs all the way from 05:14 Fajr through 12:18 Dhuhr, 16:00 Asr, 18:42 Maghrib, and 20:05 Isha so the entire day fills the viewport evenly without an empty bottom gap.
+Accurate prayer state: Removed the premature "Mark Asr Prayed" button while Asr is still 42 minutes away, replacing it with an upcoming Auto-pause 15m indicator.
+Would you like me to apply this same unboxed layout approach to Planner and Tasks next, or move on to Pomodoro, Habits, and Analytics?
+
+So it will now auto scale based on the amount of tasks?
+Also I don't want any repetition dude I told yuo I don't need three Asr in 42m on the screen i dont want that small horizontal list at the top that's just so useless
+Yes—the timeline automatically scales to fit: when a day has fewer items, the rows distribute evenly down the full height so there's no dead space at the bottom, and when you add more tasks, it expands naturally with consistent spacing and scrolls cleanly.
+
+I've also cleaned up @Nazmli Desktop — Today to remove the repetition:
+
+Removed the horizontal prayer strip at the top.
+Removed the duplicate Asr notice from the right-hand column so Asr · in 42m appears once, right in the timeline.
+Next, should I apply this same unboxed layout to Planner and Tasks, or move on to Pomodoro, Habits, and Analytics?
+
+Why did you remove the assistant from the planner page
+Start redesigning this page right now
+Redesigned @Nazmli Desktop — Planner into an unboxed, full-height split layout with the Nazmli Assistant restored at the top of the left column above Add a Task and My Available Time, paired with the 5-row monthly calendar on the right.
+
+Next, I can update Tasks to match this unboxed full-height layout, or build out Pomodoro, Habits, and Analytics.
+
+I don't want the calendar to stretch like that
+Updated @Nazmli Desktop — Planner so the monthly calendar keeps compact, square day cells instead of stretching vertically, with the Tue, Dec 22 agenda and open time window filling the space below it cleanly.
+
+Next, I can update Tasks to match this unboxed full-height layout, or build out Pomodoro, Habits, and Analytics.
+
+Mr ziad tells me the calendar is too overcrowded
+Cleaned up the monthly calendar on @Nazmli Desktop — Planner by replacing the 35 individual bordered boxes and truncated text pills with a light hairline grid and subtle dot indicators, keeping full task details in the Tue, Dec 22 agenda below it.
+
+Next, I can update Tasks to match this unboxed full-height layout, or build out Pomodoro, Habits, and Analytics.
+
+I meant the planner as whole not just the calendar but keep the calendar as is
+Decluttered the rest of @Nazmli Desktop — Planner while keeping the monthly calendar as is—simplified Nazmli Assistant to a single prompt, trimmed Add a Task to just Step 1's fields (Task name, Priority, Next), and condensed My Available Time into a compact hours summary with an Edit hours trigger and working-day toggles.
+
+Next, I can update Tasks to match this unboxed, breathable layout, or build out Pomodoro, Habits, and Analytics.
+
+I want it to be better divided 
+Like the add task and the nazmli assistant are just so close and stuck to each other
+Separated Nazmli Assistant, Add a Task, and My Available Time on @Nazmli Desktop — Planner into distinct, evenly spaced sections down the left column while keeping the calendar and Tue, Dec 22 agenda untouched.
+
+Next, I can update Tasks to match this cleaner layout, or build out Pomodoro, Habits, and Analytics.
+
+I didn't mean this much space that just looks terrible I only said divide them better make more contrast
+Tightened the spacing between Nazmli Assistant, Add a Task, and My Available Time on @Nazmli Desktop — Planner and increased the surface and border contrast between them so they sit cleanly without large empty gaps, while keeping the calendar and Tue, Dec 22 agenda untouched.
+
+Next, I can update Tasks to match this cleaner layout, or build out Pomodoro, Habits, and Analytics.
+
+Mr Ziad doesn't like this let's replace it with something else
+What should replace the Daily Habits widget in the left sidebar?
+I don't like any of these I want something that wouldn't be a duplicate on a certain screen maybe a quick access menu for quick settings but like make it at the bottom of the empty space not at the top and it should have a toggle for Islamic mode and a few more settings
+Replaced the sidebar's Daily Habits widget with a Quick Settings panel (Islamic Mode, Prayer Alerts, Auto-Schedule, and Adhan Sound toggles) across @Nazmli Desktop — Tasks, @Nazmli Desktop — Home, @Nazmli Desktop — Today, and @Nazmli Desktop — Planner, anchored cleanly below the Tasbih counter.
+
+Next, we can update Tasks to match the unboxed layout or start building the Pomodoro, Habits, and Analytics screens.
+
+bro not everything should be about islam and wtf is auto schedule
+I want useful settings
+and not all should be switches
+one of them should be a light/dark mode switch
+Updated Quick Settings across @Nazmli Desktop — Tasks, @Nazmli Desktop — Home, @Nazmli Desktop — Today, and @Nazmli Desktop — Planner with practical controls and mixed input types: a Dark Mode switch, a Notifications switch, a Focus duration pill selector (25m, 45m, 60m), and a Daily Goal stepper.
+
+Next, we can build the Pomodoro, Habits, and Analytics screens, or refine the main layout of Tasks.
+
+WHERE IS ISLAMIC MODE
+I want islamic mode dark mode and two other actually useful settings focus and daily goal wont do tell me what youre gonna do first
+My bad for dropping Islamic Mode—I'll put it right back.
+
+Before I touch any files, here is the 4-item Quick Settings layout I'm planning across all screens (so they aren't all switches and actually control day-to-day behavior):
+
+Islamic Mode — Switch (toggles prayer times, Hijri date, and Tasbih on/off)
+Dark Mode — Switch (switches between dark and light themes)
+Time Format — Segmented toggle (12h / 24h across schedules and calendars)
+Alerts — 3-option pill (Sound / Silent / Off for desktop notification popups)
+Want me to go ahead with these four, or swap Time Format / Alerts for something else like Start on Boot or Reminder Lead Time (5m / 10m / 15m)?
+
+no time format is too specific
+and alerts is too specific too i just want islamic mode, dark mode, notifications and a fourth setting that you suggest now
+Got it—keeping it to the essentials:
+
+Islamic Mode — Switch (toggles prayer times, Hijri date, and Tasbih)
+Dark Mode — Switch (switches between dark and light themes)
+Notifications — Switch (enables or pauses desktop popups)
+Volume — Compact slider (adjusts notification and timer sound level directly without being another switch)
+Should I update Quick Settings across all four screens with these four?
+
+volume? really ? you think this app needs a volume slider.....
+Fair enough—a volume slider doesn't belong in a task planner sidebar.
+
+Two clean options for that fourth slot (or we can just keep it to 3):
+
+City (Cairo, EG ▾ compact picker) — sets your local timezone and prayer times in one tap without being another switch.
+Keep it to 3 items — just Islamic Mode, Dark Mode, and Notifications (with Dark Mode as a Dark / Light segmented pill so they aren't all switches).
+Which way do you want to go?
+
+CITY
+BRO WHY WOULD SOMEONE NEED THAT IN QUICK SETTINGS
+Updated Quick Settings across @Nazmli Desktop — Tasks, @Nazmli Desktop — Home, @Nazmli Desktop — Today, and @Nazmli Desktop — Planner to three clean, readable controls without filler: an Islamic Mode switch, a Theme (Dark / Light) toggle, and a Notifications switch.
+
+Next, we can build the Pomodoro, Habits, and Analytics screens, or refine the main layout of Tasks.
+
+call it quick access not quick settings
+Renamed the sidebar panel to Quick Access across @Nazmli Desktop — Tasks, @Nazmli Desktop — Home, @Nazmli Desktop — Today, and @Nazmli Desktop — Planner.
+
+Next, we can build the Pomodoro, Habits, and Analytics screens, or refine the main layout of Tasks.
+
+Alright continue with the rest.
+Built the remaining three tabs on the shared unboxed layout and Quick Access sidebar:
+
+@Nazmli Desktop — Pomodoro — Focus countdown ring, mode switcher (Focus 25m / Break 5m / Long 15m), linked task queue, prayer auto-pause indicator, and today's completed session log.
+@Nazmli Desktop — Habits — Daily checklist with a 7-day completion dot matrix, 28-day consistency heatmap, and XP milestones.
+@Nazmli Desktop — Analytics — 4-metric hairline KPI strip, daily focus bar chart, category breakdown, and recent sessions log.
+Next, we can design the Preferences or Ask Nazmli popup, or update Tasks to match the unboxed layout before generating the final working code.
+
+remove that "Auto pause at asr" and add settings to the pomodoro page and dont assume its running assume its idle
+@Nazmli Desktop — Pomodoro now opens in an idle state (25:00, Ready, Start) with "Auto-pause at Asr" removed and a Timer Settings section added on the page for adjusting focus/break durations, auto-starting breaks, and finish sounds.
+
+Next, we can design the Preferences or Ask Nazmli modal, or update @Nazmli Desktop — Tasks to match the unboxed layout before putting together the final working code. Which would you like to tackle next?
+
+analytics should have much more stuff it also has the xp and everything that could be put under analytics
+@Nazmli Desktop — Analytics now includes the Level 7 · Steadfast XP progression bar and source breakdown (Tasks, Focus, Habits, Prayers), a Daily Review action, Focus & Prayer Rhythm stats (Peak Focus Window, Best Day, Pomodoro Sessions, Fajr On-Time), Rewards & Badges, and a filterable Activity History log with +XP tags.
+
+Next, we can design the Preferences or Ask Nazmli modal, or update @Nazmli Desktop — Tasks to match the unboxed layout before putting together the final working code. Which one should we do next?
+
+Alright I think we are done with the main pages for now tell me what is next and left that you havent done yet
+All 7 main pages (@Nazmli Desktop — Home, @Nazmli Desktop — Today, @Nazmli Desktop — Planner, @Nazmli Desktop — Tasks, @Nazmli Desktop — Pomodoro, @Nazmli Desktop — Habits, @Nazmli Desktop — Analytics) and the Windows notification popup (@Native Windows Notification Popup (390px)) are on the canvas.
+
+Here is what is still left:
+
+Preferences — The full settings view (alarms & tone preview, background/accent customization, text size, profile, and prayer/city settings).
+Ask Nazmli — The bilingual EN/AR assistant drawer/modal.
+Daily Review — The daily review modal triggered from Analytics.
+Command Palette (Ctrl+K) & Light Mode preview (if you want to review those states before coding).
+Final Working Code — Putting everything together into a working index.html and popup.html wired to your app logic and main.go host.
+Next, I would design the Preferences screen so every sidebar destination is complete. Want to start there?
+
+lets start with preferences
+@Nazmli Desktop — Preferences is ready in an unboxed two-column layout covering Profile, Appearance, Window & System Tray, Alarms & Reminders, Islamic Notifications & Prayer Times, and a bottom Backup & Data strip.
+
+Next, I can design the Ask Nazmli assistant modal or the Daily Review modal to round out the remaining overlays.
+
+preferences cant be all in one really compressed place cant you design a page that has scrolling now?
+@Nazmli Desktop — Preferences now uses a spacious, scrollable single-column layout with section jump pills at the top and a sticky left navigation rail.
+
+Next, I can design the Ask Nazmli assistant modal or the Daily Review modal to finish the remaining overlays.
+
+but why did you design it so long
+i guess this will be fixed when making the app
+but this has too little customization there is a style of background to customize we havent even made any style of backgrounds yet
+and add more customization to the settings generally
+@Nazmli Desktop — Preferences now uses a balanced, scrollable two-column layout with five visual Background Style preview cards (Geometric, Moving Glow, Soft Glow, Dots, and Plain) plus expanded customization for pattern intensity, corner roundness, sidebar default, daily focus targets, reminder lead times, pre-prayer alerts, taskbar badges, and weekly auto-backups.
+
+Next, I can design the Ask Nazmli assistant modal or the Daily Review modal to complete the remaining overlays.
+
+keep it long as it was the ai will understand to make it scrollable when making the app
+@Nazmli Desktop — Preferences is back to the long, spacious single-column scrollable layout while keeping the five visual Background Style previews and all the expanded customization controls across Appearance, Profile & Goals, Alarms & Focus, Islamic & Prayer, Window & Tray, and Backup.
+
+Next, I can design the Ask Nazmli assistant modal or the Daily Review modal to finish the remaining overlays.
+
+No dont design anything else for the nazmli assistant that ask nazmli should be a shortcut for the one in the planner
+Got it — Ask Nazmli in the sidebar will jump straight to the assistant panel in @Nazmli Desktop — Planner rather than opening a separate modal.
+
+Next, I can design the Daily Review modal or start bringing these designs into your app code.
+
+no we are not done there are definetly a lot of things left to design
+You're right — here is what is still left to design across the app:
+
+Modals & Overlays
+
+Daily Review (9:00 PM check-in showing completed vs. open tasks and carry-over to tomorrow)
+Task Details (notes, subtasks checklist, repeat rules, and edit/delete)
+Add Task Modal (quick-add dialog triggered from Home, Today, or Tasks)
+Command Palette (Ctrl+K) (global search across tasks, prayers, habits, and quick actions)
+Qibla Compass & Habit Monthly Calendar popups
+Windows Notification Popups
+
+We only have the task reminder popup on the canvas so far — still missing the Prayer / Adhan, Ayah & Azkar, and Pomodoro / Alarm popup variants
+States & Modes
+
+Light Mode & Arabic (RTL) layouts (plus the Collapsed Sidebar state)
+Tasks (@Nazmli Desktop — Tasks) also still uses the older card layout compared to the rest of the screens
+Which one should we design next? I'd start with the Daily Review modal or the Task Details drawer.
+
+remove the qibla completly its literally a desktop app
+and go ahead and design
+the daily review
+task details add task modal
+Removed every Qibla reference from @Nazmli Desktop — Home (replaced with the Cairo location badge) and @Native Windows Notification Popup (390px), and added the three modals to the canvas: @Daily Review Modal, @Task Details Modal, and @Add Task Modal.
+
+Next, I can design the Ctrl+K Command Palette and the Habit Monthly Calendar popup, or update the Windows notification popup variants (Ayah, Azkar, and Alarm).
+
+No I want you to actually investiagate how people use the app and think what we missed that needs to be designed
+Looking at how people actually use Nazmli across the desktop app, tray host, and popups, here is what we missed that still needs to be designed:
+
+Command Palette / Search (Ctrl+K) — Every screen header has the Ctrl+K search bar, and users rely on it to jump to views or find tasks fast, but there is no search results / command palette overlay yet.
+In-App Undo & Level-Up Toasts — Deleting a task, clearing finished tasks, or removing a habit triggers a bottom-right Undo bar so mistakes are reversible. Crossing an XP threshold triggers a Level Up toast. Neither state is designed yet.
+The Remaining Windows Popup Variants — When minimized to the tray, the native 390px Windows popup has distinct layouts beyond the Prayer reminder in @Native Windows Notification Popup (390px): Ayah (centered Arabic verse + meaning + reference), Azkar, Task Alarm, and Pomodoro Focus/Break.
+Habit Monthly Calendar Modal — Clicking a habit opens a per-habit monthly calendar where users inspect or backfill any day of the month.
+Empty States (First-Run Experience) — All current screens show populated data (Level 7, 12 Days streak, active tasks). Today, Tasks, Habits, and Analytics need clean empty states for a new user on day one.
+Light Mode, Arabic (RTL), & Collapsed Sidebar — The sidebar has live Dark / Light and EN / عربي toggles, and Preferences lets users default to a collapsed sidebar, but we have not designed a Light Mode, Arabic RTL, or collapsed-rail reference screen yet.
+Tasks Page Layout Parity — @Nazmli Desktop — Tasks still uses the older card-based layout instead of the unboxed split layout used on Today, Pomodoro, Habits, and Analytics.
+I'd start by designing the Command Palette (Ctrl+K), the Habit Monthly Calendar Modal, and the Undo / Level-Up Toasts—want me to build those three next?
+
+Alright then do whatever you think is left and dont forget empty states
+Added the remaining interactive overlays, toast states, Windows popup variants, and first-run empty states to the canvas: @Command Palette (Ctrl+K), @Habit Monthly Calendar Modal, @In-App Toasts & Undo States, @Windows Popup Variants (390px), and @Empty States (First-Run).
+
+Next, I can update @Nazmli Desktop — Tasks to match the unboxed split layout used across the other pages, or create a Light Mode / Arabic RTL reference screen.
+
+continue but dont redesign the entire thing just to switch to dark mode or whatever and design more notifications there should be more provided ibn the popup file
+Added the remaining three Windows popup variants (Focus Complete, Break Over, and Daily Review Nudge) to @Windows Popup Variants (390px) so all seven notification kinds from the popup host are now on the canvas alongside @Native Windows Notification Popup (390px), without altering any existing main screens.
+
+Next, I can update @Nazmli Desktop — Tasks to match the unboxed split layout used on the other pages, or leave the set here if you're ready to build.
+
+check for more variants or really anything that we missed
+what about the menu when you are just getting started there should be a modal appearing that asks you about a few things
+Added the 3-step first-run onboarding modal (Language → Show prayer times? with city and calculation method → You're all set, plus Skip setup) as @First-Run Setup Modal, and added the Home "A fresh start" banner to @Empty States (First-Run).
+
+With every screen, modal, toast, empty state, and all seven Windows popup variants now on the canvas, the only remaining item is updating @Nazmli Desktop — Tasks to the unboxed split layout if you want full parity across all eight main pages.
+
+are you sure that is the onlyitem remaining?
+Good catch—looking closer at the app and Windows host, there are a few more real pieces we haven't designed yet:
+
+Notification Bell Popover — Every screen header has the bell icon next to fullscreen, but there is no dropdown/popover showing recent or upcoming prayer and task alerts with a quick mute toggle.
+Confirmation & Error States — Specifically:
+Restore Backup Preview & Error (showing "Backup found: 14 tasks, 6 habits" before replacing data, or "That is not a Nazmli backup").
+Inline Delete Confirmations ("Tap again to remove" when turning off Islamic Mode, and "Delete?" on a habit list).
+Add Habit / Habit List Controls — Your app supports custom habit lists (Morning, General, Add list, Rename list), whereas @Nazmli Desktop — Habits currently shows a single habit table without list tabs or an add-habit/add-list flow.
+Collapsed Sidebar State — @Nazmli Desktop — Preferences includes a Sidebar default: Expanded / Collapsed setting, but we haven't shown the collapsed icon-only rail yet.
+Tasks Page Parity — Updating @Nazmli Desktop — Tasks to the unboxed split layout used on the other main pages.
+Want me to design the Notification Bell Popover and the Confirmation & Backup Restore States next?
+
+Alright then start
+Added @Notification Bell Popover (the header bell dropdown with live mute toggle, upcoming prayer/task alerts, and test alarm action) and @Confirmation & Backup Restore States (backup restore preview, invalid backup error, Islamic Mode removal confirm, and habit list delete confirmation).
+
+Next, I can add the custom habit lists and add-habit controls to @Nazmli Desktop — Habits, or update @Nazmli Desktop — Tasks to the unboxed split layout.
+
+Yes go ahead and finish this so we can start turning it back into code
+@Nazmli Desktop — Habits now has the custom habit list tabs (All, Islamic, Morning, General, + Add List) and the inline New habit... bar, and @Nazmli Desktop — Tasks now uses the same unboxed full-height split layout with hairline task rows and the Repeating Tasks and workload panel on the right.
+
+Every screen, modal, Windows notification popup, and empty/confirmation state in the Nazmli Desktop set is now aligned and ready—you can use Export (Cmd/Ctrl+Shift+E) or View Code (Shift+C) from the canvas toolbar to pull the HTML and design tokens into your codebase.
